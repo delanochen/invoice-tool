@@ -44,7 +44,27 @@ def used_customer_rate_fields(row, *, to_float):
     return fields
 
 
-def assert_contract_rates_covered(order_id, rows, *, CUSTOMER_REIMBURSEMENT_RATE_FIELDS, resolve_contract_rates, used_customer_rate_fields):
+QUOTATION_CONTRACT_BASIS_HINT = (
+    "该工单已挂报价单，但结算依据是合同费率；请将结算依据改为按报价结算。"
+)
+
+
+def _quotation_contract_basis_hint(order_id, db):
+    """报价单已挂、没有合同、依据仍是合同费率时，给费率缺失错误补一句原因。"""
+    if db is None or not order_id:
+        return ""
+    order = db().execute(
+        "select contract_id, quotation_id, settlement_basis from service_orders where id = ?",
+        (order_id,),
+    ).fetchone()
+    if not order or not order["quotation_id"] or order["contract_id"]:
+        return ""
+    if order["settlement_basis"] != "contract_actual":
+        return ""
+    return QUOTATION_CONTRACT_BASIS_HINT
+
+
+def assert_contract_rates_covered(order_id, rows, *, CUSTOMER_REIMBURSEMENT_RATE_FIELDS, resolve_contract_rates, used_customer_rate_fields, db=None):
     """工单结算落库前的守门：用到的客户费率必须来自合同费率版本，缺失则阻止保存。"""
     label_by_field = {field: label for field, _rate_type, label in CUSTOMER_REIMBURSEMENT_RATE_FIELDS}
     problems = set()
@@ -59,4 +79,8 @@ def assert_contract_rates_covered(order_id, rows, *, CUSTOMER_REIMBURSEMENT_RATE
                 problems.add((str(row.get("project_date") or "")[:10], label))
     if problems:
         detail = "；".join(f"{label}（{work_date or '日期缺失'}）" for work_date, label in sorted(problems))
-        raise ValueError(f"客户费率未配置：{detail}。请先在对应合同的「费率版本」中配置后再保存工单结算。")
+        message = f"客户费率未配置：{detail}。请先在对应合同的「费率版本」中配置后再保存工单结算。"
+        hint = _quotation_contract_basis_hint(order_id, db)
+        if hint:
+            message += hint
+        raise ValueError(message)

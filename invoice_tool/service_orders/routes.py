@@ -1,5 +1,10 @@
 """Work-order CRUD endpoints with explicit application dependencies."""
 import shutil
+from .settlement_basis import (
+    settlement_basis_label,
+    settlement_basis_warning,
+    synced_settlement_basis,
+)
 from .settlement_dates import optional_settlement_date, exact_settlement_date_filter
 from decimal import Decimal
 from flask import abort, flash, g, redirect, render_template, request, url_for
@@ -42,6 +47,20 @@ def register_service_order_routes(app, *,
     service_order_photo_summary,
     sync_order_commercial_document,
 ):
+    def settlement_basis_view(order):
+        if order is None:
+            return None, None
+        has_settlements = service_order_dependency_counts(order["id"])["customer_reimbursements"] > 0
+        return (
+            settlement_basis_label(order["settlement_basis"]),
+            settlement_basis_warning(
+                order["settlement_basis"],
+                order["contract_id"],
+                order["quotation_id"],
+                has_settlements,
+            ),
+        )
+
     @login_required
     def service_orders():
         q = request.args.get("q", "").strip()
@@ -356,6 +375,8 @@ def register_service_order_routes(app, *,
             form_title="新建工单",
             start_date_only=False,
             countries=country_rows(),
+            settlement_basis_label=None,
+            settlement_basis_warning=None,
         )
 
 
@@ -381,6 +402,7 @@ def register_service_order_routes(app, *,
                 db().commit()
                 flash("工单开始日期已保存。", "success")
                 return redirect(url_for("service_order_detail", order_id=order_id))
+            basis_label, basis_warning = settlement_basis_view(order)
             return render_template(
                 "service_order_form.html",
                 order=order,
@@ -390,6 +412,8 @@ def register_service_order_routes(app, *,
                 form_title="修改工单开始日期",
                 start_date_only=True,
                 countries=[],
+                settlement_basis_label=basis_label,
+                settlement_basis_warning=basis_warning,
             )
         buyers_rows = db().execute(
             """
@@ -485,18 +509,28 @@ def register_service_order_routes(app, *,
             ):
                 flash("该工单尚未开具发票，不能变更为“已完成”。请先为工单开具发票。", "error")
                 return redirect(url_for("edit_service_order", order_id=order_id))
+            new_contract_id = contract["id"] if contract else None
+            new_quotation_id = quotation["id"] if quotation else None
+            has_settlements = service_order_dependency_counts(order_id)["customer_reimbursements"] > 0
+            settlement_basis = synced_settlement_basis(
+                order["settlement_basis"],
+                contract_id=new_contract_id,
+                quotation_id=new_quotation_id,
+                has_settlements=has_settlements,
+            )
             db().execute(
                 """
                 update service_orders
-                set client_id = ?, contract_id = ?, quotation_id = ?, buyer_id = ?, manufacturer_id = ?, client_name = ?, buyer_contact_name = ?, buyer_contact_details = ?,
+                set client_id = ?, contract_id = ?, quotation_id = ?, settlement_basis = ?, buyer_id = ?, manufacturer_id = ?, client_name = ?, buyer_contact_name = ?, buyer_contact_details = ?,
                     site_address = ?, client_order_number = ?, start_date = ?, expected_settlement_date = ?,
                     work_order_type_id = ?, status = ?, region_code = ?, country_code = ?
                 where id = ?
                 """,
                 (
                     client["id"],
-                    contract["id"] if contract else None,
-                    quotation["id"] if quotation else None,
+                    new_contract_id,
+                    new_quotation_id,
+                    settlement_basis,
                     buyer["id"],
                     manufacturer["id"] if manufacturer else buyer["manufacturer_id"],
                     buyer["name"],
@@ -513,15 +547,19 @@ def register_service_order_routes(app, *,
                     order_id,
                 ),
             )
-            log_action("update", "service_order", order_id, order["order_number"], "修改工单信息")
+            note = "修改工单信息"
+            if settlement_basis != (order["settlement_basis"] or "contract_actual"):
+                note += f"；结算依据改为{settlement_basis_label(settlement_basis)}"
+            log_action("update", "service_order", order_id, order["order_number"], note)
             sync_order_commercial_document(
                 db(), order_id,
-                contract["id"] if contract else None,
-                quotation["id"] if quotation else None,
+                new_contract_id,
+                new_quotation_id,
             )
             db().commit()
             flash("工单已保存。", "success")
             return redirect(url_for("service_order_detail", order_id=order_id))
+        basis_label, basis_warning = settlement_basis_view(order)
         return render_template(
             "service_order_form.html",
             order=order,
@@ -535,6 +573,8 @@ def register_service_order_routes(app, *,
             start_date_only=False,
             countries=country_rows(),
             invoice_count=service_order_dependency_counts(order_id)["invoices"],
+            settlement_basis_label=basis_label,
+            settlement_basis_warning=basis_warning,
         )
 
 
@@ -600,6 +640,7 @@ def register_service_order_routes(app, *,
                 for key in ("lodging", "airfare", "baggage", "rental_car", "fuel", "parking", "taxi", "other")
             }
         delete_blockers = service_order_delete_blockers(order_id)
+        basis_label, basis_warning = settlement_basis_view(order)
         photo_summary = (
             service_order_photo_summary(order["order_number"])
             if can_delete_service_order() and not delete_blockers
@@ -620,6 +661,8 @@ def register_service_order_routes(app, *,
             can_delete_order=can_delete_service_order() and not delete_blockers,
             delete_blockers=delete_blockers,
             photo_summary=photo_summary,
+            settlement_basis_label=basis_label,
+            settlement_basis_warning=basis_warning,
             labels=STATUS_LABELS,
             expense_labels=EXPENSE_STATUS_LABELS,
         )

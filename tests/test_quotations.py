@@ -561,6 +561,163 @@ class TestQuotations(unittest.TestCase):
         self.assertEqual(float(copy["final_amount"]), 50000.0)
         self.assertEqual(row["layout"], "project")
 
+    # ------------------------------------------------------------------
+    # edit syncs settlement_basis
+    # ------------------------------------------------------------------
+
+    def _latest_order(self):
+        with _db() as db:
+            return db.execute(
+                "select service_orders.* from service_orders order by id desc limit 1"
+            ).fetchone()
+
+    def _reload_order(self, order_id):
+        with _db() as db:
+            return db.execute(
+                "select * from service_orders where id = ?",
+                (order_id,),
+            ).fetchone()
+
+    def _insert_customer_reimbursement(self, order_id):
+        with _db() as db:
+            series_id = db.execute(
+                "insert into customer_reimbursement_series (service_order_id, created_at) "
+                "values (?, ?) returning id",
+                (order_id, "2026-11-28T00:00:00"),
+            ).fetchone()["id"]
+            db.execute(
+                """
+                insert into customer_reimbursements (
+                    series_id, service_order_id, file_name, stored_filename,
+                    status, created_by, created_at
+                ) values (?, ?, 'settlement.pdf', 'settlement.pdf', 'draft', ?, ?)
+                """,
+                (series_id, order_id, self.finance_id, "2026-11-28T00:00:00"),
+            )
+
+    def _edit_service_order(self, order, **overrides):
+        quotation_id = overrides.pop("quotation_id", order["quotation_id"] or "")
+        contract_id = overrides.pop("contract_id", order["contract_id"] or "")
+        payload = self._service_order_payload(quotation_id)
+        payload["contract_id"] = str(contract_id) if contract_id else ""
+        payload["status"] = order["status"] or "open"
+        payload["country_code"] = order["country_code"] or "US"
+        payload.update(overrides)
+        return self.client.post(f"/service-orders/{order['id']}/edit", data=payload)
+
+    def test_edit_attaches_quotation_sets_settlement_basis(self):
+        self._login_finance()
+        created = self.client.post("/service-orders/new", data=self._service_order_payload())
+        self.assertEqual(created.status_code, 302)
+        order = self._latest_order()
+        self.assertEqual(order["settlement_basis"], "contract_actual")
+        self.assertIsNone(order["quotation_id"])
+        quotation = self._create_quotation()
+        response = self._edit_service_order(order, quotation_id=quotation["id"])
+        self.assertEqual(response.status_code, 302)
+        updated = self._reload_order(order["id"])
+        self.assertEqual(updated["quotation_id"], quotation["id"])
+        self.assertIsNone(updated["contract_id"])
+        self.assertEqual(updated["settlement_basis"], "quotation")
+        detail = self.client.get(f"/service-orders/{order['id']}")
+        edit = self.client.get(f"/service-orders/{order['id']}/edit")
+        self.assertEqual(detail.status_code, 200)
+        self.assertEqual(edit.status_code, 200)
+        for html in (detail.get_data(as_text=True), edit.get_data(as_text=True)):
+            self.assertIn("按报价结算", html)
+            self.assertNotIn("已有工单结算，结算依据与关联单据不一致", html)
+
+    def test_edit_removes_quotation_restores_contract_basis(self):
+        self._login_finance()
+        quotation = self._create_quotation()
+        created = self.client.post("/service-orders/new", data=self._service_order_payload(quotation["id"]))
+        self.assertEqual(created.status_code, 302)
+        order = self._latest_order()
+        self.assertEqual(order["settlement_basis"], "quotation")
+        response = self._edit_service_order(order, quotation_id="")
+        self.assertEqual(response.status_code, 302)
+        updated = self._reload_order(order["id"])
+        self.assertIsNone(updated["quotation_id"])
+        self.assertEqual(updated["settlement_basis"], "contract_actual")
+        detail = self.client.get(f"/service-orders/{order['id']}").get_data(as_text=True)
+        edit = self.client.get(f"/service-orders/{order['id']}/edit").get_data(as_text=True)
+        self.assertIn("合同费率＋实际日报/报销", detail)
+        self.assertIn("合同费率＋实际日报/报销", edit)
+
+    def test_edit_does_not_change_settlement_basis_when_settlements_exist(self):
+        self._login_finance()
+        quotation = self._create_quotation()
+        # 已有工单结算时再挂报价单，合同费率保持不变，并在页面上提示不一致。
+        created = self.client.post("/service-orders/new", data=self._service_order_payload())
+        self.assertEqual(created.status_code, 302)
+        order = self._latest_order()
+        self._insert_customer_reimbursement(order["id"])
+        response = self._edit_service_order(order, quotation_id=quotation["id"])
+        self.assertEqual(response.status_code, 302)
+        updated = self._reload_order(order["id"])
+        self.assertEqual(updated["quotation_id"], quotation["id"])
+        self.assertEqual(updated["settlement_basis"], "contract_actual")
+        detail = self.client.get(f"/service-orders/{order['id']}").get_data(as_text=True)
+        edit = self.client.get(f"/service-orders/{order['id']}/edit").get_data(as_text=True)
+        warning = "已挂报价单但没有合同，结算依据仍是合同费率"
+        self.assertIn(warning, detail)
+        self.assertIn(warning, edit)
+        self.assertIn("合同费率＋实际日报/报销", detail)
+        # 一份报价单只能挂一个工单，第二条场景用另一张报价单。
+        # 已有工单结算时去掉报价单，按报价结算也保持不变。
+        second_quotation = self._create_quotation()
+        quoted = self.client.post("/service-orders/new", data=self._service_order_payload(second_quotation["id"]))
+        self.assertEqual(quoted.status_code, 302)
+        quoted_order = self._latest_order()
+        self.assertEqual(quoted_order["settlement_basis"], "quotation")
+        self._insert_customer_reimbursement(quoted_order["id"])
+        response = self._edit_service_order(quoted_order, quotation_id="")
+        self.assertEqual(response.status_code, 302)
+        kept = self._reload_order(quoted_order["id"])
+        self.assertIsNone(kept["quotation_id"])
+        self.assertEqual(kept["settlement_basis"], "quotation")
+        kept_detail = self.client.get(f"/service-orders/{quoted_order['id']}").get_data(as_text=True)
+        self.assertIn("结算依据是按报价结算，但没有关联报价单", kept_detail)
+
+    def test_edit_keeps_basis_when_contract_and_quotation_both_linked(self):
+        """合同和报价单同时存在时不自动改依据。新建时选了报价单仍写成按报价结算。"""
+        self._login_finance()
+        quotation = self._create_quotation()
+        now = "2026-11-28T00:00:00"
+        with _db() as db:
+            contract_id = db.execute(
+                "insert into contracts (contract_number, client_id, contract_type, title, "
+                "status, currency, created_by, created_at, updated_at) "
+                "values (?, ?, 'service', 'Alpha O&M', 'active', 'USD', ?, ?, ?) returning id",
+                ("CT-BASIS", self.client_a_id, self.admin_id, now, now),
+            ).fetchone()["id"]
+        created = self.client.post("/service-orders/new", data=self._service_order_payload())
+        self.assertEqual(created.status_code, 302)
+        contract_order = self._latest_order()
+        response = self._edit_service_order(
+            contract_order, contract_id=contract_id, quotation_id=quotation["id"]
+        )
+        self.assertEqual(response.status_code, 302)
+        both_on_contract = self._reload_order(contract_order["id"])
+        self.assertEqual(both_on_contract["contract_id"], contract_id)
+        self.assertEqual(both_on_contract["quotation_id"], quotation["id"])
+        self.assertEqual(both_on_contract["settlement_basis"], "contract_actual")
+        second_quotation = self._create_quotation()
+        quoted = self.client.post(
+            "/service-orders/new",
+            data={**self._service_order_payload(second_quotation["id"]), "contract_id": str(contract_id)},
+        )
+        self.assertEqual(quoted.status_code, 302)
+        quoted_order = self._latest_order()
+        self.assertEqual(quoted_order["settlement_basis"], "quotation")
+        response = self._edit_service_order(
+            quoted_order, contract_id=contract_id, quotation_id=second_quotation["id"], site_address="124 Solar Way"
+        )
+        self.assertEqual(response.status_code, 302)
+        kept = self._reload_order(quoted_order["id"])
+        self.assertEqual(kept["site_address"], "124 Solar Way")
+        self.assertEqual(kept["settlement_basis"], "quotation")
+
 
 if __name__ == "__main__":
     unittest.main()
