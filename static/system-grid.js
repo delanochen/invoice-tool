@@ -31,6 +31,11 @@
     const symbols = {'USD':'$','EUR':'€','GBP':'£','CAD':'C$','CNY':'¥'};
     return Object.entries(sums).map(([currency, cents]) => `${symbols[currency] || (currency + ' ')}${(cents / 100).toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2})}`).join('\n');
   }
+  function formatQuantity(sum, unit) {
+    const value = Math.round((Number(sum) || 0) * 1000) / 1000;
+    const text = Object.is(value, -0) ? '0' : String(value);
+    return unit ? `${text} ${unit}` : text;
+  }
   function button(label, action) {
     const node = document.createElement('button'); node.type = 'button'; node.textContent = t(label);
     node.addEventListener('click', action); return node;
@@ -47,9 +52,12 @@
       // 也就没有一级 / 二级分组入口（分组按金额小计才有意义，见 controls()）。
       this.money = this.labels.map((label, index) => !location.pathname.includes('employee-grades')
         && (monetary.test(label) || headCells[index].hasAttribute('data-grid-money')));
-      // 金额列里显式声明 <th data-grid-no-calc> 的不参与合计 / 分组小计 / 导出合计
-      //（如单价列：单价求和无意义）。列仍按金额列处理（右对齐 / 数字排序 / 分组可用）。
-      this.calcs = this.money.map((isMoney, index) => isMoney && !headCells[index].hasAttribute('data-grid-no-calc'));
+      // 数量列（如计费里程）：<th data-grid-number data-grid-unit="英里">。合计显示「2902.9 英里」，不是金额。
+      this.quantity = headCells.map(cell => cell.hasAttribute('data-grid-number'));
+      this.quantityUnit = headCells.map(cell => (cell.dataset.gridUnit || '').trim());
+      // 金额列或数量列里显式声明 <th data-grid-no-calc> 的不参与合计 / 分组小计 / 导出合计
+      //（如单价、费率：求和无意义）。金额列仍右对齐 / 数字排序。
+      this.calcs = headCells.map((cell, index) => !cell.hasAttribute('data-grid-no-calc') && (this.money[index] || this.quantity[index]));
       this.editable = !!source.querySelector('input:not([type=checkbox]):not([type=hidden]),textarea,select');
       this.key = `grid:${document.body.dataset.gridUser || ''}:${location.pathname}:${source.id || [...document.querySelectorAll('table')].indexOf(source)}`;
       this.shell = document.createElement('section'); this.shell.className = 'system-grid grid-building';
@@ -80,13 +88,13 @@
           width: fixedWidth || (!fitColumns && /备注|说明|附件|工作内容/.test(title) ? 240 : undefined),
           ...(fitColumns ? {widthGrow: Number(headCell.dataset.gridWidthGrow) || 1, widthShrink: 1} : {}),
           headerSort: true, variableHeight:true,
-          sorter: (a,b) => this.money[index] ? this.numeric(a)-this.numeric(b) : String(a).localeCompare(String(b), undefined, {numeric:true}),
-          hozAlign: this.money[index] ? 'right' : 'left',
+          sorter: (a,b) => (this.money[index] || this.quantity[index]) ? this.numeric(a)-this.numeric(b) : String(a).localeCompare(String(b), undefined, {numeric:true}),
+          hozAlign: (this.money[index] || this.quantity[index]) ? 'right' : 'left',
           formatter: cell => this.mirror(this.rows.get(cell.getData()._id)?.cells[index], cell),
-          ...(this.calcs[index] ? {bottomCalc:(values, data) => total(data.map(row => row[`m${index}`])), bottomCalcFormatter:'textarea'} : {}),
+          ...(this.calcs[index] ? {bottomCalc:(values, data) => this.calcText(index, data), bottomCalcFormatter:'textarea'} : {}),
         };
       });
-      if (this.calcs.some(Boolean) && !this.money[0]) columns[0].bottomCalc = () => t('小计 / 合计');
+      if (this.calcs.some(Boolean) && !this.calcs[0]) columns[0].bottomCalc = () => t('小计 / 合计');
       const groupedColumns = [];
       columns.forEach((column, index) => {
         const group = source.tHead.rows[0].cells[index].dataset.columnGroup;
@@ -229,6 +237,13 @@
       });this.resizeObserver.observe(this.shell);
     }
     numeric(value) { return Number(String(value).replace(/[^\d.-]/g,'')) || 0; }
+    calcText(index, data) {
+      if (this.quantity[index]) {
+        const sum = (data || []).reduce((total, row) => total + (Number(row[`q${index}`]) || 0), 0);
+        return formatQuantity(sum, this.quantityUnit[index]);
+      }
+      return total((data || []).map(row => row[`m${index}`]));
+    }
     parentTotals() {
       if(!this.ready) return;
       this.host.querySelectorAll('.grid-parent-calc').forEach(node=>node.remove());
@@ -243,7 +258,7 @@
         this.leafColumns().filter(column=>column.isVisible()).forEach(column=>{
           const cell=document.createElement('div');cell.className='tabulator-cell';cell.setAttribute('role','cell');cell.style.width=`${column.getWidth()}px`;cell.style.whiteSpace='pre-wrap';
           const index=Number(column.getField().slice(1));
-          if(this.calcs[index]){cell.textContent=total(data.map(row=>row[`m${index}`]));cell.style.textAlign='right';}
+          if(this.calcs[index]){cell.textContent=this.calcText(index, data);cell.style.textAlign='right';}
           else if(!labeled){cell.textContent=`${group.getKey()} · ${t('小计')}`;labeled=true;}
           summary.append(cell);
         });
@@ -262,7 +277,8 @@
           data[`c${index}`]=valueOf(row.cells[index]);
           // 结算单金额单元格的 input.value 已是「实际生效金额」（来源 + 人工调整），
           // 不能再叠加 data-auto-amount，否则会重复计数。
-          data[`m${index}`]=amounts(data[`c${index}`],row.cells[index]?.dataset.gridCurrency || row.dataset.currency);
+          if (this.quantity[index]) data[`q${index}`] = this.numeric(data[`c${index}`]);
+          else data[`m${index}`]=amounts(data[`c${index}`],row.cells[index]?.dataset.gridCurrency || row.dataset.currency);
         });
         return data;
       });
@@ -403,7 +419,7 @@
       const fields=this.groupFields || [];
       const summary=(data,label)=>columns.map((column,index)=>{
         const field=column.getField();const number=Number(field.slice(1));
-        return this.calcs[number] ? total(data.map(row=>row[`m${number}`])) : index===0 ? label : '';
+        return this.calcs[number] ? this.calcText(number, data) : index===0 ? label : '';
       });
       const collect=(data,level)=>{
         if(level>=fields.length) return data.map(row=>columns.map(column=>row[column.getField()]));
@@ -411,7 +427,7 @@
         return [...groups].flatMap(([key,rows])=>[...collect(rows,level+1),summary(rows,`${key} · ${t('小计')}`)]);
       };
       const rows=collect(active,0);
-      if(this.money.some(Boolean))rows.push(summary(active,t('合计')));
+      if(this.calcs.some(Boolean))rows.push(summary(active,t('合计')));
       return {headers:columns.map(column=>column.getDefinition().title),rows};
     }
   }

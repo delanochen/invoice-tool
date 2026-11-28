@@ -1,5 +1,24 @@
 """Legacy-compatible quotation_rows helpers; explicit runtime dependencies."""
 
+def _rate_schedule_items(value):
+    """费率表可能仍是 JSON 字符串（快照双层编码）。解析成 dict 列表，失败则为空。"""
+    import json
+    current = [] if value is None else value
+    for _ in range(2):
+        if isinstance(current, list):
+            break
+        if isinstance(current, str) and current.strip():
+            try:
+                current = json.loads(current)
+                continue
+            except (ValueError, TypeError):
+                return []
+        return []
+    if not isinstance(current, list):
+        return []
+    return [item for item in current if isinstance(item, dict)]
+
+
 def build_quotation_settlement_rows(order, quotation_revision, *, _parse_quotation_revision_snapshot, calculate_customer_reimbursement_item, canonical_commercial_rate_key, db, driving_rate_missing, driving_transport_amount, money_decimal, money_float, normalize_driving_mode, normalize_settlement_mode, report_actual_date, split_report_labor_hours, to_float):
     """按报价单修订快照生成结算行。
 
@@ -7,38 +26,54 @@ def build_quotation_settlement_rows(order, quotation_revision, *, _parse_quotati
     保证结算可追溯；后续修改报价不影响已生成结算。
     自驾计费：自驾里程单价取自费率表 mileage（Per Mile），自驾交通工时单价取自
     费率表 Travel Time（内部 key 为 travel_hours，Per Hour）。启用项目但对应费率未明确填写时阻止生成，
-    避免漏收费；明确填 0 视为已配置。
+    避免漏收费；明确填 0 视为已配置。费率表为空，或要用的费率键缺失 / 空白，都不是已配置。
     """
     snapshot = _parse_quotation_revision_snapshot(quotation_revision)
-    rate_schedule = snapshot.get("rate_schedule") or []
+    rate_items = _rate_schedule_items(snapshot.get("rate_schedule"))
     by_key = {
         canonical_commercial_rate_key(item.get("key")): item
-        for item in rate_schedule if isinstance(item, dict)
+        for item in rate_items
     }
 
-    def qrate(key, default=0.0):
+    def qrate(key):
+        """快照里明确写下的费率（含 0）。缺失或空白返回 None，不当作已配置的 0。"""
         item = by_key.get(key)
-        if item and item.get("rate") not in (None, ""):
-            return money_float(item["rate"])
-        return default
+        if not isinstance(item, dict):
+            return None
+        rate = item.get("rate")
+        if rate is None or str(rate).strip() == "":
+            return None
+        return money_float(rate)
+
+    def applied_rate(key):
+        rate = qrate(key)
+        return 0.0 if rate is None else rate
 
     driving_mode = normalize_driving_mode(snapshot.get("driving_billing_mode"))
     settlement_mode = normalize_settlement_mode(snapshot.get("settlement_mode"))
+    fixed_price = snapshot.get("layout") == "project" or settlement_mode == "fixed" or snapshot.get("pricing_type") == "fixed"
     gross_total = money_decimal(snapshot.get("gross_total") or quotation_revision["total"] or 0)
     discount_amount = money_decimal(snapshot.get("discount_amount") or 0)
-    mileage_rate = qrate("mileage")                 # 自驾里程单价（Per Mile）
+    mileage_rate = qrate("mileage")                 # 自驾里程单价（Per Mile）；None 表示未配置
     driving_time_rate = qrate("travel_hours")       # 自驾交通工时单价（Per Hour）
-    missing = driving_rate_missing(driving_mode, mileage_rate, driving_time_rate)
-    if missing:
-        raise ValueError(
-            "报价单自驾计费费率未配置：" + "、".join(missing)
-            + "。请先在报价单费率表中填写对应费率后再保存工单结算。"
-        )
-    standard_rate = qrate("regular_hours")
-    overtime_rate = qrate("overtime_hours")
-    holiday_rate = qrate("holiday_hours")
-    transport_rate = qrate("travel_hours")
-    public_rate = qrate("public_transport_hours", 0.0)
+    if not fixed_price:
+        if not rate_items:
+            raise ValueError(
+                "报价单修订没有可用的费率表，无法按报价结算。请先在报价单费率表中填写费率后再保存工单结算。"
+            )
+        missing = driving_rate_missing(driving_mode, mileage_rate, driving_time_rate)
+        if missing:
+            raise ValueError(
+                "报价单自驾计费费率未配置：" + "、".join(missing)
+                + "。请先在报价单费率表中填写对应费率后再保存工单结算。"
+            )
+    standard_rate = applied_rate("regular_hours")
+    overtime_rate = applied_rate("overtime_hours")
+    holiday_rate = applied_rate("holiday_hours")
+    transport_rate = applied_rate("travel_hours")
+    public_rate = applied_rate("public_transport_hours")
+    mileage_rate = applied_rate("mileage")
+    driving_time_rate = applied_rate("travel_hours")
 
     order_id = order["id"]
     reports = db().execute(

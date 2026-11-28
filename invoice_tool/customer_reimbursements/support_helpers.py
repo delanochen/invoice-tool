@@ -1,12 +1,45 @@
 """Legacy-compatible settlement_support helpers; explicit runtime dependencies."""
 
+# 报价单表单把这些字段先 json.dumps 成字符串，再整份快照 dumps 一次。
+# 生产修订里 rate_schedule / pricing_lines / travel_expenses 因此是字符串，不是数组。
+_EMBEDDED_JSON_FIELDS = ("rate_schedule", "pricing_lines", "travel_expenses", "project_lines")
+
+
+def _decode_embedded_json(value):
+    """把嵌在快照里的 JSON 字符串再解析一层（与报价页 _rate_map_from_json 相同）。"""
+    import json as _json
+    current = value
+    for _ in range(2):
+        if not isinstance(current, str):
+            break
+        text = current.strip()
+        if not text:
+            return []
+        try:
+            current = _json.loads(text)
+        except (ValueError, TypeError):
+            break
+    return current
+
+
 def _parse_quotation_revision_snapshot(quotation_revision):
     import json as _json
-    try:
-        data = _json.loads(quotation_revision["snapshot_json"] or "{}")
-        return data if isinstance(data, dict) else {}
-    except (ValueError, TypeError):
+    if not quotation_revision:
         return {}
+    raw = quotation_revision["snapshot_json"]
+    if isinstance(raw, dict):
+        data = dict(raw)
+    else:
+        try:
+            data = _json.loads(raw or "{}")
+        except (ValueError, TypeError):
+            return {}
+        if not isinstance(data, dict):
+            return {}
+    for key in _EMBEDDED_JSON_FIELDS:
+        if isinstance(data.get(key), str):
+            data[key] = _decode_embedded_json(data[key])
+    return data
 
 
 def excessive_following_mileage_rows(order_id, threshold=500, *, db):
