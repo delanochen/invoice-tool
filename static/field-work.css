@@ -424,3 +424,41 @@ body.camera-active .capture-actions{display:none!important}
 .nameplate-camera .ocr-guide > span { bottom:6px; }
 
 #cameraAlbumButton,#cameraBarAlbumButton,#repairAlbumButton { pointer-events:auto; }
+
+/* Keep the viewfinder and controls inside the mobile visual viewport. */
+.camera-active:not(.recognition-mode) .camera-view {
+  display:grid;
+  grid-template-rows:auto auto minmax(0,1fr) auto auto;
+}
+.camera-active:not(.recognition-mode) #cameraOrder { grid-row:1; padding:5px 9px; min-width:0; }
+.camera-active:not(.recognition-mode) #cameraWatermarkClock { display:none; }
+.camera-repair-phase { grid-row:2; display:flex; justify-content:center; gap:4px; padding:2px 6px; }
+.camera-repair-phase button { border-radius:4px; background:#142724; color:white; border-color:#465c56; }
+.camera-repair-phase #repairBefore[aria-pressed="true"] { background:#0f766e; }
+.camera-repair-phase #repairAfter[aria-pressed="true"] { background:#235994; }
+.camera-active:not(.recognition-mode) #cameraStage { grid-row:3; width:100%; height:100%; min-width:0; }
+.camera-active:not(.recognition-mode) #viewfinder { object-fit:cover; }
+.camera-active:not(.recognition-mode) #cameraBar {
+  grid-row:5; position:relative; inset:auto; width:100%; margin:0; padding:2px 8px; min-height:0;
+}
+.camera-active:not(.recognition-mode) #recentCaptures:not([hidden]) {
+  grid-row:4; position:relative; inset:auto; height:45px; padding:2px 6px; border-radius:0;
+}
+.camera-active:not(.recognition-mode) .recent-capture { height:40px; flex-basis:48px; }
+.camera-active:not(.recognition-mode) .recent-capture img { height:100%; }
+.camera-active:not(.recognition-mode) .recent-capture span { display:none; }
+body[data-panel="camera"] .repair-card { padding:8px; border-radius:5px; }
+@media(max-width:640px) { body[data-panel="camera"] main { padding-inline:7px; } }
+@media(orientation:landscape) and (max-height:500px) {
+  .camera-active:not(.recognition-mode) .camera-view {
+    grid-template-columns:minmax(0,1fr) auto;
+    grid-template-rows:auto auto minmax(0,1fr) auto;
+  }
+  .camera-active:not(.recognition-mode) #cameraBar { grid-area:1/2/5/3; align-self:center; }
+  .camera-active:not(.recognition-mode) .camera-bar-row { display:flex; flex-direction:column; gap:4px; }
+}
+
+#groupConfirmFields section { display:flex; flex-wrap:wrap; align-items:center; gap:5px; margin-block:5px; }
+#groupConfirmFields section img { width:48px; height:40px; object-fit:cover; }
+
+.camera-active:not(.recognition-mode) #cameraDeviceInfo { display:none; }
