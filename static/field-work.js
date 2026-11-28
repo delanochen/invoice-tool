@@ -2499,7 +2499,7 @@
     repairStartId = null;
     deviceSession = null;
     $('repairEquipment').hidden = true;
-    $('repairControls').hidden = !repair;
+    $('repairPhasePicker').hidden = !repair;
     $('repairResultFields').hidden = !repair;
     $('repairSummaryPosition').textContent = repair?.position_number || '—';
     $('repairSummaryContainer').textContent = repair?.container_number || '—';
@@ -2549,6 +2549,10 @@
     const phase = activeRepair?.repair_phase || 'before';
     $('repairBefore').setAttribute('aria-pressed', String(phase === 'before'));
     $('repairAfter').setAttribute('aria-pressed', String(phase === 'after'));
+    $('formRepairBefore').setAttribute('aria-pressed', String(phase === 'before'));
+    $('formRepairAfter').setAttribute('aria-pressed', String(phase === 'after'));
+    $('repairControls').hidden = !activeRepair || phase !== 'before';
+    $('repairOutcomeFields').hidden = phase !== 'after';
     $('repairStage').textContent = phase === 'after' ? '当前拍摄：处置结果' : '当前拍摄：初始状态';
   }
   function setRepairPhase(phase) {
@@ -2561,9 +2565,10 @@
   }
   $('repairBefore').addEventListener('click', () => setRepairPhase('before'));
   $('repairAfter').addEventListener('click', () => setRepairPhase('after'));
-  function prepareAfterPhoto() { return setRepairPhase('after'); }
+  $('formRepairBefore').addEventListener('click', () => setRepairPhase('before'));
+  $('formRepairAfter').addEventListener('click', () => setRepairPhase('after'));
   $('repairAfterPhoto').addEventListener('click', () => {
-    if (prepareAfterPhoto()) { setCaptureMode('camera'); openCamera(); }
+    if (activeRepair) { setCaptureMode('camera'); openCamera(); }
   });
   async function repairRequest(order, body) {
     const options = body ? {method:'POST', headers:{'Content-Type':'application/json','X-Field-Token':profile.csrf},
@@ -2784,7 +2789,7 @@
       if (destination === 'fault') recognizeFaultFile(files[0], addWatermark);
       else if (destination === 'nameplate') recognizeNameplateFile(files[0], addWatermark);
       else if (destination === 'device-info') saveAlbumLikeCamera(files, addWatermark, true);
-      else if (destination === 'general' || (destination === 'repair' && prepareAfterPhoto())) saveAlbumLikeCamera(files, addWatermark);
+      else if (destination === 'general' || (destination === 'repair' && activeRepair)) saveAlbumLikeCamera(files, addWatermark);
     });
   }
   for (const [id, role] of [['roleArrival','arrival'],['roleDeparture','departure'],['roleSafety','safety'],['roleNameplate','nameplate'],['roleContainer','container'],['rolePosition','position'],['roleController','controller'],['roleOther','other']]) {
