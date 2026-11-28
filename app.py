@@ -1671,7 +1671,7 @@ def used_customer_rate_fields(row):
 
 
 def assert_contract_rates_covered(order_id, rows):
-    return _split_contract_rates.assert_contract_rates_covered(order_id, rows, CUSTOMER_REIMBURSEMENT_RATE_FIELDS=CUSTOMER_REIMBURSEMENT_RATE_FIELDS, resolve_contract_rates=resolve_contract_rates, used_customer_rate_fields=used_customer_rate_fields)
+    return _split_contract_rates.assert_contract_rates_covered(order_id, rows, CUSTOMER_REIMBURSEMENT_RATE_FIELDS=CUSTOMER_REIMBURSEMENT_RATE_FIELDS, resolve_contract_rates=resolve_contract_rates, used_customer_rate_fields=used_customer_rate_fields, db=db)
 
 
 

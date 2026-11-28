@@ -113,6 +113,52 @@ def test_contract_form_still_requires_contract_rates():
     assert resolve_calls == [True]
 
 
+class _OrderConnection:
+    def __init__(self, order):
+        self.order = order
+
+    def execute(self, _sql, _params=()):
+        return self
+
+    def fetchone(self):
+        return self.order
+
+
+def _missing_mileage_rates(**kwargs):
+    try:
+        assert_contract_rates_covered(
+            1,
+            [{"project_date": "2026-10-06", "miles": 10}],
+            CUSTOMER_REIMBURSEMENT_RATE_FIELDS=[("mileage_rate", "mileage", "里程费")],
+            resolve_contract_rates=lambda *_: ({"mileage_rate": 0}, ["里程费"]),
+            used_customer_rate_fields=lambda _row: ["mileage_rate"],
+            **kwargs,
+        )
+    except ValueError as exc:
+        return str(exc)
+    raise AssertionError("expected ValueError")
+
+
+def test_missing_rate_error_hints_when_quotation_order_uses_contract_basis():
+    message = _missing_mileage_rates(db=lambda: _OrderConnection({
+        "quotation_id": 9,
+        "contract_id": None,
+        "settlement_basis": "contract_actual",
+    }))
+    assert "里程费（2026-10-06）" in message
+    assert "该工单已挂报价单，但结算依据是合同费率；请将结算依据改为按报价结算。" in message
+
+
+def test_missing_rate_error_skips_quotation_hint_when_contract_exists():
+    message = _missing_mileage_rates(db=lambda: _OrderConnection({
+        "quotation_id": 9,
+        "contract_id": 4,
+        "settlement_basis": "contract_actual",
+    }))
+    assert "客户费率未配置" in message
+    assert "该工单已挂报价单" not in message
+
+
 def test_missing_rate_error_format_has_no_none_or_tuple():
     rows = [{"project_date": "2026-10-06", "miles": 10}]
     try:

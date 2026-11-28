@@ -33,7 +33,13 @@
             <p><strong>业主</strong><span>{{ order.buyer_owner or "-" }}</span></p>
             <p><strong>服务订单号码</strong><span>{{ order.client_order_number }}</span></p>
             <p><strong>服务现场地址</strong><span>{{ order.site_address }}</span></p>
+            {% if settlement_basis_label %}
+              <p><strong>结算依据</strong><span>{{ settlement_basis_label }}</span></p>
+            {% endif %}
           </div>
+          {% if settlement_basis_warning %}
+            <div class="flash warning">{{ settlement_basis_warning }}</div>
+          {% endif %}
           <label>开始日期 <input type="date" name="start_date" value="{{ order.start_date or '' }}"></label>
         {% else %}
         {% if order %}
@@ -73,6 +79,15 @@
           </select>
           <small>报价单可选；已关联正式客户的报价单必须属于上面的客户。</small>
         </label>
+        {% if order and settlement_basis_label %}
+        <label>结算依据
+          <input value="{{ settlement_basis_label }}" readonly>
+          <small>只挂报价单且还没有工单结算时，保存会改为按报价结算；去掉报价单且当前为按报价结算时，保存会改回合同费率。合同和报价单同时关联时保持当前依据。已经有工单结算的工单不会自动更改。</small>
+        </label>
+        {% if settlement_basis_warning %}
+          <div class="flash warning">{{ settlement_basis_warning }}</div>
+        {% endif %}
+        {% endif %}
         <label>站点名称
           <select name="buyer_id" id="buyerSelect" required>
             <option value="">请选择站点</option>
