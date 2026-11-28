@@ -34,12 +34,17 @@
         </div>
         <div id="captureDetails">
         <fieldset id="captureKind" class="capture-kind photo-type-block"><legend>本组照片类型</legend><div id="photoTypeSeg" class="upload-type-seg" role="group" aria-label="照片类型"><button id="arrivalKind" type="button" data-kind="arrival" aria-pressed="false">进场</button><button id="safetyKind" type="button" data-kind="safety" aria-pressed="false">自检</button><button id="equipmentKind" type="button" data-kind="equipment" aria-pressed="false">设备</button><button id="departureKind" type="button" data-kind="departure" aria-pressed="false">离场</button></div><p id="kindStatus" class="muted upload-type-hint">先选类型再拍，也可以拍完在照片上选。</p></fieldset>
-        <fieldset id="deviceSession" class="device-session"><legend>设备维修</legend>
-          <div id="repairPending" class="repair-card">
-            <label>维修中的设备<select id="pendingRepairs"><option value="">选择维修记录</option></select></label>
-            <span id="emptyRepairList" class="muted" hidden>暂无维修中的设备</span>
-            <button id="nextDevice" class="primary" type="button">添加设备</button>
-            <button id="loadPendingRepairs" class="repair-link" type="button">刷新列表</button>
+        <fieldset id="deviceSession" class="device-session repair-workspace" aria-label="设备维修">
+          <div id="repairPending" class="repair-list">
+            <div class="repair-list-heading">
+              <label for="pendingRepairs">维修中的设备</label>
+              <button id="loadPendingRepairs" type="button" aria-label="刷新维修设备列表" title="刷新列表">刷新</button>
+            </div>
+            <div class="repair-list-actions">
+              <select id="pendingRepairs"><option value="">选择维修记录</option></select>
+              <span id="emptyRepairList" class="muted" hidden>暂无维修中的设备</span>
+              <button id="nextDevice" class="primary" type="button">添加设备</button>
+            </div>
           </div>
           <div class="repair-card" id="repairEquipment" hidden>
             <div class="repair-card-heading"><strong>新增维修设备</strong><div class="repair-heading-actions"><label class="check-label"><input id="noEquipmentNumber" type="checkbox">无编号</label></div></div>
@@ -65,7 +70,7 @@
             <div class="repair-card-heading"><div class="repair-number-heading"><strong>初始状态</strong><button id="scanRepairFault" class="repair-scan" type="button" aria-label="拍照识别手操器屏幕" title="识别手操器屏幕">T</button></div><button id="clearRepairFault" class="repair-link" type="button">清除内容</button></div>
             <p id="faultAlbumStatus" class="muted" role="status" hidden></p>
             <div id="repairFaultPhotos" class="repair-photo-strip" hidden></div>
-            <label><textarea id="repairFault" rows="8" lang="zh-CN" inputmode="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-max-chars="4000" aria-label="维修前故障信息" placeholder="可手工输入故障现象"></textarea></label>
+            <label><textarea id="repairFault" rows="3" lang="zh-CN" inputmode="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-max-chars="4000" aria-label="维修前故障信息" placeholder="可手工输入故障现象"></textarea></label>
             <button id="startRepair" class="primary repair-wide" type="button">保存设备与初始状态</button>
           </div>
           <div id="repairResultFields" class="repair-card" hidden>

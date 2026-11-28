@@ -470,3 +470,51 @@ body[data-panel="camera"] .repair-card { padding:8px; border-radius:5px; }
 #repairEquipment .repair-device-grid > .repair-number-field,
 #repairEquipment .repair-device-grid > label:last-child { grid-column:auto; }
 #repairEquipment .repair-device-grid > label:last-child { grid-template-rows:32px auto; }
+
+body:has(#deviceSession:not([hidden]) #repairEquipment:not([hidden])) .capture-actions { display:none; }
+.repair-list-actions { margin-top:6px; }
+
+/* Compact equipment workspace on the field capture page. */
+body[data-panel="camera"]:not(.camera-active) #deviceSession.repair-workspace {
+  min-inline-size:0;
+  margin:6px 0;
+  padding:0;
+  border:0;
+  background:transparent;
+}
+#deviceSession.repair-workspace .repair-list {
+  display:grid;
+  gap:4px;
+  padding:0 0 8px;
+}
+.repair-list-heading,.repair-list-actions {
+  display:flex;
+  align-items:center;
+  gap:6px;
+}
+.repair-list-heading { justify-content:space-between; }
+body[data-panel="camera"] .repair-list-heading label { margin:0; }
+.repair-workspace #loadPendingRepairs { background:transparent; border-color:transparent; color:var(--green); }
+.repair-workspace #pendingRepairs,.repair-workspace #emptyRepairList { flex:1; min-width:0; }
+.repair-list-actions:has(#emptyRepairList:not([hidden])) #pendingRepairs { display:none; }
+.repair-workspace #nextDevice {
+  flex:none;
+  color:white;
+  background:var(--green);
+  border:1px solid var(--green);
+}
+body[data-panel="camera"]:not(.camera-active) #deviceSession.repair-workspace .repair-card {
+  gap:7px;
+  padding:9px 0;
+  margin:0;
+  border:0;
+  border-top:1px solid var(--line);
+  border-radius:0;
+  background:transparent;
+}
+.repair-workspace :is(input:not([type=checkbox]),select,textarea) { border-radius:5px; }
+body[data-panel="camera"] .repair-workspace .repair-card label { margin-bottom:0; }
+.repair-workspace .repair-device-grid { gap:6px 8px; }
+.repair-workspace .device-info-photos { margin:0; padding-top:5px; }
+.repair-workspace .repair-original { background:transparent; }
+.repair-workspace .repair-original p { margin:4px 0; }
