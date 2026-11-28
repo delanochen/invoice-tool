@@ -90,6 +90,23 @@ class GridMoneyOptInTest(unittest.TestCase):
         self.assertIn('data-grid-calcs="bottom"', html)
 
 
+class MileageQuantityTotalTest(unittest.TestCase):
+    """工单结算里程页：计费里程按数量合计（带单位），里程金额按金额合计，费率不求和。"""
+
+    def test_grid_sums_quantity_columns_with_unit(self):
+        js = GRID.read_text(encoding="utf-8")
+        self.assertIn("data-grid-number", js)
+        self.assertIn("formatQuantity", js)
+        self.assertIn("quantityUnit", js)
+
+    def test_settlement_mileage_tables_declare_quantity_and_money(self):
+        html = (pathlib.Path(__file__).parent / "templates" / "customer_reimbursement_form.html").read_text(encoding="utf-8")
+        self.assertIn('<th data-grid-number data-grid-unit="英里">计费里程</th>', html)
+        self.assertIn("<th data-grid-money>里程金额</th>", html)
+        self.assertIn("<th data-grid-no-calc>费率</th>", html)
+        self.assertIn("<th data-grid-money>金额</th>", html)
+
+
 class DialogBackdropFixTest(unittest.TestCase):
     """v0.1.247: 编辑用户等弹窗不得因点击内部留白而关闭（仅真正点遮罩才关）。"""
 
