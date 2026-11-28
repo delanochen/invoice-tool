@@ -1712,7 +1712,7 @@ def register_field_routes(app, api):
                 'select 1 from customer_reimbursements where service_order_id = ? limit 1', (order_id,),
             ).fetchone():
                 return jsonify(error='工单已关闭或已开始结算。'), 409
-            if not value('fault', FAULT_TEXT_LIMIT):
+            if data.get('action') != 'start_device' and not value('fault', FAULT_TEXT_LIMIT):
                 return jsonify(error='请先记录故障现象。'), 422
             number = value('equipment_number', 200)
             if not number and data.get('no_equipment_number') is not True:

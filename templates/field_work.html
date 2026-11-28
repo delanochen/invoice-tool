@@ -37,18 +37,31 @@
         <fieldset id="deviceSession" class="device-session"><legend>设备维修</legend>
           <div id="repairPending" class="repair-card">
             <label>维修中的设备<select id="pendingRepairs"><option value="">选择维修记录</option></select></label>
+            <span id="emptyRepairList" class="muted" hidden>暂无维修中的设备</span>
+            <button id="nextDevice" class="primary" type="button">添加设备</button>
             <button id="loadPendingRepairs" class="repair-link" type="button">刷新列表</button>
           </div>
-          <div class="repair-card" id="repairEquipment">
-            <div class="repair-card-heading"><strong>设备信息</strong><div class="repair-heading-actions"><label class="check-label"><input id="noEquipmentNumber" type="checkbox">无编号</label><button id="nextDevice" class="repair-link" type="button">添加设备</button></div></div>
+          <div class="repair-card" id="repairEquipment" hidden>
+            <div class="repair-card-heading"><strong>新增维修设备</strong><div class="repair-heading-actions"><label class="check-label"><input id="noEquipmentNumber" type="checkbox">无编号</label></div></div>
             <div class="repair-device-grid">
               <label class="repair-position">位置号<input id="positionNumber" maxlength="200" autocomplete="off" placeholder="例如 B6-1"></label>
               <label>集装箱号<input id="containerNumber" maxlength="200" autocomplete="off"></label>
-              <div class="repair-number-field"><div class="repair-number-heading"><label for="equipmentNumber">设备编号</label><button id="recognizeDevice" class="repair-scan" type="button" aria-label="拍照识别设备铭牌" title="识别铭牌">T</button></div><input id="equipmentNumber" required maxlength="200" autocomplete="off"></div>
-              <label>设备型号<input id="equipmentModel" maxlength="200" autocomplete="off"></label>
+              <div class="repair-number-field"><div class="repair-number-heading"><label for="equipmentNumber">铭牌号</label><button id="recognizeDevice" class="repair-scan" type="button" aria-label="拍照识别设备铭牌" title="识别铭牌">T</button></div><input id="equipmentNumber" required maxlength="200" autocomplete="off"></div>
+              <label>型号<input id="equipmentModel" maxlength="200" autocomplete="off"></label>
+            </div>
+            <div class="device-info-photos">
+              <div class="repair-card-heading"><strong>设备信息照片</strong><div class="repair-heading-actions">
+                <button id="deviceInfoCamera" type="button">拍照</button>
+                <button id="deviceInfoAlbum" type="button">相册</button>
+              </div></div>
+              <div id="deviceInfoPhotos" class="repair-photo-strip" hidden></div>
+            </div>
+            <div class="repair-after-actions">
+              <button id="cancelDevice" type="button">取消</button>
+              <button id="saveDevice" class="primary" type="button">保存设备</button>
             </div>
           </div>
-          <div id="repairControls" class="repair-card">
+          <div id="repairControls" class="repair-card" hidden>
             <div class="repair-card-heading"><div class="repair-number-heading"><strong>初始状态</strong><button id="scanRepairFault" class="repair-scan" type="button" aria-label="拍照识别手操器屏幕" title="识别手操器屏幕">T</button></div><button id="clearRepairFault" class="repair-link" type="button">清除内容</button></div>
             <p id="faultAlbumStatus" class="muted" role="status" hidden></p>
             <div id="repairFaultPhotos" class="repair-photo-strip" hidden></div>
@@ -64,12 +77,16 @@
               <div><dt>设备型号</dt><dd id="repairSummaryModel"></dd></div>
             </dl>
             <div class="repair-original"><strong>原故障</strong><p id="repairOriginalFault"></p></div>
-            <button id="repairAfterPhoto" class="repair-outline repair-wide" type="button">拍摄处置结果</button>
-            <span class="album-launch album-launch-wide"><button id="repairAlbumButton" class="repair-outline repair-wide" type="button">从相册选择</button></span>
+            <div class="repair-after-actions">
+              <button id="repairAfterPhoto" class="repair-outline repair-wide" type="button" aria-label="拍摄处置结果照片">拍照</button>
+              <span class="album-launch album-launch-wide"><button id="repairAlbumButton" class="repair-outline repair-wide" type="button" aria-label="从相册选择处置结果照片">相册</button></span>
+            </div>
             <label>复测结果或待处理事项<textarea id="repairResult" rows="2" maxlength="1000"></textarea></label>
             <label>工作内容<textarea id="repairWork" rows="3" maxlength="2000" placeholder="本次做了什么"></textarea></label>
-            <button id="completeRepair" class="primary repair-wide" type="button">核对本组</button>
-            <button id="saveWorkLog" class="repair-outline repair-wide" type="button">暂存，稍后继续</button>
+            <div class="repair-after-actions">
+              <button id="completeRepair" class="primary repair-wide" type="button">结案</button>
+              <button id="saveWorkLog" class="repair-outline repair-wide" type="button" aria-label="暂存，稍后继续">暂存</button>
+            </div>
           </div>
           <p id="deviceStatus" class="muted" hidden>填写或识别设备信息后，点击“打开相机”即确认本组信息。</p>
         </fieldset>
