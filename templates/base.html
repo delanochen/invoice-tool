@@ -1,4 +1,4 @@
-﻿<!doctype html>
+<!doctype html>
 <html lang="{{ current_language }}">
   <head>
     <meta charset="utf-8">
@@ -511,6 +511,7 @@
       or active_endpoint == "payroll_report"
       or active_endpoint == "payroll_detail_report"
       or active_endpoint == "payroll_calendar"
+      or active_endpoint in ["employee_ledger", "employee_payments"]
       or (active_endpoint.endswith("_query") and active_endpoint != "field_photo_query")
     %}
     {% if automatic_report_export %}

@@ -31,6 +31,7 @@
       <button type="button" class="erp-btn" data-erp-action="reset">重置</button>
       <button type="button" class="erp-btn erp-filter-toggle" data-erp-action="toggle-filter" aria-expanded="true">筛选</button>
       <button type="button" class="erp-btn" data-erp-action="refresh">刷新</button>
+      <button type="button" class="erp-btn" data-erp-action="export">导出 Excel</button>
       <button type="button" class="erp-btn" data-erp-action="print">打印</button>
     </div>
   </header>
@@ -68,7 +69,7 @@
              两个前提：① 表里有金额列才有小计 / 合计，分组入口才出现 —— 金额列默认按列名
              白名单识别，「应付 / 抵扣 / 实付」这类列名不在名单里，必须用 `data-grid-money`
              显式声明；② 可分组维度也要命中白名单（员工 / 类型 / 状态 / 创建时间）。 #}
-          <thead><tr>{% if can_pay %}<th class="ledger-select-col"><input type="checkbox" data-payment-select-all aria-label="全选可发放的付款单"></th>{% endif %}<th>付款单</th><th>员工</th><th>类型</th><th>说明</th><th data-grid-money>应付</th><th data-grid-money>抵扣</th><th data-grid-money>其他调整</th><th data-grid-money>实付</th><th>状态</th><th>创建时间</th></tr></thead>
+          <thead><tr>{% if can_pay %}<th class="ledger-select-col"><span hidden>选择</span><input type="checkbox" data-payment-select-all aria-label="全选可发放的付款单"></th>{% endif %}<th>付款单</th><th>员工</th><th>类型</th><th>说明</th><th data-grid-money>应付</th><th data-grid-money>抵扣</th><th data-grid-money>其他调整</th><th data-grid-money>实付</th><th>状态</th><th>创建时间</th></tr></thead>
           <tbody>{% for row in payments %}<tr>
             {% if can_pay %}<td class="ledger-select-col">{% if row.status in ['approved','pending_payment'] %}<input type="checkbox" data-payment-select value="{{ row.id }}" data-net-amount="{{ row.net_amount }}" aria-label="选择付款单 {{ row.payment_number }}">{% endif %}</td>{% endif %}
             <td><a href="{{ url_for('employee_payment_detail',payment_id=row.id) }}">{{ row.payment_number }}</a>{% if row.batch_id %} <a class="muted" href="{{ url_for('payment_statement', batch_id=row.batch_id) }}">Statement</a>{% endif %}</td>
