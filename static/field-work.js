@@ -2253,7 +2253,42 @@
       notice('照片已交给手机保存；请在“下载”中确认并移入相册。');
     } catch(error) { if (error.name !== 'AbortError') notice('无法打开手机保存菜单：'+error.message,true); }
   }
+  const draftPhotoImage = $('draftLarge');
+  const draftPhotoStage = $('draftPhotoStage');
+  let draftPhotoZoom = null;
+  function draftPhotoFit() {
+    return Math.min(1, draftPhotoStage.clientWidth / draftPhotoImage.naturalWidth,
+      draftPhotoStage.clientHeight / draftPhotoImage.naturalHeight);
+  }
+  function renderDraftPhotoZoom() {
+    if (!draftPhotoImage.naturalWidth || !$('draftDialog').open) return;
+    const scale = draftPhotoZoom ?? draftPhotoFit();
+    draftPhotoImage.classList.toggle('is-fit', draftPhotoZoom === null);
+    draftPhotoImage.classList.toggle('is-zoomed', draftPhotoZoom !== null);
+    draftPhotoImage.style.width = `${draftPhotoImage.naturalWidth * scale}px`;
+    draftPhotoImage.style.height = `${draftPhotoImage.naturalHeight * scale}px`;
+  }
+  draftPhotoImage.addEventListener('load', renderDraftPhotoZoom);
+  new ResizeObserver(renderDraftPhotoZoom).observe(draftPhotoStage);
+  for (const button of $('draftDialog').querySelectorAll('[data-draft-zoom]')) {
+    button.addEventListener('click', () => {
+      if (!draftPhotoImage.naturalWidth) return;
+      const fit = draftPhotoFit();
+      const current = draftPhotoZoom ?? fit;
+      switch (button.dataset.draftZoom) {
+        case 'fit': draftPhotoZoom = null; break;
+        case 'original': draftPhotoZoom = 1; break;
+        case 'out': draftPhotoZoom = Math.max(fit / 4, current / 1.25); break;
+        case 'in': draftPhotoZoom = Math.min(4, current * 1.25); break;
+      }
+      renderDraftPhotoZoom();
+    });
+  }
   function openDraft(photo, uploaded = false) {
+    draftPhotoZoom = null;
+    draftPhotoImage.style.removeProperty('width');
+    draftPhotoImage.style.removeProperty('height');
+    draftPhotoStage.scrollTo(0, 0);
     $('draftDialog').classList.toggle('controller-photo-preview', Boolean(photo.stagedFault));
     $('retryFaultDraft').hidden = !photo.stagedFault || Boolean(activeRepair);
     $('deleteDraft').hidden = uploaded;
