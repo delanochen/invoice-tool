@@ -49,6 +49,32 @@ def test_master_ledger_matches_reference_columns_and_fuel():
     assert ws["R4"].value == 25.5
     assert ws["Y4"].value == 25.5
     assert "租车油费已在" in ws.cell(ws.max_row, 1).value
+    assert ws.freeze_panes == "A3"
+
+
+def test_batch_settlement_summary_freezes_two_header_rows():
+    from openpyxl import load_workbook
+    from invoice_tool.customer_reimbursements.expense_report import build_batch_summary
+
+    order = {"order_number": "WO-1001", "client_order_number": "PO-1001", "client_name": "Site"}
+    settlement = {"total_amount": 100}
+    item = {
+        "worker_name": "Ethan", "source_worker_user_id": 1, "project_date": "2026-10-01",
+        "source_report_id": 9, "standard_hours": 1, "standard_rate": 100,
+        "transport_hours": 0, "transport_rate": 0, "public_transport_hours": 0,
+        "public_transport_rate": 0, "overtime_hours": 0, "overtime_rate": 0,
+        "holiday_hours": 0, "holiday_rate": 0, "labor_total": 100, "miles": 0,
+        "mileage_rate": 0, "mileage_total": 0, "total": 100,
+    }
+    output = build_batch_summary(
+        [((order, settlement, "INV-1", "2026-10-01", "2026-10-02"), [item])],
+        expense_amount=expense_amount,
+    )
+    ws = load_workbook(BytesIO(output.getvalue()))["Expense Summary"]
+    assert ws.freeze_panes == "A3"
+    assert ws["A1"].value == "Work Order"
+    assert ws["C1"].value == "Name"
+    assert ws["A3"].value == "PO-1001（WO-1001）"
 
 
 def test_snapshot_discount_is_visible_adjustment():
