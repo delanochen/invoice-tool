@@ -52,7 +52,7 @@ def test_master_ledger_matches_reference_columns_and_fuel():
     assert ws.freeze_panes == "A3"
 
 
-def test_batch_settlement_summary_freezes_two_header_rows():
+def test_batch_settlement_summary_freezes_two_header_rows_and_columns():
     from openpyxl import load_workbook
     from invoice_tool.customer_reimbursements.expense_report import build_batch_summary
 
@@ -71,7 +71,7 @@ def test_batch_settlement_summary_freezes_two_header_rows():
         expense_amount=expense_amount,
     )
     ws = load_workbook(BytesIO(output.getvalue()))["Expense Summary"]
-    assert ws.freeze_panes == "A3"
+    assert ws.freeze_panes == "C3"
     assert ws["A1"].value == "Work Order"
     assert ws["C1"].value == "Name"
     assert ws["A3"].value == "PO-1001（WO-1001）"

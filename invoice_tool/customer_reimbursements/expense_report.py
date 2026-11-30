@@ -322,8 +322,8 @@ def build_batch_summary(payloads, *, expense_amount):
     columns = ['Work Order', 'Invoice Number', *SUMMARY]
     workbook, sheet = workbook_sheet('Expense Summary', columns)
     heading(sheet, columns, '12465B')
-    # 表头是两行（分组行 + 字段行），只冻结这两行，数据从第 3 行开始滚动。
-    sheet.freeze_panes = 'A3'
+    # 表头是两行（分组行 + 字段行），并冻结前两列（工单、发票号）。数据从第 3 行、第 3 列开始滚动。
+    sheet.freeze_panes = 'C3'
     for context, items in payloads:
         order, settlement, invoice_number, _, _ = context
         write_summary(sheet, columns, people(items), settlement, expense_amount,
