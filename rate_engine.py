@@ -48,6 +48,11 @@ EMPLOYEE_TRANSPORT_RATE_TYPES = frozenset({
 })
 
 
+def flight_post_landing_rental_rate_type():
+    """飞机落地后的租车工时与「租车驾驶」共用这一员工费率，不另设费率类型。"""
+    return "rental_drive_hours"
+
+
 def _iso_day(value):
     text = str(value or "").strip()
     if not text:

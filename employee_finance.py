@@ -342,7 +342,8 @@ def employee_finance_summary(api, employee_id):
     }
 
 
-# 已生成（未作废）的工资付款单：状态不在 rejected/cancelled 内即视为有效。
+# 已取消 / 已驳回的付款单不占用 source_key，也不参与期间重叠校验。
+# 状态值与 employee_payment_orders_status_check 一致。
 PAYROLL_OVERLAP_IGNORED_STATUSES = ("rejected", "cancelled")
 
 
@@ -460,6 +461,54 @@ def _reject_unsubstantiated_mileage(api, period_start, period_end, employee_ids,
     ))
 
 
+def payroll_generate_flash(created, skipped_active, pending_rows):
+    """生成工资后的提示。
+
+    「尚未入单」只说明这个周期还没有有效工资单，不是工资差额，不能拿来警告。
+    一张都没生成、且是因为已有有效工资单被跳过时，要直接说原因。
+    """
+    actionable = [
+        row for row in (pending_rows or [])
+        if (row.get("status") or "") not in {"unbilled", "rounding"}
+    ]
+    if created == 0 and skipped_active and actionable:
+        return (
+            f"未生成新付款单：该周期已有 {skipped_active} 张有效工资付款单，已自动跳过。"
+            "已有周期存在工资差额，请进入「工资差额核对」处理，补录工资不会自动补发。",
+            "warning",
+        )
+    if created == 0 and skipped_active:
+        return (
+            f"未生成新付款单：该周期已有 {skipped_active} 张有效工资付款单，已自动跳过。"
+            "已取消或已驳回的工资单不会阻止重新生成。",
+            "warning",
+        )
+    if actionable:
+        return (
+            f"已生成 {created} 张付款单；已有周期存在工资差额，请进入「工资差额核对」处理，补录工资不会自动补发。",
+            "warning",
+        )
+    if created and skipped_active:
+        return (
+            f"已生成 {created} 张付款单；另有 {skipped_active} 张因已有有效工资付款单而跳过。",
+            "warning",
+        )
+    return (f"已生成 {created} 张付款单；重复来源已自动跳过。", "success")
+
+
+def _active_payment_id_for_source_key(api, source_key):
+    """有效付款单才占用 source_key。已取消、已驳回的同键单据不拦截新单。"""
+    if not source_key:
+        return None
+    placeholders = ",".join("?" for _ in PAYROLL_OVERLAP_IGNORED_STATUSES)
+    row = api["db"]().execute(
+        "select id from employee_payment_orders where source_key=? "
+        f"and status not in ({placeholders})",
+        (source_key, *PAYROLL_OVERLAP_IGNORED_STATUSES),
+    ).fetchone()
+    return row["id"] if row else None
+
+
 def _insert_payment(api, *, employee_id, payment_type, gross_amount, source_type,
                     source_id=None, source_number="", source_key="", description="",
                     other_adjustment=Decimal("0"), advance_id=None, advance_offset=Decimal("0")):
@@ -474,12 +523,9 @@ def _insert_payment(api, *, employee_id, payment_type, gross_amount, source_type
         ).fetchone()
         if not advance or advance["employee_id"] != employee_id:
             raise ValueError("所选借款不属于该员工。")
-    if source_key:
-        existing = api["db"]().execute(
-            "select id from employee_payment_orders where source_key=?", (source_key,)
-        ).fetchone()
-        if existing:
-            return existing["id"], False
+    existing_id = _active_payment_id_for_source_key(api, source_key)
+    if existing_id:
+        return existing_id, False
     # v0.1.343：按业务类型选前缀（工资 SL-、员工报销 ER-），各自独立流水池。
     number = _next_number(api, PAYMENT_NUMBER_PREFIXES[payment_type],
                           "employee_payment_orders", "payment_number")
@@ -1644,6 +1690,7 @@ def register_employee_finance_routes(app, api):
                 waivers_available=_mileage_waivers.available(api["db"]),
             )
             created = 0
+            skipped_active = 0
 
             def _write_components(payment_id, employee_id, components, totals, gross_amount):
                 """组件快照与三项税务合计与付款单同事务落库（失败整体回滚）。
@@ -1727,6 +1774,8 @@ def register_employee_finance_routes(app, api):
                         api["attach_carry_forward"](
                             payment_id, [item["component_id"] for item in carry_forward],
                             reason=f"carry forward into canonical period {period_start.isoformat()}")
+                else:
+                    skipped_active += 1
                 created += int(inserted)
             # Offline-only employees may have no service-report row in this period.
             worker_ids = {row["worker_id"] for row in batch["rows"]}
@@ -1744,13 +1793,14 @@ def register_employee_finance_routes(app, api):
                     components, totals = api["offline_salary_payment_components"](
                         agreement["employee_id"], agreement["amount"], batch["period_end"])
                     _write_components(payment_id, agreement["employee_id"], components, totals, agreement["amount"])
+                else:
+                    skipped_active += 1
                 created += int(inserted)
             api["db"]().commit()
             pending = api.get("payroll_reconciliation_rows")
-            if pending and pending(period_start.isoformat()):
-                flash(f"已生成 {created} 张付款单；已有周期存在工资差额，请进入「工资差额核对」处理，补录工资不会自动补发。", "warning")
-            else:
-                flash(f"已生成 {created} 张付款单；重复来源已自动跳过。", "success")
+            pending_rows = pending(period_start.isoformat()) if pending else []
+            message, category = payroll_generate_flash(created, skipped_active, pending_rows)
+            flash(message, category)
         except (ValueError, TypeError) as error:
             api["db"]().rollback(); flash(str(error), "error")
         return redirect(url_for("employee_payments"))

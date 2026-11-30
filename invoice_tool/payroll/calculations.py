@@ -16,6 +16,17 @@ from __future__ import annotations
 from datetime import date, timedelta
 
 
+def _row_float(row, key):
+    """可选列缺失时按 0。sqlite Row / dict 都支持 keys()。"""
+    try:
+        keys = row.keys()
+    except AttributeError:
+        keys = ()
+    if key not in keys:
+        return 0.0
+    return float(row[key] or 0)
+
+
 def effective_display_rate(amount, quantity):
     """展示用实际费率：金额 ÷ 数量。数量为 0 时显示 0，而不是等级静态列。"""
     quantity = float(quantity or 0)
@@ -163,7 +174,19 @@ def _accumulate_buckets(entries, writer_rows, period_start, rate_resolver, detai
             worker["rental_driving_hours"] += hours_value
             worker["rental_driving_miles"] += float(row["worker_driving_miles"] or 0)
             if car_allowance_enabled:
+                # 与 rate_engine.flight_post_landing_rental_rate_type() 同一费率类型。
                 worker["pay_rental"] += hours_value * dated_rate(worker_id, work_date, "rental_drive_hours")
+        if travel_mode == "flight":
+            # 飞行时长本身不按驾车计薪。落地后租车工时走租车驾驶费率，
+            # 里程只计入租车里程（租车驾驶同样不按自驾里程单价发补贴）。
+            rental_hours = _row_float(row, "flight_rental_hours")
+            rental_miles = _row_float(row, "flight_rental_miles")
+            worker["rental_driving_hours"] += rental_hours
+            worker["rental_driving_miles"] += rental_miles
+            if car_allowance_enabled:
+                worker["pay_rental"] += rental_hours * dated_rate(
+                    worker_id, work_date, "rental_drive_hours"
+                )
 
     for row in writer_rows:
         if detail:

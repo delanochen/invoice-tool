@@ -25,6 +25,7 @@ def report_worker_rows_from_form(*, REPORT_TRAVEL_MODES, normalize_trip_type, re
         "worker_user_id", "worker_travel_mode", "worker_driving_miles",
         "worker_travel_hours", "worker_public_transport_hours", "worker_work_description",
         "worker_origin", "worker_trip_type", "worker_zero_mileage_confirmed",
+        "worker_flight_rental_hours", "worker_flight_rental_miles",
     )
     values = {name: request.form.getlist(name) for name in field_names}
     rows = []
@@ -60,10 +61,21 @@ def report_worker_rows_from_form(*, REPORT_TRAVEL_MODES, normalize_trip_type, re
                 raise ValueError("飞机出行必须填写公共交通时长。")
             if public_hours < 0:
                 raise ValueError("飞机出行必须填写公共交通时长。")
+        # 落地后租车只在飞机出行时有效；飞行本身的里程和驾车时长仍记 0。
+        flight_rental_hours = to_float(row["worker_flight_rental_hours"])
+        flight_rental_miles = to_float(row["worker_flight_rental_miles"])
+        if mode == "flight":
+            if flight_rental_hours < 0 or flight_rental_miles < 0:
+                raise ValueError("飞机出行的落地后租车时长和里程不能为负数。")
+        else:
+            flight_rental_hours = 0
+            flight_rental_miles = 0
         row.update(
             driving_miles=miles if mode != "flight" else 0,
             travel_hours=travel_hours if mode != "flight" else 0,
             public_transport_hours=public_hours if mode == "flight" else 0,
+            flight_rental_hours=flight_rental_hours,
+            flight_rental_miles=flight_rental_miles,
             origin_address=row["worker_origin"].strip(),
             # 空值 / 未知值一律归一为默认往返（唯一口径见 trip_policy）
             trip_type=normalize_trip_type(row["worker_trip_type"]),

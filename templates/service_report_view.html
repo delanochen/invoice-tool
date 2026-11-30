@@ -152,7 +152,12 @@
   <h2 class="report-section">公共交通时长及自驾车里程细节</h2>
   <table>
     <colgroup><col style="width:50%"><col style="width:50%"></colgroup>
-    <tr><td colspan="2" class="translatable-text"><strong>公共交通时长：{{ (report.public_transport_hours or 0)|hours }} 小时&nbsp;&nbsp;&nbsp;&nbsp;自驾里程总计：{{ report.driving_miles or 0 }} 英里</strong></td></tr>
+    {% set flight_rental = namespace(hours=0, miles=0) %}
+    {% for worker in workers %}
+      {% set flight_rental.hours = flight_rental.hours + (worker.flight_rental_hours or 0) %}
+      {% set flight_rental.miles = flight_rental.miles + (worker.flight_rental_miles or 0) %}
+    {% endfor %}
+    <tr><td colspan="2" class="translatable-text"><strong>公共交通时长：{{ (report.public_transport_hours or 0)|hours }} 小时&nbsp;&nbsp;&nbsp;&nbsp;自驾里程总计：{{ report.driving_miles or 0 }} 英里{% if flight_rental.hours or flight_rental.miles %}&nbsp;&nbsp;&nbsp;&nbsp;落地后租车：{{ flight_rental.hours|hours }} 小时&nbsp;&nbsp;&nbsp;&nbsp;租车里程：{{ flight_rental.miles }} 英里{% endif %}</strong></td></tr>
     <tr><td class="translatable-text">出发地址：{{ report.departure_address or "" }}</td><td class="translatable-text">场地地址：{{ report.site_address or order.site_address or "" }}</td></tr>
     <tr><td colspan="2" class="translatable-text">合计用时：{{ report.total_time or "" }}</td></tr>
   </table>
@@ -220,6 +225,7 @@
     {{ summary_item('服务工时', (report.total_service_hours|hours) ~ ' h') }}
     {{ summary_item('交通时长', (report.travel_hours|hours) ~ ' h') }}
     {{ summary_item('自驾里程', (report.driving_miles or 0) ~ ' 英里') }}
+    {% if flight_rental.hours or flight_rental.miles %}{{ summary_item('落地后租车', (flight_rental.hours|hours) ~ ' h / ' ~ flight_rental.miles ~ ' 英里') }}{% endif %}
     {{ summary_item('现场照片', ns.photos ~ ' 张', 'muted') }}
   </footer>
 

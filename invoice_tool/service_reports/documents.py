@@ -149,11 +149,23 @@ def build_service_report_docx(report, order, *, BytesIO, Document, Image, ImageO
     add_section_title("公共交通时长及自驾车里程细节")
     travel_table = document.add_table(rows=3, cols=2)
     travel_table.rows[0].cells[0].merge(travel_table.rows[0].cells[1])
-    set_cell_text(
-        travel_table.rows[0].cells[0],
-        f"公共交通时长：{hours(report['public_transport_hours'])} 小时    自驾里程总计：{report['driving_miles'] or 0} 英里",
-        bold=True,
+    rental_hours = 0.0
+    rental_miles = 0.0
+    for worker in workers:
+        worker_keys = worker.keys() if hasattr(worker, "keys") else ()
+        if "flight_rental_hours" in worker_keys:
+            rental_hours += float(worker["flight_rental_hours"] or 0)
+        if "flight_rental_miles" in worker_keys:
+            rental_miles += float(worker["flight_rental_miles"] or 0)
+    travel_summary = (
+        f"公共交通时长：{hours(report['public_transport_hours'])} 小时    "
+        f"自驾里程总计：{report['driving_miles'] or 0} 英里"
     )
+    if rental_hours or rental_miles:
+        travel_summary += (
+            f"    落地后租车：{hours(rental_hours)} 小时    租车里程：{rental_miles:g} 英里"
+        )
+    set_cell_text(travel_table.rows[0].cells[0], travel_summary, bold=True)
     set_cell_text(travel_table.rows[1].cells[0], f"出发地址：{report['departure_address'] or ''}")
     set_cell_text(travel_table.rows[1].cells[1], f"场地地址：{report['site_address'] or order['site_address'] or ''}")
     travel_table.rows[2].cells[0].merge(travel_table.rows[2].cells[1])

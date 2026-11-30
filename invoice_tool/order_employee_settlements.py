@@ -171,6 +171,8 @@ def order_employee_settlement_rows(connection, service_order_id, duration_resolv
                coalesce(srw.travel_hours, 0) as worker_travel_hours,
                coalesce(srw.public_transport_hours, 0) as worker_public_transport_hours,
                coalesce(srw.driving_miles, 0) as worker_driving_miles,
+               coalesce(srw.flight_rental_hours, 0) as flight_rental_hours,
+               coalesce(srw.flight_rental_miles, 0) as flight_rental_miles,
                wc.worker_count
         from service_report_workers srw
         join service_reports sr on sr.id = srw.report_id
@@ -194,7 +196,9 @@ def order_employee_settlement_rows(connection, service_order_id, duration_resolv
             total["actual_hours"] += float(fact["total_service_hours"] or 0) / max(fact["worker_count"], 1)
         total["travel_hours"] += float(fact["worker_travel_hours"] or 0)
         total["travel_hours"] += float(fact["worker_public_transport_hours"] or 0)
+        total["travel_hours"] += float(fact["flight_rental_hours"] or 0)
         total["actual_miles"] += float(fact["worker_driving_miles"] or 0)
+        total["actual_miles"] += float(fact["flight_rental_miles"] or 0)
     result = []
     for row in rows:
         item = dict(row)

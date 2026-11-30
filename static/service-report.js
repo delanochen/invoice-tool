@@ -87,12 +87,17 @@ function updateWorkerTravelFields(row) {
   const miles = row.querySelector("[name='worker_driving_miles']");
   const travel = row.querySelector("[name='worker_travel_hours']");
   const publicHours = row.querySelector("[name='worker_public_transport_hours']");
+  const flightRentalHours = row.querySelector("[name='worker_flight_rental_hours']");
+  const flightRentalMiles = row.querySelector("[name='worker_flight_rental_miles']");
   const isFlight = mode === "flight";
   // 里程 / 交通时长留空时，保存会按 Google 路线自动回填（与辅助填写/里程佐证同口径），
   // 因此不再强制必填；飞机出行仍需手填公共交通时长。
+  // 落地后租车时长和里程只在飞机出行时可填，飞行本身的驾车栏保持空白。
   if (miles) { miles.readOnly = isFlight; miles.required = false; if (isFlight) miles.value = ""; }
   if (travel) { travel.readOnly = isFlight; travel.required = false; if (isFlight) travel.value = ""; }
   if (publicHours) { publicHours.readOnly = !isFlight; publicHours.required = isFlight; if (!isFlight) publicHours.value = ""; }
+  if (flightRentalHours) { flightRentalHours.readOnly = !isFlight; if (!isFlight) flightRentalHours.value = ""; }
+  if (flightRentalMiles) { flightRentalMiles.readOnly = !isFlight; if (!isFlight) flightRentalMiles.value = ""; }
 }
 
 function updateReportCalculatedFields() {
