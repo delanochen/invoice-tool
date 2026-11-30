@@ -364,6 +364,133 @@ def payroll_period_dates(period_start):
     return period_end, pay_date
 
 
+def _payroll_day_text(day, *, with_year):
+    return day.strftime("%Y/%m/%d") if with_year else day.strftime("%m/%d")
+
+
+def _payroll_span_text(start, end):
+    with_year = start.year != end.year
+    return (
+        f"{_payroll_day_text(start, with_year=with_year)}"
+        f"–{_payroll_day_text(end, with_year=with_year)}"
+    )
+
+
+def payroll_period_label(cycle_start, period_start, period_end, pay_date):
+    """第N期 MM/DD–MM/DD · MM/DD发薪。跨年时三段日期都带年份。"""
+    number = (period_start - cycle_start).days // 14 + 1
+    with_year = len({period_start.year, period_end.year, pay_date.year}) > 1
+    return (
+        f"第{number}期 {_payroll_day_text(period_start, with_year=with_year)}"
+        f"–{_payroll_day_text(period_end, with_year=with_year)}"
+        f" · {_payroll_day_text(pay_date, with_year=with_year)}发薪"
+    )
+
+
+def payroll_period_warning(number, slip_count, overlaps):
+    parts = []
+    if slip_count:
+        parts.append(
+            f"该周期已有{slip_count}张付款单，相同员工和来源再次生成时会自动跳过。"
+        )
+    if overlaps:
+        spans = "、".join(_payroll_span_text(start, end) for start, end in overlaps)
+        parts.append(f"已有付款单 {spans} 与第{number}期重叠，生成时会被拒绝。")
+    return "".join(parts)
+
+
+def payroll_period_grid_error(cycle_start, period_start):
+    """开始日不在 payroll_cycle_start 的 14 天节点上时，返回中文拒绝原因。"""
+    if period_start >= cycle_start and (period_start - cycle_start).days % 14 == 0:
+        return None
+    if period_start < cycle_start:
+        return (
+            f"开始日期 {period_start.isoformat()} 早于发薪周期起点 {cycle_start.isoformat()}，"
+            "不能生成工资付款单。请从列表中选择。"
+        )
+    elapsed = (period_start - cycle_start).days // 14
+    previous_start = cycle_start + timedelta(days=elapsed * 14)
+    next_start = previous_start + timedelta(days=14)
+    return (
+        f"开始日期 {period_start.isoformat()} 不在发薪周期上。"
+        f"工资周期须从 {cycle_start.isoformat()} 起按 14 天对齐，"
+        f"相邻周期开始日是 {previous_start.isoformat()} 和 {next_start.isoformat()}。"
+        "请从列表中选择。"
+    )
+
+
+def payroll_generation_period_options(
+    cycle_start, current_start, today, active_ranges, *, history=6, upcoming=1,
+):
+    """生成工资付款单的可选周期。
+
+    current_start 必须是 current_payroll_period_start(today) 的结果。
+    窗口是已经结束的最近 history 期、当前进行中的一期，以及接下来 upcoming 期。
+    active_ranges 是未作废、未退回的工资付款单期间 (start, end)。
+    默认选中最近一个已结束、且没有有效付款单的周期；若这些已结束周期都有付款单，
+    则选最近的已结束周期。还没有任何周期结束时，选当前进行中的周期。
+    """
+    if current_start < cycle_start:
+        current_start = cycle_start
+    ranges = list(active_ranges)
+    window_start = current_start - timedelta(days=14 * history)
+    if window_start < cycle_start:
+        window_start = cycle_start
+    last_start = current_start + timedelta(days=14 * upcoming)
+    options = []
+    start = window_start
+    while start <= last_start:
+        end, pay_date = payroll_period_dates(start)
+        number = (start - cycle_start).days // 14 + 1
+        overlaps = []
+        seen = set()
+        slip_count = 0
+        for existing_start, existing_end in ranges:
+            if existing_start == start and existing_end == end:
+                slip_count += 1
+                continue
+            if start <= existing_end and end >= existing_start:
+                key = (existing_start, existing_end)
+                if key not in seen:
+                    seen.add(key)
+                    overlaps.append(key)
+        overlaps.sort()
+        label = payroll_period_label(cycle_start, start, end, pay_date)
+        warning = payroll_period_warning(number, slip_count, overlaps)
+        suffix = f"（已有{slip_count}张付款单）" if slip_count else ""
+        options.append({
+            "start": start,
+            "end": end,
+            "pay_date": pay_date,
+            "number": number,
+            "label": label,
+            "text": label + suffix,
+            "slip_count": slip_count,
+            "overlaps": overlaps,
+            "warning": warning,
+            "ended": end < today,
+            "selected": False,
+        })
+        start += timedelta(days=14)
+    selected = _default_payroll_generation_period(options, current_start)
+    for option in options:
+        option["selected"] = option["start"] == selected
+    return options
+
+
+def _default_payroll_generation_period(options, current_start):
+    ended = [option for option in options if option["ended"]]
+    for option in reversed(ended):
+        if option["slip_count"] == 0:
+            return option["start"]
+    if ended:
+        return ended[-1]["start"]
+    for option in options:
+        if option["start"] == current_start:
+            return current_start
+    return options[0]["start"] if options else None
+
+
 def payroll_row_export(row):
     payload = {
         "员工": row["worker_name"],
