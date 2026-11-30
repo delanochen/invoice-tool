@@ -104,6 +104,8 @@ def build_payroll_services(api):
                service_report_workers.travel_mode as worker_travel_mode,
                service_report_workers.travel_hours as worker_travel_hours,
                service_report_workers.public_transport_hours as worker_public_transport_hours,
+               service_report_workers.flight_rental_hours,
+               service_report_workers.flight_rental_miles,
                service_reports.arrival_time,
                service_reports.departure_time,
                service_orders.id as service_order_id,

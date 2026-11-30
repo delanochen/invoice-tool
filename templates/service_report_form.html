@@ -212,6 +212,8 @@
             <th data-grid-width="95">里程</th>
             <th data-grid-width="95">交通时长</th>
             <th data-grid-width="150">公共交通时长</th>
+            <th data-grid-width="120">落地后租车时长</th>
+            <th data-grid-width="120">落地后租车里程</th>
             <th data-grid-width="120">0 英里确认</th>
           </tr></thead>
           <tbody>
@@ -225,6 +227,8 @@
                 <td><input type="number" step="any" min="0" name="worker_driving_miles" value="{{ worker.driving_miles or 0 }}" placeholder="留空自动按路线计算"></td>
                 <td><input type="number" step="any" min="0" name="worker_travel_hours" value="{{ worker.travel_hours if worker.travel_hours is not none else report.travel_hours or 0 }}" placeholder="留空自动按路线计算"></td>
                 <td><input type="number" step="any" min="0" name="worker_public_transport_hours" value="{{ worker.public_transport_hours if worker.public_transport_hours is not none else report.public_transport_hours or 0 }}"></td>
+                <td><input type="number" step="any" min="0" name="worker_flight_rental_hours" value="{{ worker.flight_rental_hours or '' }}" title="仅飞机出行可填。落地后租车到现场或住宿的驾驶时长，按租车驾驶费率计薪。飞行时长本身不计驾车。" placeholder="仅飞机"></td>
+                <td><input type="number" step="any" min="0" name="worker_flight_rental_miles" value="{{ worker.flight_rental_miles or '' }}" title="仅飞机出行可填。落地后租车里程，按租车里程口径计入，不按自驾里程单价计薪。" placeholder="仅飞机"></td>
                 <td><select name="worker_zero_mileage_confirmed" title="当天确实未驾车且里程填 0 时选择「确认 0 英里」；仍按 0 英里计薪，无需路线佐证。"><option value="0" {% if not worker.zero_mileage_confirmed %}selected{% endif %}>不豁免</option><option value="1" {% if worker.zero_mileage_confirmed %}selected{% endif %}>确认 0 英里</option></select></td>
               </tr>
             {% endfor %}
@@ -239,6 +243,8 @@
         <td><input type="number" step="any" min="0" name="worker_driving_miles" placeholder="留空自动按路线计算"></td>
         <td><input type="number" step="any" min="0" name="worker_travel_hours" placeholder="留空自动按路线计算"></td>
         <td><input type="number" step="any" min="0" name="worker_public_transport_hours"></td>
+        <td><input type="number" step="any" min="0" name="worker_flight_rental_hours" title="仅飞机出行可填。落地后租车到现场或住宿的驾驶时长，按租车驾驶费率计薪。飞行时长本身不计驾车。" placeholder="仅飞机"></td>
+        <td><input type="number" step="any" min="0" name="worker_flight_rental_miles" title="仅飞机出行可填。落地后租车里程，按租车里程口径计入，不按自驾里程单价计薪。" placeholder="仅飞机"></td>
         <td><select name="worker_zero_mileage_confirmed" title="当天确实未驾车且里程填 0 时选择「确认 0 英里」；仍按 0 英里计薪，无需路线佐证。"><option value="0">不豁免</option><option value="1">确认 0 英里</option></select></td>
       </tr></template>
       <p class="field-error" id="serviceWorkersError" hidden>请至少添加一名服务人员；飞机出行的公共交通时长必须填写。</p>

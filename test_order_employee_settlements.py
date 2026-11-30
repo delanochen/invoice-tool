@@ -62,7 +62,8 @@ class OrderEmployeeSettlementRulesTest(unittest.TestCase):
             );
             create table service_report_workers (
                 report_id integer, user_id integer, travel_hours real,
-                public_transport_hours real, driving_miles real
+                public_transport_hours real, driving_miles real,
+                flight_rental_hours real, flight_rental_miles real
             );
             create table service_order_employee_settlements (
                 service_order_id integer, employee_id integer, settlement_mode text,
@@ -71,7 +72,7 @@ class OrderEmployeeSettlementRulesTest(unittest.TestCase):
             insert into users values (1, '高阳'), (2, '陈亦城');
             insert into service_reports values (10, 7, 0, '08:00', '16:00');
             insert into service_report_workers values
-                (10, 1, 2, 1, 100), (10, 2, 3, 0.5, 100);
+                (10, 1, 2, 1, 100, 0, 0), (10, 2, 3, 0.5, 100, 1.5, 20);
             """
         )
         calls = []
@@ -84,8 +85,10 @@ class OrderEmployeeSettlementRulesTest(unittest.TestCase):
         by_id = {row["employee_id"]: row for row in rows}
         self.assertEqual(by_id[1]["actual_hours"], 8)
         self.assertEqual(by_id[1]["travel_hours"], 3)
-        self.assertEqual(by_id[2]["travel_hours"], 3.5)
-        self.assertEqual(by_id[2]["actual_miles"], 100)
+        self.assertEqual(by_id[1]["actual_miles"], 100)
+        # 落地后租车时长、里程并入已有的交通工时 / 实际里程，不另开列。
+        self.assertEqual(by_id[2]["travel_hours"], 5)
+        self.assertEqual(by_id[2]["actual_miles"], 120)
         self.assertEqual(calls, [("08:00", "16:00", 2), ("08:00", "16:00", 2)])
 
     def test_fixed_customer_quote_creates_exactly_one_technical_services_line(self):

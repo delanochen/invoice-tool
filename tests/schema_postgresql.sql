@@ -3539,7 +3539,9 @@ CREATE TABLE public.service_report_workers (
     public_transport_hours double precision,
     work_description text DEFAULT ''::text NOT NULL,
     origin_address text DEFAULT ''::text NOT NULL,
-    trip_type text DEFAULT 'round_trip'::text NOT NULL
+    trip_type text DEFAULT 'round_trip'::text NOT NULL,
+    flight_rental_hours double precision,
+    flight_rental_miles double precision
 );
 
 
@@ -4491,14 +4493,6 @@ ALTER TABLE ONLY public.employee_payment_orders
 
 
 --
--- Name: employee_payment_orders employee_payment_orders_source_key_key; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.employee_payment_orders
-    ADD CONSTRAINT employee_payment_orders_source_key_key UNIQUE (source_key);
-
-
---
 -- Name: employee_payment_tax_reviews employee_payment_tax_reviews_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -5342,6 +5336,13 @@ CREATE INDEX idx_email_delivery_entity ON public.email_delivery_logs USING btree
 --
 
 CREATE INDEX idx_employee_advances_employee ON public.employee_advances USING btree (employee_id, status);
+
+
+--
+-- Name: employee_payment_orders_source_key_active_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX employee_payment_orders_source_key_active_idx ON public.employee_payment_orders USING btree (source_key) WHERE ((source_key IS NOT NULL) AND (status <> ALL (ARRAY['cancelled'::text, 'rejected'::text])));
 
 
 --

@@ -27,7 +27,8 @@ def service_report_workers(report_id, *, db, mileage_waiver_reader=None):
         select users.id, users.name, users.email, service_report_workers.driving_miles,
                service_report_workers.travel_mode, service_report_workers.travel_hours,
                service_report_workers.public_transport_hours, service_report_workers.work_description,
-               service_report_workers.origin_address, service_report_workers.trip_type
+               service_report_workers.origin_address, service_report_workers.trip_type,
+               service_report_workers.flight_rental_hours, service_report_workers.flight_rental_miles
         from service_report_workers
         join users on users.id = service_report_workers.user_id
         where service_report_workers.report_id = ?
@@ -196,14 +197,17 @@ def save_report_detail_rows(report_id, *, db, parse_part_rows, report_worker_row
             """
             insert into service_report_workers (
                 report_id, user_id, driving_miles, travel_mode, travel_hours,
-                public_transport_hours, work_description, origin_address, trip_type
-            ) values (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                public_transport_hours, work_description, origin_address, trip_type,
+                flight_rental_hours, flight_rental_miles
+            ) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 report_id, worker["worker_user_id"], worker["driving_miles"],
                 worker["worker_travel_mode"], worker["travel_hours"],
                 worker["public_transport_hours"], worker["worker_work_description"],
                 worker["origin_address"], worker["trip_type"],
+                worker.get("flight_rental_hours") or 0,
+                worker.get("flight_rental_miles") or 0,
             ),
         )
 
