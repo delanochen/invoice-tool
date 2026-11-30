@@ -259,11 +259,29 @@ class PayrollSchemaContractTest(unittest.TestCase):
     def test_migration_and_snapshot_use_partial_unique_source_key(self):
         migration = (ROOT / "migrations/postgresql/0326-payroll-cancelled-source-and-flight-rental.sql").read_text(encoding="utf-8")
         schema = (ROOT / "tests/schema_postgresql.sql").read_text(encoding="utf-8")
-        self.assertIn("DROP CONSTRAINT IF EXISTS employee_payment_orders_source_key_key", migration)
-        self.assertIn("flight_rental_hours", migration)
-        self.assertIn("flight_rental_miles", migration)
-        self.assertIn("'cancelled'", migration)
-        self.assertIn("'rejected'", migration)
+        code = "\n".join(
+            line for line in migration.splitlines() if not line.lstrip().startswith("--")
+        )
+        create_at = code.index(
+            "CREATE UNIQUE INDEX IF NOT EXISTS employee_payment_orders_source_key_active_idx"
+        )
+        drop_at = code.index(
+            "DROP CONSTRAINT IF EXISTS employee_payment_orders_source_key_key"
+        )
+        # Build the partial index first. Cancelled/rejected duplicates stay out of
+        # it, so they do not have to be rewritten; active-key uniqueness is in
+        # place before the old full unique constraint is removed.
+        self.assertLess(create_at, drop_at)
+        index_sql = code[create_at:code.index(";", create_at)]
+        self.assertIn("IF NOT EXISTS", index_sql)
+        self.assertIn("source_key IS NOT NULL", index_sql)
+        self.assertIn("'cancelled'", index_sql)
+        self.assertIn("'rejected'", index_sql)
+        self.assertIn("ADD COLUMN IF NOT EXISTS flight_rental_hours", code)
+        self.assertIn("ADD COLUMN IF NOT EXISTS flight_rental_miles", code)
+        self.assertNotIn("DELETE ", code.upper())
+        self.assertNotIn("TRUNCATE", code.upper())
+        self.assertNotIn("UPDATE ", code.upper())
         self.assertNotIn("employee_payment_orders_source_key_key", schema)
         self.assertIn("employee_payment_orders_source_key_active_idx", schema)
         self.assertIn("flight_rental_hours double precision", schema)
