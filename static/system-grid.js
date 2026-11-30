@@ -88,6 +88,7 @@
           width: fixedWidth || (!fitColumns && /备注|说明|附件|工作内容/.test(title) ? 240 : undefined),
           ...(fitColumns ? {widthGrow: Number(headCell.dataset.gridWidthGrow) || 1, widthShrink: 1} : {}),
           headerSort: true, variableHeight:true,
+          headerTooltip: headCell.getAttribute ? (headCell.getAttribute('title') || false) : false,
           sorter: (a,b) => (this.money[index] || this.quantity[index]) ? this.numeric(a)-this.numeric(b) : String(a).localeCompare(String(b), undefined, {numeric:true}),
           hozAlign: (this.money[index] || this.quantity[index]) ? 'right' : 'left',
           formatter: cell => this.mirror(this.rows.get(cell.getData()._id)?.cells[index], cell),

@@ -493,10 +493,35 @@
 .erp-grid td.empty { text-align: center; color: var(--erp-muted); padding: 16px; }
 .erp-grid tfoot td { background: var(--erp-total); font-weight: 700; border-top: 1px solid var(--erp-line); }
 .erp-grid .row-actions { display: flex; gap: 4px; }
-/* 工单列表「工单结算」列：有结算单打勾，没有留空（不写占位符）。
-   镜像网格只复制单元格的 innerHTML，span 上的这个 class 会一并带过去，
-   所以这一条同时作用于源表和 Tabulator 镜像。 */
-.erp-app .settlement-tick { color: var(--ok, #027a48); font-weight: 700; }
+/* 工单列表「工单结算」状态色。故意避开本页已有颜色：
+   未开票灰 #f2f4f7/#667085、已开票与已核销绿 #ecfdf3/#027a48、
+   待核销琥珀 #fff7e6/#9a6700、已开票行绿、已核销行灰、未核销关闭行粉红 #fff1f0、
+   行悬停浅蓝 #eff8ff 与全局蓝 #175cd3。 */
+.erp-app .settlement-status {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  padding: 1px 7px;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 18px;
+  white-space: nowrap;
+}
+.erp-app .settlement-status-draft { background: #f3e8ff; color: #7e22ce; }
+.erp-app .settlement-status-submitted { background: #cffafe; color: #155e75; }
+.erp-app .settlement-status-approved { background: #ccfbf1; color: #115e59; }
+.erp-app .settlement-status-returned { background: #fdf2f8; color: #9d174d; }
+.erp-app .settlement-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+  max-width: 100%;
+  font-size: 11px;
+  line-height: 1.2;
+}
+.erp-app .settlement-legend .settlement-status { padding: 0 6px; font-size: 11px; line-height: 16px; }
+.erp-app .settlement-legend-none { color: var(--erp-muted, #667085); white-space: nowrap; }
 /* Tabulator 启用后隐藏原生表（system-grid 自带 .grid-source 规则，此处兜底） */
 @media screen { .erp-app .erp-grid.grid-source { display: none !important; } }
 

@@ -105,10 +105,20 @@ def register_service_order_routes(app, *,
         if work_order_type_id.isdigit():
             clauses.append("service_orders.work_order_type_id = ?")
             params.append(int(work_order_type_id))
+        # 当前有效结算：跳过已被替代的版本，优先 is_current，否则取最新一条。
+        latest_settlement_status_sql = (
+            "(select cr.status from customer_reimbursements cr"
+            " where cr.service_order_id = service_orders.id"
+            " and coalesce(cr.status, '') <> 'superseded'"
+            " order by cr.is_current desc, cr.id desc limit 1)"
+        )
         if settlement == "yes":
             clauses.append("exists (select 1 from customer_reimbursements crf where crf.service_order_id = service_orders.id)")
         elif settlement == "no":
             clauses.append("not exists (select 1 from customer_reimbursements crf where crf.service_order_id = service_orders.id)")
+        elif settlement in {"draft", "submitted", "approved", "returned"}:
+            clauses.append(latest_settlement_status_sql + " = ?")
+            params.append(settlement)
         invoice_cond = _invoice_order_links.invoice_order_sql(db(), 'ivf', 'service_orders.id')
         if invoice == "yes":
             clauses.append(
@@ -165,10 +175,10 @@ def register_service_order_routes(app, *,
                      where {invoice_count_cond} and iv.status != 'void') as invoice_count,
                    (select count(distinct iv.id) from invoices iv
                      where {invoice_count_cond} and iv.status != 'void' and iv.paid_at is not null) as paid_invoice_count,
-                   -- 是否已有工单结算单：用相关子查询，不再 join 一张一对多的表，
-                   -- 免得 group by 行集膨胀（列表页「工单结算」列只表达有/无）。
+                   -- 是否已有工单结算单，以及当前有效结算的状态（草稿/已提交/已审核/已退回）。
                    (select count(*) from customer_reimbursements
-                     where customer_reimbursements.service_order_id = service_orders.id) as settlement_count
+                     where customer_reimbursements.service_order_id = service_orders.id) as settlement_count,
+                   {latest_settlement_status_sql} as settlement_status
             from service_orders
             left join clients on clients.id = service_orders.client_id
             left join work_order_types on work_order_types.id = service_orders.work_order_type_id
