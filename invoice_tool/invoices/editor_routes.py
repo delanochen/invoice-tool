@@ -140,6 +140,19 @@ def register_invoice_editor_routes(app, *,
         if not projects_rows:
             _cb_resolve_flash()("请先由经理或管理员维护项目。", "error")
             return _cb_resolve_redirect()(_cb_resolve_url_for()("projects") if _cb_resolve_is_manager()() else _cb_resolve_url_for()("dashboard"))
+        def redirect_new_invoice():
+            # 保存失败回到新建页时必须带上来源结算，否则空的 /invoices/new
+            # 会误提示「请从审核通过的工单结算生成发票」。
+            form = _cb_resolve_request().form
+            query = {}
+            merged = (form.get("customer_reimbursement_ids") or "").strip()
+            single = (form.get("customer_reimbursement_id") or "").strip()
+            if merged:
+                query["customer_reimbursement_ids"] = merged
+            elif single.isdigit():
+                query["customer_reimbursement_id"] = single
+            return _cb_resolve_redirect()(_cb_resolve_url_for()("new_invoice", **query))
+
         if _cb_resolve_request().method == "POST":
             save_token = _cb_resolve_request().form.get("save_token", "")
             if not _cb_resolve_claim_invoice_save_token()(save_token):
@@ -150,21 +163,21 @@ def register_invoice_editor_routes(app, *,
                 if existing and existing["invoice_id"]:
                     return _cb_resolve_redirect()(_cb_resolve_url_for()("edit_invoice", invoice_id=existing["invoice_id"]))
                 _cb_resolve_flash()("该发票正在保存，请稍候。", "error")
-                return _cb_resolve_redirect()(_cb_resolve_url_for()("new_invoice"))
+                return redirect_new_invoice()
             uploads = _cb_resolve_uploaded_attachments_from_request()()
             if not _cb_resolve_validate_attachment_uploads()(uploads):
                 _cb_resolve_db()().rollback()
-                return _cb_resolve_redirect()(_cb_resolve_url_for()("new_invoice"))
+                return redirect_new_invoice()
             try:
                 invoice_id = _cb_resolve_create_invoice_from_form()(save_token=save_token)
             except ValueError as error:
                 _cb_resolve_db()().rollback()
                 _cb_resolve_flash()(str(error), "error")
-                return _cb_resolve_redirect()(_cb_resolve_url_for()("new_invoice"))
+                return redirect_new_invoice()
             except _cb_resolve_IntegrityError():
                 _cb_resolve_db()().rollback()
                 _cb_resolve_flash()("保存发票时发生数据库冲突，请重新提交。", "error")
-                return _cb_resolve_redirect()(_cb_resolve_url_for()("new_invoice"))
+                return redirect_new_invoice()
             _cb_resolve_flash()("发票已生成。", "success")
             return _cb_resolve_redirect()(_cb_resolve_url_for()("invoice_detail", invoice_id=invoice_id))
         today = _cb_resolve_date().today()

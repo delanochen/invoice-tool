@@ -17,7 +17,8 @@ def invoice_items_from_form(*, db, request, to_float):
         rows.append((project, to_float(amount), description or project["name"]))
     if not rows:
         raise ValueError("请至少选择一个项目明细。")
-    if sum(amount for _, amount in rows) <= 0:
+    # 行是 (项目, 金额, 说明)。金额在第二项；不能按两元组拆，否则保存发票会报 too many values to unpack。
+    if sum(row[1] for row in rows) <= 0:
         raise ValueError("发票金额必须大于 0。")
     return rows
 

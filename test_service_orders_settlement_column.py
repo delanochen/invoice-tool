@@ -1,6 +1,6 @@
 """工单列表页「工单结算」列（v0.1.308）。
 
-需求：列位置在「日报」之后；该工单有工单结算单则显示对勾，没有则留空。
+需求：列位置在「日报」之后；按当前有效结算状态显示草稿/已提交/已审核/已退回，没有则留空。
 这里按渲染结果断言（真跑 /service-orders），而不是只断言模板源码字符串，
 避免「模板写了但后端没给出 settlement_count」这类只改一半的回归。
 """
@@ -93,21 +93,11 @@ class ServiceOrdersSettlementColumnTest(unittest.TestCase):
             ).lastrowid
             self.settled_order_id = self._insert_order(connection, "SO-SETTLED")
             self.plain_order_id = self._insert_order(connection, "SO-PLAIN")
-            series_id = connection.execute(
-                """
-                insert into customer_reimbursement_series (service_order_id, created_at)
-                values (?, '2026-08-13T00:00:00')
-                """,
-                (self.settled_order_id,),
-            ).lastrowid
-            connection.execute(
-                """
-                insert into customer_reimbursements (
-                    series_id, service_order_id, file_name, stored_filename, status, created_by, created_at
-                ) values (?, ?, 'settlement.pdf', 'settlement.pdf', 'draft', ?, '2026-08-13T00:00:00')
-                """,
-                (series_id, self.settled_order_id, self.admin_id),
-            )
+            self.submitted_order_id = self._insert_order(connection, "SO-SUBMITTED")
+            self.approved_order_id = self._insert_order(connection, "SO-APPROVED")
+            self._insert_settlement(connection, self.settled_order_id, "draft")
+            self._insert_settlement(connection, self.submitted_order_id, "submitted")
+            self._insert_settlement(connection, self.approved_order_id, "approved")
             connection.commit()
         self.admin = self._client(self.admin_id)
         self.employee = self._client(self.employee_id)
@@ -117,6 +107,23 @@ class ServiceOrdersSettlementColumnTest(unittest.TestCase):
         with client.session_transaction() as session:
             session["user_id"] = user_id
         return client
+
+    def _insert_settlement(self, connection, order_id, status):
+        series_id = connection.execute(
+            """
+            insert into customer_reimbursement_series (service_order_id, created_at)
+            values (?, '2026-08-13T00:00:00')
+            """,
+            (order_id,),
+        ).lastrowid
+        connection.execute(
+            """
+            insert into customer_reimbursements (
+                series_id, service_order_id, file_name, stored_filename, status, is_current, created_by, created_at
+            ) values (?, ?, 'settlement.pdf', 'settlement.pdf', ?, true, ?, '2026-08-13T00:00:00')
+            """,
+            (series_id, order_id, status, self.admin_id),
+        )
 
     def _insert_order(self, connection, number):
         return connection.execute(
@@ -143,12 +150,35 @@ class ServiceOrdersSettlementColumnTest(unittest.TestCase):
         self.assertEqual(headers.index("工单结算"), headers.index("报销") + 1)
         self.assertEqual(headers.index("配套机厂家"), headers.index("工单结算") + 1)
 
-    def test_tick_only_on_orders_that_have_a_settlement(self):
-        headers, rows = _table(self._page(self.admin))
+    def test_status_badge_follows_the_latest_settlement(self):
+        page = self._page(self.admin)
+        headers, rows = _table(page)
         index = headers.index("工单结算")
-        self.assertEqual(_row_with(rows, "SO-SETTLED")[index], "✓")
-        # 用户明确要求：没有工单结算时留空，不写「-」之类的占位符
+        self.assertEqual(_row_with(rows, "SO-SETTLED")[index], "草稿")
+        self.assertEqual(_row_with(rows, "SO-SUBMITTED")[index], "已提交")
+        self.assertEqual(_row_with(rows, "SO-APPROVED")[index], "已审核")
+        # 没有工单结算时留空，不写占位符
         self.assertEqual(_row_with(rows, "SO-PLAIN")[index], "")
+        self.assertIn("settlement-status-draft", page)
+        self.assertIn("settlement-status-submitted", page)
+        self.assertIn("settlement-status-approved", page)
+        self.assertIn("settlement-legend", page)
+        self.assertIn("无结算", page)
+        self.assertIn("title=\"草稿、已提交、已审核、已退回；空白表示没有工单结算\"", page)
+
+    def test_settlement_filter_offers_and_applies_status(self):
+        page = self._page(self.admin)
+        self.assertIn('value="draft"', page)
+        self.assertIn('value="submitted"', page)
+        self.assertIn('value="approved"', page)
+        filtered = self.admin.get("/service-orders?settlement=approved")
+        self.assertEqual(filtered.status_code, 200)
+        html = filtered.get_data(as_text=True)
+        headers, rows = _table(html)
+        numbers = [row[headers.index("工单编号")] for row in rows]
+        self.assertIn("SO-APPROVED", " ".join(numbers))
+        self.assertNotIn("SO-SETTLED", " ".join(numbers))
+        self.assertNotIn("SO-PLAIN", " ".join(numbers))
 
     def test_every_row_matches_the_header_width(self):
         headers, rows = _table(self._page(self.admin))
