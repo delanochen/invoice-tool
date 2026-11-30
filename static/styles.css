@@ -424,6 +424,12 @@ h1, h2, h3, p { margin-top: 0; }
   gap: 16px;
 }
 .dialog-header h2 { margin: 0; }
+.payroll-period-note {
+  margin: 0;
+  color: var(--warn);
+  font-size: 13px;
+  line-height: 1.45;
+}
 .two-columns { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .error-panel {
   max-width: 680px;

@@ -29,6 +29,10 @@ from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.cidfonts import UnicodeCIDFont
 from reportlab.platypus import LongTable, KeepTogether, Paragraph, SimpleDocTemplate, Spacer, TableStyle
 
+from invoice_tool.payroll.calculations import (
+    payroll_generation_period_options,
+    payroll_period_grid_error,
+)
 from invoice_tool.payroll.tax import (
     EXPENSE_CLASSIFICATION_CURRENT,
     EXPENSE_CLASSIFICATION_LEGACY_BACKFILL,
@@ -342,6 +346,31 @@ def employee_finance_summary(api, employee_id):
 PAYROLL_OVERLAP_IGNORED_STATUSES = ("rejected", "cancelled")
 
 
+def _salary_source_period(source_number):
+    try:
+        start_text, end_text = str(source_number or "").split("~", 1)
+        return date.fromisoformat(start_text.strip()), date.fromisoformat(end_text.strip())
+    except ValueError:
+        return None
+
+
+def _active_salary_period_ranges(api):
+    """未作废、未退回的系统工资 / 线下约定工资期间。与重叠校验同一口径。"""
+    placeholders = ",".join("?" for _ in PAYROLL_OVERLAP_IGNORED_STATUSES)
+    rows = api["db"]().execute(
+        "select source_number from employee_payment_orders "
+        "where payment_type='salary' and source_type in ('system_payroll','offline_salary') "
+        f"and status not in ({placeholders})",
+        PAYROLL_OVERLAP_IGNORED_STATUSES,
+    ).fetchall()
+    ranges = []
+    for row in rows:
+        period = _salary_source_period(row["source_number"])
+        if period:
+            ranges.append(period)
+    return ranges
+
+
 def _reject_overlapping_payroll(api, period_start, period_end, employee_ids):
     """生成工资前校验：同一员工已有有效工资单期间与所选期间重叠则整体拒绝。
 
@@ -364,12 +393,10 @@ def _reject_overlapping_payroll(api, period_start, period_end, employee_ids):
     for row in rows:
         if row["employee_id"] not in employee_ids:
             continue
-        try:
-            start_text, end_text = str(row["source_number"] or "").split("~", 1)
-            existing_start = date.fromisoformat(start_text.strip())
-            existing_end = date.fromisoformat(end_text.strip())
-        except ValueError:
+        period = _salary_source_period(row["source_number"])
+        if period is None:
             continue
+        existing_start, existing_end = period
         if existing_start == period_start and existing_end == period_end:
             continue
         if period_start <= existing_end and period_end >= existing_start:
@@ -1516,9 +1543,19 @@ def register_employee_finance_routes(app, api):
         agreements = api["db"]().execute(
             "select s.*,u.name employee_name from employee_salary_agreements s join users u on u.id=s.employee_id order by s.is_active desc,s.effective_from desc"
         ).fetchall() if can_view_all else []
+        payroll_period_options = []
+        if api["has_action_permission"]("employee_payments", "create"):
+            today = date.today()
+            payroll_period_options = payroll_generation_period_options(
+                api["payroll_cycle_start_date"](),
+                api["current_payroll_period_start"](today),
+                today,
+                _active_salary_period_ranges(api),
+            )
         return render_template("employee_payments.html", rows=rows, employees=employees, accounts=accounts,
                                advances=advances, agreements=agreements, status=status, employee_id=employee_id,
                                date_from=date_from, date_to=date_to,
+                               payroll_period_options=payroll_period_options,
                                reconciliation_rows=(api["payroll_reconciliation_rows"](employee_id=employee_id or None)
                                    if can_view_all and api.get("payroll_reconciliation_rows") else []),
                                status_labels=PAYMENT_STATUS_LABELS, type_labels=PAYMENT_TYPE_LABELS,
@@ -1581,7 +1618,13 @@ def register_employee_finance_routes(app, api):
     def generate_payroll_payments():
         _require(api, "employee_payments", "create")
         try:
-            period_start = date.fromisoformat(request.form.get("period_start", ""))
+            try:
+                period_start = date.fromisoformat((request.form.get("period_start") or "").strip())
+            except ValueError:
+                raise ValueError("请选择有效的工资周期。") from None
+            grid_error = payroll_period_grid_error(api["payroll_cycle_start_date"](), period_start)
+            if grid_error:
+                raise ValueError(grid_error)
             api["db"]().begin_write()
             batch = api["payroll_rows_for_period"](period_start)
             agreements = api["db"]().execute(
