@@ -250,5 +250,88 @@ class Migration0313IdempotencyContractTests(unittest.TestCase):
         )
         self.assertIn("ON CONFLICT (key) DO UPDATE SET value=excluded.value", self.code)
 
+
+class NumberedUpgradeScriptWiringTests(unittest.TestCase):
+    """Every scripts/upgrade_postgresql_NNNN.py must be accounted for by production deploy.
+
+    v0.1.581 added upgrade_postgresql_0326.py but left upgrade_postgresql_schema()
+    ending at 0325, so production never applied the migration. Runners whose
+    allow-list is exactly invoice_test are named in a comment and must not be
+    executed: calling them with the production database aborts the deploy.
+    """
+
+    INVOKE_LINE = (
+        'python3 "$APP_DIR/scripts/{name}" --database "$PG_DATABASE" || return 1'
+    )
+    TEST_ONLY_LINE = "# invoice_test only, not invoked here: scripts/{name}"
+
+    @classmethod
+    def setUpClass(cls):
+        cls.script = DEPLOY_SCRIPT.read_text(encoding="utf-8")
+        match = re.search(
+            r"upgrade_postgresql_schema\(\) \{(?P<body>.*?)\n\}",
+            cls.script,
+            re.S,
+        )
+        if not match:
+            raise AssertionError("upgrade_postgresql_schema() not found")
+        cls.body = match.group("body")
+
+    def test_every_numbered_runner_is_invoked_or_explicitly_test_only(self):
+        production = []
+        test_only = []
+        for path in sorted((PROJECT_ROOT / "scripts").glob("upgrade_postgresql_*.py")):
+            number = re.fullmatch(r"upgrade_postgresql_(\d{4})\.py", path.name)
+            if not number:
+                continue
+            allowed = _explicit_database_allowlist(path.read_text(encoding="utf-8"))
+            if allowed == {"invoice_test"}:
+                test_only.append(path.name)
+            else:
+                production.append((int(number.group(1)), path.name))
+
+        self.assertTrue(production)
+        self.assertIn("upgrade_postgresql_0326.py", [name for _, name in production])
+        invoke_line = re.compile(
+            r'python3 "\$APP_DIR/scripts/upgrade_postgresql_\d{4}\.py"'
+            r' --database "\$PG_DATABASE" \|\| return 1'
+        )
+        invoked = [
+            line.strip()
+            for line in self.body.splitlines()
+            if invoke_line.fullmatch(line.strip())
+        ]
+        expected = [
+            self.INVOKE_LINE.format(name=name)
+            for _, name in sorted(production)
+        ]
+        self.assertEqual(invoked, expected)
+
+        for name in test_only:
+            self.assertIn(self.TEST_ONLY_LINE.format(name=name), self.body)
+            self.assertNotIn(self.INVOKE_LINE.format(name=name), self.body)
+
+        test_deploy = (PROJECT_ROOT / "scripts" / "debian-test-deploy.sh").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn(
+            'for script in "$APP_DIR"/scripts/upgrade_postgresql_*.py',
+            test_deploy,
+        )
+
+
+def _explicit_database_allowlist(source):
+    """Databases named by ALLOWED_DATABASES or argparse choices, else None."""
+    match = re.search(
+        r"ALLOWED_DATABASES\s*=\s*(\{[^}]*\}|\([^)]*\))",
+        source,
+    )
+    if not match:
+        match = re.search(r"choices\s*=\s*(\[[^\]]*\])", source)
+    if not match:
+        return None
+    return set(re.findall(r"['\"]([A-Za-z0-9_]+)['\"]", match.group(1)))
+
+
 if __name__ == "__main__":
     unittest.main()

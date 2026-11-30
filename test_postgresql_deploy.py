@@ -85,3 +85,20 @@ python3() {
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn('upgrade_postgresql_0285.py --database invoice', trace)
         self.assertIn('upgrade_postgresql_0286.py --database invoice', trace)
+
+    def test_schema_upgrade_runs_0326_after_0325_and_skips_test_only_runners(self):
+        result, trace = self.run_shell(
+            'postgresql', 'postgresql',
+            'configure_database_backend && upgrade_postgresql_schema',
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertLess(
+            trace.index('upgrade_postgresql_0316.py --database invoice'),
+            trace.index('upgrade_postgresql_0320.py --database invoice'),
+        )
+        self.assertLess(
+            trace.index('upgrade_postgresql_0325.py --database invoice'),
+            trace.index('upgrade_postgresql_0326.py --database invoice'),
+        )
+        self.assertNotIn('upgrade_postgresql_0318.py', trace)
+        self.assertNotIn('upgrade_postgresql_0319.py', trace)
