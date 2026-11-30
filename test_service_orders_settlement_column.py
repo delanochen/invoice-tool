@@ -162,8 +162,7 @@ class ServiceOrdersSettlementColumnTest(unittest.TestCase):
         self.assertIn("settlement-status-draft", page)
         self.assertIn("settlement-status-submitted", page)
         self.assertIn("settlement-status-approved", page)
-        self.assertIn("settlement-legend", page)
-        self.assertIn("无结算", page)
+        self.assertNotIn("settlement-legend", page)
         self.assertIn("title=\"草稿、已提交、已审核、已退回；空白表示没有工单结算\"", page)
 
     def test_settlement_filter_offers_and_applies_status(self):

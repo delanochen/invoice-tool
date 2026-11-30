@@ -511,17 +511,6 @@
 .erp-app .settlement-status-submitted { background: #cffafe; color: #155e75; }
 .erp-app .settlement-status-approved { background: #ccfbf1; color: #115e59; }
 .erp-app .settlement-status-returned { background: #fdf2f8; color: #9d174d; }
-.erp-app .settlement-legend {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  flex-wrap: wrap;
-  max-width: 100%;
-  font-size: 11px;
-  line-height: 1.2;
-}
-.erp-app .settlement-legend .settlement-status { padding: 0 6px; font-size: 11px; line-height: 16px; }
-.erp-app .settlement-legend-none { color: var(--erp-muted, #667085); white-space: nowrap; }
 /* Tabulator 启用后隐藏原生表（system-grid 自带 .grid-source 规则，此处兜底） */
 @media screen { .erp-app .erp-grid.grid-source { display: none !important; } }
 
