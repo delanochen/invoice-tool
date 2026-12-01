@@ -15,7 +15,8 @@ test('stuck drafts have a dedicated reconcile entry on the draft card', () => {
 });
 
 test('reconcile only touches the current order and drops the old repair session', () => {
-  assert.match(script, /chosenOrder\(\)\?\.id/);
+  assert.match(script, /draftMatchesOrder/);
+  assert.match(script, /String\(photo\.order_number\) === String\(order\.order_number\)/);
   assert.match(script, /repair_phase: ''/);
   assert.match(script, /equipment_session: ''/);
   assert.match(script, /photo_role: 'other'/);
@@ -28,12 +29,20 @@ test('reconciled drafts are merged into the current batch, restamped and uploade
   assert.match(body, /showGroupConfirm\(photos, \{inheritTyped: false\}\)/);
   assert.match(body, /applyGroupWatermark\(photos, fields\)/);
   assert.match(body, /syncQueue\(batch\.id\)/);
+  assert.match(body, /order_id: order\.id/);
+  assert.match(body, /order_number: order\.order_number/);
 });
 
 test('locked drafts show a clear next-step status instead of a generic local draft label', () => {
   assert.match(script, /function draftStatusLabel/);
   assert.match(script, /photo\.pending_device\) return '待保存设备记录'/);
   assert.match(script, /isDeviceInfoPhoto\(photo\)\) return '设备素材照，待归入设备组'/);
-  assert.match(script, /photo\.repair_phase === 'after'\) return '维修后照片，待结案上传'/);
-  assert.match(script, /photo\.repair_phase\) return '维修前照片，待结案上传'/);
+  assert.match(script, /inActiveRepair \? '维修后照片，待结案上传' : '维修后照片，待上传'/);
+  assert.match(script, /inActiveRepair \? '维修前照片，待结案上传' : '维修前照片，待上传'/);
+});
+
+test('before/after photos of saved repairs can upload without closing the repair', () => {
+  const body = script.split('async function syncQueue')[1].split('async function reconcileStuckDrafts')[0];
+  assert.doesNotMatch(body, /!photo\.repair_phase/);
+  assert.match(body, /photo\.equipment_session === activeRepair\.id/);
 });

@@ -584,21 +584,32 @@
   const isDeviceInfoPhoto = photo => ['nameplate', 'device_info'].includes(photo.photo_role);
   const addingDevice = () => !$('repairEquipment').hidden && !activeRepair;
   // 旧会话遗留、被采集流程锁住、且属于当前工单的草稿。补救入口可把它们归并到当前设备组后上传。
+  // 草稿归属工单的宽松匹配：旧会话草稿可能只存了工单号（order_number）而未存数字 id。
+  function draftMatchesOrder(photo, order) {
+    if (!photo || !order) return false;
+    if (photo.order_id != null && String(photo.order_id) === String(order.id)) return true;
+    if (photo.order_number && String(photo.order_number) === String(order.order_number)) return true;
+    return false;
+  }
   function isStuckDraft(photo) {
-    if (!photo || photo.user_id !== profile?.user_id) return false;
-    if (String(photo.order_id) !== String(chosenOrder()?.id)) return false;
+    if (!photo) return false;
+    if (photo.user_id != null && photo.user_id !== profile?.user_id) return false;
+    const order = chosenOrder();
+    if (!draftMatchesOrder(photo, order)) return false;
     // 已挂在当前打开的维修记录上的，走结案流程，不在此归并。
     if (activeRepair && photo.equipment_session === activeRepair.id) return false;
     // 已在当前批次内的，走本组流程，不需要归并。
     if (inCurrentDeviceBatch(photo)) return false;
-    return Boolean(photo.pending_device || isDeviceInfoPhoto(photo) || photo.repair_phase);
+    // 本工单下未归位的本机草稿（无论卡在哪一步）都可由本入口归并到当前设备组。
+    return true;
   }
   // 草稿在列表里的待办状态：被锁住的照片要说明卡在哪一步，而不是笼统显示“本机草稿”。
   function draftStatusLabel(photo) {
     if (photo.pending_device) return '待保存设备记录';
     if (isDeviceInfoPhoto(photo)) return '设备素材照，待归入设备组';
-    if (photo.repair_phase === 'after') return '维修后照片，待结案上传';
-    if (photo.repair_phase) return '维修前照片，待结案上传';
+    const inActiveRepair = activeRepair && photo.equipment_session === activeRepair.id;
+    if (photo.repair_phase === 'after') return inActiveRepair ? '维修后照片，待结案上传' : '维修后照片，待上传';
+    if (photo.repair_phase) return inActiveRepair ? '维修前照片，待结案上传' : '维修前照片，待上传';
     return '本机草稿';
   }
   function deviceInfoContext(context, role) {
@@ -2351,7 +2362,7 @@
       if (live.user.id !== profile.user.id) { lock('账号已改变，已暂停原账号的照片上传。'); return; }
       profile.csrf = live.csrf;
       setFieldText('networkStatus', '在线');
-      const pending = (await queued(batchId)).filter(photo => !photo.pending_device && (repairId ? photo.equipment_session === repairId : !photo.repair_phase && !isDeviceInfoPhoto(photo) && !(photo.photo_type === 'equipment' && photo.batch_id === batch?.id && activeRepair))); uploadTotal = pending.length;
+      const pending = (await queued(batchId)).filter(photo => !photo.pending_device && (repairId ? photo.equipment_session === repairId : !isDeviceInfoPhoto(photo) && !(activeRepair && photo.equipment_session === activeRepair.id) && !(photo.photo_type === 'equipment' && photo.batch_id === batch?.id && activeRepair))); uploadTotal = pending.length;
       for (const photo of pending) {
         if (!identityReady || photo.user_id !== profile?.user.id) break;
         uploadingPhotoId = photo.client_id; uploadIndex++;
@@ -2440,6 +2451,8 @@
     const fields = batch.pending || {};
     for (const photo of photos) {
       Object.assign(photo, {
+        order_id: order.id, order_number: order.order_number,
+        site_name: order.client_name, site_address: order.site_address,
         batch_id: batch.id, capture_session: batch.session_id || batch.id,
         pending_device: false, photo_role: 'other', photo_type: 'equipment',
         repair_phase: '', work_content: '', equipment_session: '',
