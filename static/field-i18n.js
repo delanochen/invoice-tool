@@ -2,6 +2,11 @@
   'use strict';
   const en = {
     "全部删除":"Delete all",
+    "归并旧草稿":"Reconcile old drafts",
+    "请先选择工单。":"Select a work order first.",
+    "没有需要归并的旧草稿。":"No old drafts to reconcile.",
+    "旧草稿已归并并上传。":"Old drafts reconciled and uploaded.",
+    "部分旧草稿尚未上传，请检查网络后重试。":"Some old drafts are still pending. Check the network and retry.",
     '第一步：请先验证水印时间调整密码，验证通过后进入时间设定。':'Step 1: verify the watermark-time password first, then set the time.',
     '第二步：设置后本组照片的水印将使用您设置的时间（精确到分钟，系统会自动附加随机的秒数；上传完成后恢复系统时间）。':'Step 2: photos in this batch will use the time you set (minute precision; a random number of seconds is added automatically; system time resumes after upload).',
     '验证并继续':'Verify and continue',
@@ -74,6 +79,11 @@
     '当前定位精度较低（±':'La precisión de ubicación es baja (±','米）。':' m).','当前工单的站点还没有坐标。':'El sitio de la orden seleccionada no tiene coordenadas.','当前位置距离所选工单站点约 ':'La ubicación actual está a unos ',' 公里。':' km del sitio de la orden seleccionada.',' 照片仍保存到 ':' Las fotos se guardarán en ','；如需更换，请先关闭相机。':'; cierre la cámara antes de cambiar la orden.',
     ...en,
     "全部删除":"Eliminar todo",
+    "归并旧草稿":"Conciliar borradores antiguos",
+    "请先选择工单。":"Seleccione primero una orden.",
+    "没有需要归并的旧草稿。":"No hay borradores antiguos que conciliar.",
+    "旧草稿已归并并上传。":"Borradores antiguos conciliados y subidos.",
+    "部分旧草稿尚未上传，请检查网络后重试。":"Algunos borradores aún no se subieron. Revise la red y reintente.",
     "确认删除全部待上传照片？":"¿Eliminar todas las fotos pendientes?",
     "张照片将从当前账号的本机草稿中删除。":"fotos se eliminarán de los borradores locales de esta cuenta.",
     "此操作无法撤销。不会删除手机相册或已上传到服务器的照片。":"No se puede deshacer. Las fotos de la galería y las ya subidas al servidor se conservarán.",

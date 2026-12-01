@@ -583,6 +583,16 @@
   const nameplateDrafts = new WeakSet();
   const isDeviceInfoPhoto = photo => ['nameplate', 'device_info'].includes(photo.photo_role);
   const addingDevice = () => !$('repairEquipment').hidden && !activeRepair;
+  // 旧会话遗留、被采集流程锁住、且属于当前工单的草稿。补救入口可把它们归并到当前设备组后上传。
+  function isStuckDraft(photo) {
+    if (!photo || photo.user_id !== profile?.user_id) return false;
+    if (String(photo.order_id) !== String(chosenOrder()?.id)) return false;
+    // 已挂在当前打开的维修记录上的，走结案流程，不在此归并。
+    if (activeRepair && photo.equipment_session === activeRepair.id) return false;
+    // 已在当前批次内的，走本组流程，不需要归并。
+    if (inCurrentDeviceBatch(photo)) return false;
+    return Boolean(photo.pending_device || isDeviceInfoPhoto(photo) || photo.repair_phase);
+  }
   function deviceInfoContext(context, role) {
     return {...context, photo_role:role, repair_phase:'', fault_note:'', work_content:'', note:'', pending_device:true};
   }
@@ -2228,6 +2238,10 @@
       $('retryUpload').disabled = syncing || deletingDrafts;
       $('deleteAllDrafts').disabled = syncing || taking || processingFiles || deletingDrafts;
       setFieldText('retryUpload', syncing ? `${fieldText('正在上传')} ${uploadIndex}/${uploadTotal}` : '重试上传');
+      const stuckCount = photos.filter(isStuckDraft).length;
+      $('reconcileDrafts').hidden = stuckCount === 0;
+      $('reconcileDrafts').disabled = syncing || deletingDrafts || taking || processingFiles;
+      setFieldText('reconcileDrafts', stuckCount ? `归并旧草稿（${stuckCount} 张）` : '归并旧草稿');
       const batchCount = batch ? photos.filter(photo=>photo.batch_id===batch.id).length : 0;
       $('completeBatch').hidden = batchCount === 0 && !processingFiles;
       $('completeBatch').disabled = deletingDrafts || syncing || processingFiles || batchCount === 0;
@@ -2400,6 +2414,36 @@
         position_number: fields.position_number || '', container_number: fields.container_number || '',
         fault: fields.fault || activeRepair.fault});
     } catch (_) {}
+  }
+  // 补救：把旧会话遗留、卡在当前工单的素材草稿归并到当前设备组，解锁后随组上传。
+  async function reconcileStuckDrafts() {
+    if (deletingDrafts || syncing || taking || processingFiles || captureContext) return;
+    const order = chosenOrder();
+    if (!order) { notice('请先选择工单。', true); return; }
+    const photos = (await queued()).filter(isStuckDraft);
+    if (!photos.length) { notice('没有需要归并的旧草稿。'); return; }
+    ensureSession();
+    batch.type = 'equipment';
+    groupFieldsFrom(photos, false);
+    const accepted = await showGroupConfirm(photos, {inheritTyped: false});
+    if (!accepted) return;
+    const fields = batch.pending || {};
+    for (const photo of photos) {
+      Object.assign(photo, {
+        batch_id: batch.id, capture_session: batch.session_id || batch.id,
+        pending_device: false, photo_role: 'other', photo_type: 'equipment',
+        repair_phase: '', work_content: '', equipment_session: '',
+        equipment_number: fields.equipment_number || '', equipment_model: fields.equipment_model || '',
+        position_number: fields.position_number || '', container_number: fields.container_number || '',
+        no_equipment_number: !fields.equipment_number, fault_note: fields.fault || '',
+        awaiting_watermark: true});
+      await storePhoto(photo);
+    }
+    await applyGroupWatermark(photos, fields);
+    await syncQueue(batch.id);
+    if ((await queued(batch.id)).length) notice('部分旧草稿尚未上传，请检查网络后重试。', true);
+    else notice('旧草稿已归并并上传。');
+    await renderQueue();
   }
   async function completeBatch() {
     if (activeRepair && batch?.type === 'equipment') return closeRepairGroup();
@@ -2997,7 +3041,9 @@
     } catch(error) { notice('删除失败：'+error.message,true); $('confirmDeleteAllDrafts').disabled = false; }
     finally { deletingDrafts = false; await renderQueue(); }
   });
-  $('retryUpload').addEventListener('click', () => { syncQueue(); }); $('reloadOrders').addEventListener('click',bootstrap);
+  $('retryUpload').addEventListener('click', () => { syncQueue(); });
+  $('reconcileDrafts').addEventListener('click', () => { reconcileStuckDrafts(); });
+  $('reloadOrders').addEventListener('click',bootstrap);
   $('equipmentKind').addEventListener('click',()=>chooseKind('equipment'));
   $('arrivalKind').addEventListener('click',()=>chooseKind('arrival')); $('departureKind').addEventListener('click',()=>chooseKind('departure')); $('safetyKind').addEventListener('click',()=>chooseKind('safety'));
   $('adjustWatermarkTime').addEventListener('click',openWatermarkDialog);
