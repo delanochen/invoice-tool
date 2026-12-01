@@ -26,6 +26,30 @@
   let processingFiles = false, processingTotal = 0, processingDone = 0;
   const fieldText = value => window.fieldTranslate ? window.fieldTranslate(value) : value;
   const FAULT_TEXT_LIMIT = Number($('repairFault').dataset.maxChars) || 4000;
+  const PHOTO_TAG_LABEL_LIMIT = 20, PHOTO_TAG_MAX = 5;
+  function normalizePhotoTags(raw) {
+    if (raw == null) return [];
+    const parts = Array.isArray(raw) ? raw : String(raw || '').split(/[,，;；、\n]/);
+    const tags = [], seen = new Set();
+    for (const part of parts) {
+      const label = String(part || '').trim().slice(0, PHOTO_TAG_LABEL_LIMIT);
+      if (!label) continue;
+      const key = label.casefold();
+      if (seen.has(key)) continue;
+      seen.add(key); tags.push(label);
+      if (tags.length >= PHOTO_TAG_MAX) break;
+    }
+    return tags;
+  }
+  function tagsToStorage(tags) {
+    const cleaned = normalizePhotoTags(tags);
+    return cleaned ? ',' + cleaned.join(',') + ',' : '';
+  }
+  function tagsFromStorage(stored) {
+    if (!stored) return [];
+    return String(stored).split(',').filter(Boolean);
+  }
+  let accountTags = [];
   function iso6346Ok(value) {
     const token = String(value || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
     if (!/^[A-Z]{4}\d{7}$/.test(token)) return false;
@@ -78,6 +102,35 @@
     finally { clearTimeout(timer); }
   }
   let noticeTimer = null;
+  async function loadAccountTags() {
+    if (!identityReady || !profile) return;
+    try {
+      const r = await requestAPI('/api/field/photo-tags', {cache:'no-store'});
+      if (r.ok) { const j = await r.json(); accountTags = j.tags || []; }
+    } catch (_) { /* 离线时保留本地缓存标签 */ }
+  }
+  async function persistAccountTags(payload) {
+    if (!profile) return false;
+    try {
+      const r = await requestAPI('/api/field/photo-tags', {method:'POST', headers:{'X-Field-Token':profile.csrf,'Content-Type':'application/json'}, body:JSON.stringify(payload)});
+      if (r.ok) { const j = await r.json(); accountTags = j.tags || []; return true; }
+    } catch (_) {}
+    return false;
+  }
+  async function restoreAccountTag(id) {
+    if (!profile) return;
+    try {
+      const r = await requestAPI(`/api/field/photo-tags/${id}/restore`, {method:'POST', headers:{'X-Field-Token':profile.csrf}});
+      if (r.ok) { const j = await r.json(); accountTags = j.tags || []; }
+    } catch (_) {}
+  }
+  async function closeAccountTag(id) {
+    if (!profile) return;
+    try {
+      const r = await requestAPI(`/api/field/photo-tags/${id}`, {method:'DELETE', headers:{'X-Field-Token':profile.csrf}});
+      if (r.ok) { const j = await r.json(); accountTags = j.tags || []; }
+    } catch (_) {}
+  }
   function clearDistanceNotice() {
     const el = $('notice');
     if (!el.classList.contains('distance-banner')) return;
@@ -1036,6 +1089,7 @@
     $('fileCapture').setAttribute('aria-disabled', profile.can_capture ? 'false' : 'true');
     renderSelect();
     renderOrders();
+    loadAccountTags();
     await renderQueue();
     locate().catch(() => {});
     if (watchId === null && navigator.geolocation) {
