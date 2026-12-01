@@ -2361,7 +2361,7 @@
         if (!view) {
           const row = textNode('div','','queue-item draft-item');
           const thumb = document.createElement('img'), url = URL.createObjectURL(photo.blob);
-          view = {row, url, photo, title:textNode('strong',''), date:textNode('small',''), watermark:textNode('span',''), status:textNode('span','')};
+          view = {row, url, photo, title:textNode('strong',''), date:textNode('small',''), watermark:textNode('span',''), tag:textNode('span',''), status:textNode('span','')};
           queueViews.set(photo.client_id, view);
           thumb.src = url; thumb.alt = fieldText('草稿照片');
           thumb.onerror = () => {
@@ -2371,11 +2371,12 @@
           thumb.addEventListener('click',()=>openDraft(view.photo));
           const save = textNode('button','保存到手机相册'); save.type = 'button';
           save.addEventListener('click',()=>savePhotoToAlbum(view.photo));
-          row.append(thumb,view.title,view.date,view.watermark,view.status,save);
+          row.append(thumb,view.title,view.date,view.watermark,view.tag,view.status,save);
         }
         view.photo = photo;
         const update = (node, text) => { const translated = fieldText(text); if (node.textContent !== translated) node.textContent = translated; };
         update(view.title,photoTypeLabel(photo.photo_type)+' · '+(photo.photo_type==='equipment' ? (photo.equipment_number||'N/A')+' · ' : '')+photo.order_number);
+        update(view.tag, photo.tags ? '标签：'+photo.tags : '');
         update(view.date,photo.source === 'file' || photo.watermark_source === 'original' ? (photo.manual_capture_date || '上传时识别拍摄日期') : new Date(photo.captured_at).toLocaleString());
         update(view.watermark,photo.watermark_source === 'original' ? '保留原图水印' : '系统生成水印');
         update(view.status,uploadingPhotoId === photo.client_id ? `${fieldText('正在上传')} ${uploadIndex}/${uploadTotal}` : photo.error || fieldText(draftStatusLabel(photo)));
@@ -2652,7 +2653,7 @@
       $('photoBatchDownload').hidden = !result.rows.length || result.truncated;
       const table = document.createElement('table'); table.className = 'ledger-table';
       const thead = document.createElement('thead'), headerRow = document.createElement('tr');
-      ['照片','照片类型','工单','客户','站点','铭牌号','位置号','集装箱号','施工员','实际拍摄账号','拍摄时间','接收时间','水印','现场位置','备注','来源'].forEach(label => headerRow.append(textNode('th',fieldText(label))));
+      ['照片','照片类型','工单','客户','站点','铭牌号','位置号','集装箱号','施工员','实际拍摄账号','拍摄时间','接收时间','水印','现场位置','标签','备注','来源'].forEach(label => headerRow.append(textNode('th',fieldText(label))));
       thead.append(headerRow); const tbody = document.createElement('tbody'); table.append(thead,tbody); $('ledgerList').append(table);
       result.rows.forEach((photo, photoIndex) => {
         const captureTime=window.formatPhotoTime(photo.captured_at,photo.timezone_name);
@@ -2678,7 +2679,7 @@
           photo.technician_name||photo.employee_name,photo.employee_name,
           captureTime,receiveTime, watermarkDetail,
           (photo.site_address||photo.site_name)+(photo.location_verified ? `\n${Number(photo.latitude).toFixed(5)}, ${Number(photo.longitude).toFixed(5)}` : '\n未检查坐标'),
-          photo.note || '', photo.source === 'camera' ? '现场相机':'系统相机 / 选图'];
+          photo.tags || '', photo.note || '', photo.source === 'camera' ? '现场相机':'系统相机 / 选图'];
         values.forEach((value,index) => { const cell=document.createElement('td'); cell.textContent=fieldText(value);
           if(index===10 && photo.location_verified){const locationLink=document.createElement('a');locationLink.href=`https://www.google.com/maps?q=${photo.latitude},${photo.longitude}`;locationLink.target='_blank';locationLink.rel='noopener';locationLink.textContent=cell.textContent;cell.replaceChildren(locationLink);} row.append(cell); });
         tbody.append(row);
@@ -2693,7 +2694,7 @@
     setImageAttachmentPreviewFit();
     $('ledgerPhotoTitle').textContent = photo.order_number+' · '+photo.site_name;
     $('ledgerPhotoCounter').textContent = `${ledgerPhotoIndex + 1} / ${ledgerPhotos.length}`;
-    $('ledgerPhotoDetail').textContent = [photo.repair_phase === 'before' ? '维修前' : photo.repair_phase === 'after' ? '维修后' : '', photo.equipment_model ? '型号：'+photo.equipment_model : '', photo.equipment_number ? '铭牌号：'+photo.equipment_number : '', photo.position_number ? '位置号：'+photo.position_number : '', photo.container_number ? '集装箱号：'+photo.container_number : '', '拍摄：'+window.formatPhotoTime(photo.captured_at,photo.timezone_name), '施工员：'+(photo.technician_name||photo.employee_name), photo.note||''].filter(Boolean).map(fieldText).join(' · ');
+    $('ledgerPhotoDetail').textContent = [photo.repair_phase === 'before' ? '维修前' : photo.repair_phase === 'after' ? '维修后' : '', photo.equipment_model ? '型号：'+photo.equipment_model : '', photo.equipment_number ? '铭牌号：'+photo.equipment_number : '', photo.position_number ? '位置号：'+photo.position_number : '', photo.container_number ? '集装箱号：'+photo.container_number : '', photo.tags ? '标签：'+photo.tags : '', '拍摄：'+window.formatPhotoTime(photo.captured_at,photo.timezone_name), '施工员：'+(photo.technician_name||photo.employee_name), photo.note||''].filter(Boolean).map(fieldText).join(' · ');
     const typeSelect = $('ledgerPhotoTypeSelect');
     typeSelect.replaceChildren();
     const currentType = photo.photo_type;
