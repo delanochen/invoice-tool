@@ -43,7 +43,12 @@ BASELINE_WORKER_COLUMNS = [
     "id", "report_id", "user_id", "driving_miles", "travel_mode", "travel_hours",
     "public_transport_hours", "work_description",
 ]
+# v0.1.274 增量：出发地 + 行程类型。
 UPGRADE_WORKER_COLUMNS = BASELINE_WORKER_COLUMNS + ["origin_address", "trip_type"]
+# v0.1.581/0326 增量：落地后租车时长与里程。生产已执行 0326，测试库可能仍停在上一形态，
+# 两种 upgraded 形态都视为已就绪，不再当作未知 schema 拒绝部署。
+FLIGHT_RENTAL_WORKER_COLUMNS = UPGRADE_WORKER_COLUMNS + ["flight_rental_hours", "flight_rental_miles"]
+UPGRADED_WORKER_COLUMN_SETS = (UPGRADE_WORKER_COLUMNS, FLIGHT_RENTAL_WORKER_COLUMNS)
 EVIDENCE_COLUMNS = [
     "id", "report_id", "worker_user_id", "route_fingerprint", "origin_address",
     "destination_address", "trip_type", "distance_meters", "duration_seconds",
@@ -111,7 +116,7 @@ def classify(state):
     """Map live catalog state to 'baseline' / 'upgraded' / None (unexpected)."""
     if state["workers"] == BASELINE_WORKER_COLUMNS and not state["evidence"]:
         return "baseline"
-    if state["workers"] == UPGRADE_WORKER_COLUMNS and state["evidence"] == EVIDENCE_COLUMNS:
+    if state["evidence"] == EVIDENCE_COLUMNS and state["workers"] in UPGRADED_WORKER_COLUMN_SETS:
         return "upgraded"
     return None
 
