@@ -55,18 +55,16 @@
     const title = wrap(ctx, context.site_name || 'Prasinos Power', innerWidth - logoSize - logoGap, 2);
     const headerHeight = pad * 1.65 + title.length * headerFont * 1.08 + companyFont * 1.28;
     ctx.font = `600 ${font}px ${FONT}`;
-    const phase = context.photo_type === 'equipment' ? context.repair_phase : '';
-    const repairAfter = phase === 'after';
     const noteText = String(context.note || '').trim();
     const tagParts = Array.isArray(context.tags) ? context.tags : String(context.tags || '').split(/[,，;；、\n]/);
     const tagList = [...new Set(tagParts.map(t => String(t || '').trim()).filter(Boolean))];
-    const type = ['nameplate', 'device_info'].includes(context.photo_role) ? '设备信息' : repairAfter ? '维修后' : phase === 'before' ? '维修前' : context.photo_type_label || context.photo_type || '—';
+    const type = ['nameplate', 'device_info'].includes(context.photo_role) ? '设备信息' : context.photo_type_label || context.photo_type || '—';
     const rows = [
       ...(String(context.equipment_number || '').trim() ? [['Machine No.', String(context.equipment_number).trim(), 2]] : []),
       ...(String(context.equipment_model || '').trim() ? [['Model', String(context.equipment_model).trim(), 2]] : []),
       ...(String(context.position_number || '').trim() ? [['Location No.', String(context.position_number).trim(), 1]] : []),
       ...(String(context.container_number || '').trim() ? [['Container No.', String(context.container_number).trim(), 1]] : []),
-      ...(!phase ? [['Type', type, 1]] : []),
+      [['Type', type, 1]],
       ...(noteText ? [['备注', noteText, 2]] : []),
       ...(tagList.length ? [['标签', tagList.join(' / '), 2]] : []),
       ['Technician', context.employee_name, 2],
@@ -90,9 +88,8 @@
     ctx.shadowColor = 'transparent'; ctx.shadowBlur=0; ctx.shadowOffsetY=0;
     ctx.save(); rounded(ctx,0,0,cardWidth,cardHeight,font*.4); ctx.clip();
     const gradient=ctx.createLinearGradient(0,0,cardWidth,headerHeight);
-    const afterRepair = context.photo_type === 'equipment' && context.repair_phase === 'after';
-    gradient.addColorStop(0, afterRepair ? 'rgba(27,61,110,.92)' : 'rgba(9,83,73,.88)');
-    gradient.addColorStop(1, afterRepair ? 'rgba(36,89,148,.90)' : 'rgba(15,118,110,.85)');
+    gradient.addColorStop(0, 'rgba(9,83,73,.88)');
+    gradient.addColorStop(1, 'rgba(15,118,110,.85)');
     ctx.fillStyle=gradient; ctx.fillRect(0,0,cardWidth,headerHeight);
     ctx.fillStyle='#8dc63f'; ctx.fillRect(0,headerHeight-font*.13,cardWidth,font*.13);
     ctx.restore();

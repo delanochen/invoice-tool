@@ -662,8 +662,7 @@
     if (photo.pending_device) return '待保存设备记录';
     if (isDeviceInfoPhoto(photo)) return '设备素材照，待归入设备组';
     const inActiveRepair = activeRepair && photo.equipment_session === activeRepair.id;
-    if (photo.repair_phase === 'after') return inActiveRepair ? '维修后照片，待结案上传' : '维修后照片，待上传';
-    if (photo.repair_phase) return inActiveRepair ? '维修前照片，待结案上传' : '维修前照片，待上传';
+    if (photo.repair_phase) return inActiveRepair ? '待结案上传' : '待上传';
     return '本机草稿';
   }
   function deviceInfoContext(context, role) {
@@ -2746,7 +2745,7 @@
     setImageAttachmentPreviewFit();
     $('ledgerPhotoTitle').textContent = photo.order_number+' · '+photo.site_name;
     $('ledgerPhotoCounter').textContent = `${ledgerPhotoIndex + 1} / ${ledgerPhotos.length}`;
-    $('ledgerPhotoDetail').textContent = [photo.repair_phase === 'before' ? '维修前' : photo.repair_phase === 'after' ? '维修后' : '', photo.equipment_model ? '型号：'+photo.equipment_model : '', photo.equipment_number ? '铭牌号：'+photo.equipment_number : '', photo.position_number ? '位置号：'+photo.position_number : '', photo.container_number ? '集装箱号：'+photo.container_number : '', photo.tags ? '标签：'+photo.tags : '', '拍摄：'+window.formatPhotoTime(photo.captured_at,photo.timezone_name), '施工员：'+(photo.technician_name||photo.employee_name), photo.note||''].filter(Boolean).map(fieldText).join(' · ');
+    $('ledgerPhotoDetail').textContent = [photo.equipment_model ? '型号：'+photo.equipment_model : '', photo.equipment_number ? '铭牌号：'+photo.equipment_number : '', photo.position_number ? '位置号：'+photo.position_number : '', photo.container_number ? '集装箱号：'+photo.container_number : '', photo.tags ? '标签：'+photo.tags : '', '拍摄：'+window.formatPhotoTime(photo.captured_at,photo.timezone_name), '施工员：'+(photo.technician_name||photo.employee_name), photo.note||''].filter(Boolean).map(fieldText).join(' · ');
     const typeSelect = $('ledgerPhotoTypeSelect');
     typeSelect.replaceChildren();
     const currentType = photo.photo_type;

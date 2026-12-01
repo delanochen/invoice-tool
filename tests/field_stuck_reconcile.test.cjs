@@ -37,8 +37,7 @@ test('locked drafts show a clear next-step status instead of a generic local dra
   assert.match(script, /function draftStatusLabel/);
   assert.match(script, /photo\.pending_device\) return '待保存设备记录'/);
   assert.match(script, /isDeviceInfoPhoto\(photo\)\) return '设备素材照，待归入设备组'/);
-  assert.match(script, /inActiveRepair \? '维修后照片，待结案上传' : '维修后照片，待上传'/);
-  assert.match(script, /inActiveRepair \? '维修前照片，待结案上传' : '维修前照片，待上传'/);
+  assert.match(script, /photo\.repair_phase\) return inActiveRepair \? '待结案上传' : '待上传'/);
 });
 
 test('before/after and device-info drafts upload on plain retry without closing the repair', () => {

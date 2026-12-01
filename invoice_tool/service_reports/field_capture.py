@@ -320,10 +320,7 @@ def _watermark_rows(fields):
         rows.append(("Container No.", str(fields["container_number"]).strip(), 1))
     if photo_type == "equipment" and str(fields.get("pump_fuse_numbers") or "").strip():
         rows.append(("Pump Fuse", str(fields["pump_fuse_numbers"]).strip(), 1))
-    phase = fields.get("repair_phase") if photo_type == "equipment" else ""
-    after_repair = phase == "after"
-    phase_label = {"before": "维修前", "after": "维修后"}.get(phase)
-    rows.append(("Type", phase_label or type_label, 1))
+    rows.append(("Type", type_label, 1))
     rows.append(("Technician", technician, 2))
     rows.append(("Time", _local_time(fields.get("when") or fields.get("watermark_at") or fields.get("captured_at"),
                                      fields.get("timezone_name") or ""), 2))
