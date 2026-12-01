@@ -1010,6 +1010,7 @@
     if (name !== 'camera') stopCamera();
     if (name === 'orders') renderOrders();
     if (name === 'ledger') { seedLedgerDateDefaults(); loadLedger(); }
+    if (name === 'profile') renderManageTags();
   }
   // 台账不筛选直接查询会返回全部照片（图片多，手机端很卡）。
   // 进入台账时给日期填上「仅今天」的默认范围，只拉当天照片。
@@ -1818,6 +1819,75 @@
     photoRoleResolve = null;
     resolve?.(role);
   }
+
+  let tagDialogResolve = null, tagSelected = new Set(), tagPhoto = null;
+  const activeAccountTags = () => accountTags.filter(tag => tag.active !== false);
+  function renderTagChips() {
+    const list = $('tagChipList'); list.replaceChildren();
+    activeAccountTags().forEach(tag => {
+      const label = tag.label;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'tag-chip' + (tagSelected.has(label) ? ' selected' : '');
+      btn.textContent = label;
+      btn.addEventListener('click', () => toggleTag(label));
+      list.append(btn);
+    });
+    if (!activeAccountTags().length && !tagSelected.size) {
+      list.append(textNode('p', '常用标签会在这里显示，可先在下方添加。', 'muted'));
+    }
+    $('tagCount').textContent = fieldText(`已选 ${tagSelected.size}/${PHOTO_TAG_MAX}`);
+  }
+  function toggleTag(label) {
+    if (tagSelected.has(label)) tagSelected.delete(label);
+    else {
+      if (tagSelected.size >= PHOTO_TAG_MAX) { notice(`最多 ${PHOTO_TAG_MAX} 个标签`, true); return; }
+      tagSelected.add(label);
+    }
+    renderTagChips();
+  }
+  function addTagFromInput() {
+    const label = $('tagInput').value.trim().slice(0, PHOTO_TAG_LABEL_LIMIT);
+    if (!label) return;
+    if (!tagSelected.has(label) && tagSelected.size >= PHOTO_TAG_MAX) { notice(`最多 ${PHOTO_TAG_MAX} 个标签`, true); return; }
+    tagSelected.add(label);
+    persistAccountTags({label});
+    $('tagInput').value = '';
+    renderTagChips();
+  }
+  function openTagDialog(photo) {
+    tagPhoto = photo;
+    tagSelected = new Set(tagsFromStorage(photo.tags));
+    renderTagChips();
+    return new Promise(resolve => { tagDialogResolve = resolve; $('tagDialog').showModal(); });
+  }
+  function closeTagDialog(confirm) {
+    $('tagDialog').close();
+    const resolve = tagDialogResolve; tagDialogResolve = null;
+    if (confirm && tagPhoto) tagPhoto.tags = tagsToStorage([...tagSelected]);
+    resolve?.();
+  }
+  function renderManageTags() {
+    const active = accountTags.filter(tag => tag.active !== false);
+    const closed = accountTags.filter(tag => tag.active === false);
+    const act = $('manageActiveTags'); act.replaceChildren();
+    active.forEach(tag => {
+      const row = document.createElement('div'); row.className = 'tag-manage-row';
+      const label = document.createElement('span'); label.textContent = tag.label;
+      const rm = document.createElement('button'); rm.type = 'button'; rm.textContent = '×'; rm.title = '关闭标签';
+      rm.addEventListener('click', async () => { await closeAccountTag(tag.id); renderManageTags(); });
+      row.append(label, rm); act.append(row);
+    });
+    act.hidden = !active.length;
+    const clo = $('manageClosedTags'); clo.replaceChildren();
+    closed.forEach(tag => {
+      const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'tag-chip';
+      btn.textContent = '恢复：' + tag.label;
+      btn.addEventListener('click', async () => { await restoreAccountTag(tag.id); renderManageTags(); });
+      clo.append(btn);
+    });
+    clo.hidden = !closed.length;
+  }
   async function blobImage(blob) {
     const url = URL.createObjectURL(blob);
     const image = new Image();
@@ -1844,6 +1914,11 @@
     await storePhoto(photo);
     if (cameraStripSession && photo.source === 'camera' && photo.batch_id === cameraStripSession.batchId) cameraStripSession.ids.add(photo.client_id);
     await renderQueue();
+    if (photo.photo_type === 'equipment') {
+      await openTagDialog(photo);
+      await storePhoto(photo);
+      await renderQueue();
+    }
     if (!RECOGNIZE_ROLES.has(photo.photo_role)) {
       photo.recognition_status = 'skipped';
       await storePhoto(photo);
@@ -2594,7 +2669,7 @@
         address.textContent=fieldText('现场地址：')+(photo.site_address||photo.site_name);
         const deviceDetail = ['铭牌号：'+(photo.equipment_number || '无'), photo.equipment_model ? '型号：'+photo.equipment_model : '', photo.position_number ? '位置号：'+photo.position_number : '', photo.container_number ? '集装箱号：'+photo.container_number : '', ''].filter(Boolean).join(' · ');
         const watermarkDetail = photo.watermark_source === 'original' ? '水印：保留原图水印' : '水印：系统生成 · '+window.formatPhotoTime(photo.watermark_at||photo.captured_at,photo.timezone_name);
-        detail.append(textNode('strong',photo.order_number+' · '+photo.site_name),textNode('p','照片类型：'+photoTypeLabel(photo.photo_type)),textNode('p',deviceDetail),textNode('p','拍摄：'+window.formatPhotoTime(photo.captured_at,photo.timezone_name)+' · '+watermarkDetail),textNode('p','施工员：'+(photo.technician_name||photo.employee_name)+' · 实际拍摄：'+photo.employee_name+' · 接收：'+receiveTime),textNode('p',photo.note),address,textNode('br',''),map,textNode('p',photo.source === 'camera' ? '现场相机':'系统相机 / 选图'));
+        detail.append(textNode('strong',photo.order_number+' · '+photo.site_name),textNode('p','照片类型：'+photoTypeLabel(photo.photo_type)),textNode('p',deviceDetail),...(photo.tags ? [textNode('p','标签：'+photo.tags)] : []),textNode('p','拍摄：'+window.formatPhotoTime(photo.captured_at,photo.timezone_name)+' · '+watermarkDetail),textNode('p','施工员：'+(photo.technician_name||photo.employee_name)+' · 实际拍摄：'+photo.employee_name+' · 接收：'+receiveTime),textNode('p',photo.note),address,textNode('br',''),map,textNode('p',photo.source === 'camera' ? '现场相机':'系统相机 / 选图'));
         card.append(link,detail); $('ledgerList').append(card);
         const row = document.createElement('tr');
         const imageCell = document.createElement('td'), tableLink = link.cloneNode(false), tableImage = image.cloneNode(false);
@@ -2957,6 +3032,11 @@
     $(id).addEventListener('click', () => finishPhotoRole(role));
   }
   $('photoRoleDialog').addEventListener('cancel', event => { event.preventDefault(); finishPhotoRole('other'); });
+  $('tagCancel').addEventListener('click', () => closeTagDialog(false));
+  $('tagConfirm').addEventListener('click', () => closeTagDialog(true));
+  $('tagAdd').addEventListener('click', addTagFromInput);
+  $('tagInput').addEventListener('keydown', event => { if (event.key === 'Enter') { event.preventDefault(); addTagFromInput(); } });
+  $('tagDialog').addEventListener('cancel', event => { event.preventDefault(); closeTagDialog(false); });
   $('cancelGroupConfirm').addEventListener('click', () => { $('groupConfirmDialog').close(); groupConfirmResolve?.(false); groupConfirmResolve = null; });
   $('confirmGroupSave').addEventListener('click', async () => {
     if ($('confirmGroupSave').disabled) return;
