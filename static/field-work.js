@@ -34,7 +34,7 @@
     for (const part of parts) {
       const label = String(part || '').trim().slice(0, PHOTO_TAG_LABEL_LIMIT);
       if (!label) continue;
-      const key = label.casefold();
+      const key = label.toLowerCase();
       if (seen.has(key)) continue;
       seen.add(key); tags.push(label);
       if (tags.length >= PHOTO_TAG_MAX) break;
@@ -1346,7 +1346,8 @@
       $('viewfinder').hidden = false;
       if (!(await attachCamera(selection, {ideal:'environment'}))) return;
       cameraFacing = stream.getVideoTracks()[0]?.getSettings?.().facingMode || 'environment';
-      $('cameraRepairPhase').hidden = recognitionOnly || batch.type !== 'equipment' || !activeRepair;
+      // 阶段切换（初始状态/处置结果）已下线：相机顶部不再显示这组按钮。
+      $('cameraRepairPhase').hidden = true;
       updateRepairPhase();
       const locationNumber = activeRepair?.position_number || $('positionNumber').value.trim();
       if (batch.type === 'equipment' && locationNumber) {
