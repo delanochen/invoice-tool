@@ -17,6 +17,7 @@
   let deviceSession = null, scanTimer = null, ocrTimer = null, ocrStartTimer = null, ocrBusy = false, detector = null;
   let batch = null, timeAuthorized = false, useSystemTime = true, draftSelection = null;
   let ledgerPhotos = [], ledgerPhotoIndex = 0, ledgerTouchStart = null;
+  let cachedQueuePhotos = [], draftPhotoIndex = 0, draftSwipable = false;
   let captureMode = 'camera', deviceStatusText = '', groupTimeResolve = null;
   let uploadWatermark = false, pendingUploadWatermark = false, wmItems = [], wmBusy = false;
   let deletingDrafts = false, deleteDraftSnapshot = null;
@@ -2396,6 +2397,7 @@
     const generation = ++queueRenderGeneration;
     try {
       const photos = await queued();
+      cachedQueuePhotos = photos;
       if (generation !== queueRenderGeneration) return;
       renderRecentCaptures(photos);
       renderDeviceInfoPhotos(photos);
@@ -2497,6 +2499,9 @@
     });
   }
   function openDraft(photo, uploaded = false) {
+    const idx = cachedQueuePhotos.findIndex(p => p.client_id === photo.client_id);
+    draftPhotoIndex = idx >= 0 ? idx : 0;
+    draftSwipable = idx >= 0;
     draftPhotoZoom = null;
     draftPhotoImage.style.removeProperty('width');
     draftPhotoImage.style.removeProperty('height');
@@ -2508,6 +2513,10 @@
     const statusLabel = uploaded ? '' : draftStatusLabel(photo);
     const statusPart = statusLabel && statusLabel !== '本机草稿' ? ' · ' + fieldText(statusLabel) : '';
     $('draftLarge').src=previewURL; setFieldText('draftDetail',(photo.equipment_number||'非设备照片')+' · '+new Date(photo.captured_at).toLocaleString()+' · '+(photo.watermark_source === 'original' ? '保留原图水印' : '系统生成水印')+statusPart); $('draftDialog').showModal();
+  }
+  function openDraftAt(index) {
+    if (!cachedQueuePhotos.length) return;
+    openDraft(cachedQueuePhotos[(index + cachedQueuePhotos.length) % cachedQueuePhotos.length]);
   }
   let captureDateResolve = null, captureDateURL = null;
   function finishCaptureDate(value) {
@@ -3162,6 +3171,28 @@
     } catch (error) { notice(error.message || '删除失败，请稍后重试。', true); }
     finally { button.disabled = false; }
   });
+  async function saveLedgerPhotoToAlbum() {
+    const photo = ledgerPhotos[ledgerPhotoIndex];
+    if (!photo) return;
+    try {
+      const resp = await fetch(photo.preview);
+      if (!resp.ok) throw new Error('load failed');
+      const blob = await resp.blob();
+      const ext = /\.[A-Za-z0-9]{1,8}$/.exec(String(photo.preview).split('?')[0])?.[0] || '.jpg';
+      const name = (photo.order_number || 'photo') + '-' + (photo.id || ledgerPhotoIndex) + ext;
+      const file = new File([blob], name, {type: blob.type || 'image/jpeg'});
+      if (navigator.share && (!navigator.canShare || navigator.canShare({files: [file]}))) {
+        await navigator.share({files: [file], title: name});
+        notice('请在系统菜单中选择“存储图像”或“保存到照片”。');
+        return;
+      }
+      const href = URL.createObjectURL(blob);
+      const link = document.createElement('a'); link.href = href; link.download = name; link.click();
+      setTimeout(() => URL.revokeObjectURL(href), 10000);
+      notice('照片已交给手机保存；请在“下载”中确认并移入相册。');
+    } catch (error) { if (error.name !== 'AbortError') notice('无法保存照片：' + error.message, true); }
+  }
+  $('saveLedgerPhoto').addEventListener('click', saveLedgerPhotoToAlbum);
   $('nextDevice').addEventListener('click', async () => {
     if (addingDevice()) return;
     if (await switchRepair(null)) {
@@ -3281,11 +3312,58 @@
   });
   $('closeDraft').addEventListener('click',()=>$('draftDialog').close());
   $('deleteDraft').addEventListener('click',async()=>{if(!draftSelection || $('deleteDraft').hidden)return;await storePhoto(draftSelection,true);draftSelection=null;$('draftDialog').close();await renderQueue();notice('已删除本机草稿照片。');});
+  $('shareDraft').addEventListener('click',()=>{ if(draftSelection) savePhotoToAlbum(draftSelection); });
+
+  // 通用双指捏合缩放：按两指距离比在当前基准缩放上乘算，回调各自的缩放模型。
+  function attachPinchZoom(stage, getScale, applyScale) {
+    if (!stage) return;
+    const pts = new Map();
+    let startDist = 0, startScale = 1;
+    const distance = () => { const [a, b] = [...pts.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+    stage.addEventListener('pointerdown', event => {
+      pts.set(event.pointerId, {x: event.clientX, y: event.clientY});
+      if (pts.size === 2) { startDist = distance(); startScale = getScale(); }
+    });
+    stage.addEventListener('pointermove', event => {
+      if (!pts.has(event.pointerId)) return;
+      pts.set(event.pointerId, {x: event.clientX, y: event.clientY});
+      if (pts.size === 2 && startDist > 0) {
+        event.preventDefault();
+        applyScale(startScale * (distance() / startDist));
+      }
+    });
+    const release = event => { pts.delete(event.pointerId); if (pts.size < 2) { startDist = 0; startScale = 1; } };
+    stage.addEventListener('pointerup', release);
+    stage.addEventListener('pointercancel', release);
+  }
+
+  // 草稿预览：未放大时左右滑动切换相邻草稿，双指捏合缩放，双击在自适应与放大间切换。
+  let draftTouchStart = null;
+  draftPhotoStage.addEventListener('touchstart', event => { draftTouchStart = event.changedTouches[0].clientX; }, {passive:true});
+  draftPhotoStage.addEventListener('touchend', event => {
+    if (draftTouchStart === null) return;
+    if (!draftSwipable || draftPhotoZoom !== null) { draftTouchStart = null; return; }
+    const distance = event.changedTouches[0].clientX - draftTouchStart;
+    draftTouchStart = null;
+    if (Math.abs(distance) > 45) openDraftAt(draftPhotoIndex + (distance < 0 ? 1 : -1));
+  }, {passive:true});
+  attachPinchZoom(draftPhotoStage,
+    () => draftPhotoZoom ?? draftPhotoFit(),
+    scale => { const fit = draftPhotoFit(); if (fit === null) return; draftPhotoZoom = Math.max(fit / 4, Math.min(scale, 4)); renderDraftPhotoZoom(); });
+  draftPhotoImage.addEventListener('dblclick', () => {
+    if (!draftPhotoImage.naturalWidth) return;
+    const fit = draftPhotoFit(); if (fit === null) return;
+    draftPhotoZoom = draftPhotoZoom === null ? Math.min(4, fit * 2) : null;
+    renderDraftPhotoZoom();
+  });
   $('closeLedgerPhoto').addEventListener('click',()=>$('ledgerPhotoDialog').close());
   $('previousLedgerPhoto').addEventListener('click',()=>openLedgerPhoto(ledgerPhotoIndex-1));
   $('nextLedgerPhoto').addEventListener('click',()=>openLedgerPhoto(ledgerPhotoIndex+1));
   $('ledgerPhotoStage').addEventListener('touchstart',event=>{ledgerTouchStart=event.changedTouches[0].clientX;},{passive:true});
   $('ledgerPhotoStage').addEventListener('touchend',event=>{if(ledgerTouchStart===null)return;if(imageAttachmentPreviewMode!=='fit'){ledgerTouchStart=null;return;}const distance=event.changedTouches[0].clientX-ledgerTouchStart;ledgerTouchStart=null;if(Math.abs(distance)>45)openLedgerPhoto(ledgerPhotoIndex+(distance<0?1:-1));},{passive:true});
+  attachPinchZoom($('ledgerPhotoStage'),
+    () => imageAttachmentPreviewMode === 'fit' ? imageAttachmentFitScale() : imageAttachmentPreviewZoom,
+    scale => setImageAttachmentPreviewZoom(scale));
   document.addEventListener('keydown',event=>{if(!$('ledgerPhotoDialog').open)return;if(event.key==='ArrowLeft')openLedgerPhoto(ledgerPhotoIndex-1);if(event.key==='ArrowRight')openLedgerPhoto(ledgerPhotoIndex+1);});
   $('ledgerFilter').addEventListener('submit', event => { event.preventDefault(); loadLedger(); });
   document.querySelectorAll('[data-tab]').forEach(button => button.addEventListener('click', () => panel(button.dataset.tab)));
