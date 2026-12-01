@@ -110,6 +110,11 @@
         <div id="cameraWatermarkClock" class="camera-clock" aria-label="水印时间" hidden><span id="cameraClockMode"></span><time id="cameraClockTime"></time></div>
         <div id="cameraRepairPhase" class="camera-repair-phase" role="group" aria-label="拍摄阶段" hidden><button id="repairBefore" type="button" aria-pressed="true">初始状态</button><button id="repairAfter" type="button" aria-pressed="false">处置结果</button></div>
         <div id="cameraDeviceInfo" class="camera-device-info" hidden></div>
+        <div id="cameraTagBar" class="camera-tag-bar" hidden>
+          <div class="camera-tag-head"><span id="cameraTagCount" class="muted">标签 0/5</span></div>
+          <div id="cameraTagChips" class="tag-chip-list camera-tag-chips"></div>
+          <div class="tag-input-row camera-tag-input-row"><input id="cameraTagInput" maxlength="20" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="输入新标签，回车添加"><button id="cameraTagAdd" type="button">添加</button></div>
+        </div>
         <div id="cameraStage" class="camera-stage" hidden><video id="viewfinder" autoplay playsinline muted hidden></video><canvas id="previewWatermark" class="preview-watermark" hidden></canvas><div id="ocrGuide" class="ocr-guide" hidden><span>将整张铭牌放入框内</span></div></div>
         <div id="recentCaptures" class="recent-captures" aria-label="本次拍摄的照片" hidden></div>
         <div class="capture-actions"><button id="shutterButton" class="primary capture-primary" type="button">拍照</button><span class="album-launch capture-secondary"><button id="cameraAlbumButton" type="button">从相册选择</button></span></div>

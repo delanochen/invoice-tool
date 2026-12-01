@@ -285,6 +285,7 @@
       batch_id: batch?.id, photo_type: photoType, timezone_name: tz,
       latitude: Number(loc.latitude) || 0, longitude: Number(loc.longitude) || 0, accuracy: Number(loc.accuracy) || 100000,
       location_verified: false, note: $('photoNote').value.trim(), location_note: '', source: 'camera', error: '',
+      tags:tagsToStorage([...captureTags]),
     };
     if (photoType === 'equipment') {
       Object.assign(ctx, {
@@ -1260,6 +1261,7 @@
     previewWatermarkGen++;
     const previewCanvas = $('previewWatermark'); if (previewCanvas) { previewCanvas.hidden = true; const pc = previewCanvas.getContext('2d'); if (pc) pc.clearRect(0, 0, previewCanvas.width, previewCanvas.height); }
     $('cameraRepairPhase').hidden = true;
+    $('cameraTagBar').hidden = true;
     cameraStripSession = null;
     clearInterval(scanTimer); scanTimer = null;
     clearInterval(ocrTimer); ocrTimer = null; ocrBusy = false;
@@ -1353,6 +1355,8 @@
         $('cameraOrder').textContent = selected.order_number + ' · ' + selected.client_name;
       }
       renderCameraDeviceInfo();
+      renderCameraTags();
+      if (recognitionOnly) $('cameraTagBar').hidden = true;
       const flip = $('flipSafetyCamera');
       flip.hidden = recognitionOnly || batch.type !== 'safety';
       flip.textContent = cameraFacing === 'user' ? '后置' : '前置';
@@ -1743,6 +1747,7 @@
       captured_at:actual.toISOString(),watermark_at:watermark.toISOString(),batch_id:captureBatchId,photo_type:photoType,timezone_name:timezoneName,
       latitude:skipsLocation ? 0 : position.latitude,longitude:skipsLocation ? 0 : position.longitude,accuracy:skipsLocation ? 100000 : position.accuracy,
       location_verified:!skipsLocation,note:afterWork ? '' : $('photoNote').value.trim(),location_note:keepsOriginalWatermark ? '原图已有水印，未检查拍摄位置。' : skipsLocation ? '选图上传，未检查拍摄位置。' : locationNote,source,error:'',
+      tags:tagsToStorage([...captureTags]),
       ...(photoType === 'equipment' ? {equipment_number:captureDevice?.equipment_number || group.equipment_number || $('equipmentNumber').value.trim(),
       equipment_model:captureDevice?.equipment_model || group.equipment_model || $('equipmentModel').value.trim(), position_number:captureDevice?.position_number || group.position_number || $('positionNumber').value.trim(),
       container_number:captureDevice?.container_number || group.container_number || $('containerNumber').value.trim(), fault_note:group.fault || captureDevice?.fault || $('repairFault').value.trim() || '',
@@ -1822,7 +1827,45 @@
   }
 
   let tagDialogResolve = null, tagSelected = new Set(), tagPhoto = null;
+  // 批次级标签：拍照前在取景框选好，随每张照片写入 tags 与水印，拍完不再弹窗。
+  let captureTags = new Set();
   const activeAccountTags = () => accountTags.filter(tag => tag.active !== false);
+  function renderCameraTags() {
+    const bar = $('cameraTagBar'); if (!bar) return;
+    const show = batch?.type === 'equipment';
+    bar.hidden = !show;
+    const list = $('cameraTagChips'); list.replaceChildren();
+    const labels = [...new Set([...activeAccountTags().map(tag => tag.label), ...captureTags])];
+    labels.forEach(label => {
+      const selected = captureTags.has(label);
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'tag-chip' + (selected ? ' selected' : '');
+      btn.textContent = label;
+      btn.addEventListener('click', () => toggleCameraTag(label));
+      list.append(btn);
+    });
+    if (!labels.length) list.append(textNode('p', '常用标签会在这里显示，可先在下方添加。', 'muted'));
+    $('cameraTagCount').textContent = fieldText(`标签 ${captureTags.size}/${PHOTO_TAG_MAX}`);
+    renderPreviewWatermark();
+  }
+  function toggleCameraTag(label) {
+    if (captureTags.has(label)) captureTags.delete(label);
+    else {
+      if (captureTags.size >= PHOTO_TAG_MAX) { notice(`最多 ${PHOTO_TAG_MAX} 个标签`, true); return; }
+      captureTags.add(label);
+    }
+    renderCameraTags();
+  }
+  function addCameraTag() {
+    const label = $('cameraTagInput').value.trim().slice(0, PHOTO_TAG_LABEL_LIMIT);
+    if (!label) return;
+    if (!captureTags.has(label) && captureTags.size >= PHOTO_TAG_MAX) { notice(`最多 ${PHOTO_TAG_MAX} 个标签`, true); return; }
+    captureTags.add(label);
+    persistAccountTags({label});
+    $('cameraTagInput').value = '';
+    renderCameraTags();
+  }
   function renderTagChips() {
     const list = $('tagChipList'); list.replaceChildren();
     activeAccountTags().forEach(tag => {
@@ -1915,11 +1958,6 @@
     await storePhoto(photo);
     if (cameraStripSession && photo.source === 'camera' && photo.batch_id === cameraStripSession.batchId) cameraStripSession.ids.add(photo.client_id);
     await renderQueue();
-    if (photo.photo_type === 'equipment') {
-      await openTagDialog(photo);
-      await storePhoto(photo);
-      await renderQueue();
-    }
     if (!RECOGNIZE_ROLES.has(photo.photo_role)) {
       photo.recognition_status = 'skipped';
       await storePhoto(photo);
@@ -2635,6 +2673,7 @@
     if ((await queued()).filter(inSession).length) { notice('部分照片尚未上传，请检查网络后重试。',true); return; }
     stopCamera(); batch=null; deviceSession=null; timeAuthorized=false; useSystemTime=true; $('timeSettings').hidden=false; $('deviceSession').hidden=false; $('watermarkModeText').textContent='使用当前系统时间'; $('watermarkStart').value=''; $('watermarkPassword').value=''; setFieldText('passwordStatus',''); if ($('watermarkTimeDialog').open) $('watermarkTimeDialog').close(); if ($('watermarkPasswordDialog').open) $('watermarkPasswordDialog').close();
     clearDeviceInputs();  // 本组结束：清空设备输入框，下一组不得残留本组设备信息
+    captureTags = new Set();
     setKindChoiceActive(null); setFieldText('kindStatus','拍照后在照片上选择类型。'); $('photoNote').value=''; resizePhotoNote(); setUploadWatermark(false);
     notice('本组照片已全部上传，可以继续拍照。'); await renderQueue();
   }
@@ -2949,6 +2988,7 @@
       showRepair(null);
       batch = null;
       resetDevice();
+      captureTags = new Set();
       $('repairFault').value = '';
       await refreshPendingRepairs();
       notice('本台设备已结案。');
@@ -3038,6 +3078,8 @@
   $('tagConfirm').addEventListener('click', () => closeTagDialog(true));
   $('tagAdd').addEventListener('click', addTagFromInput);
   $('tagInput').addEventListener('keydown', event => { if (event.key === 'Enter') { event.preventDefault(); addTagFromInput(); } });
+  $('cameraTagAdd').addEventListener('click', addCameraTag);
+  $('cameraTagInput').addEventListener('keydown', event => { if (event.key === 'Enter') { event.preventDefault(); addCameraTag(); } });
   $('tagDialog').addEventListener('cancel', event => { event.preventDefault(); closeTagDialog(false); });
   $('cancelGroupConfirm').addEventListener('click', () => { $('groupConfirmDialog').close(); groupConfirmResolve?.(false); groupConfirmResolve = null; });
   $('confirmGroupSave').addEventListener('click', async () => {

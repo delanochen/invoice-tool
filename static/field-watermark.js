@@ -60,6 +60,8 @@
     const summary = String((repairAfter ? context.work_content : context.fault_note) || '').trim();
     const chars = Array.from(summary.replace(/\s+/g, ' '));
     const summaryText = phase && chars.length > 40 ? chars.slice(0, 40).join('') + '…' : chars.join('');
+    const tagParts = Array.isArray(context.tags) ? context.tags : String(context.tags || '').split(/[,，;；、\n]/);
+    const tagList = [...new Set(tagParts.map(t => String(t || '').trim()).filter(Boolean))];
     const type = ['nameplate', 'device_info'].includes(context.photo_role) ? '设备信息' : repairAfter ? '维修后' : phase === 'before' ? '维修前' : context.photo_type_label || context.photo_type || '—';
     const rows = [
       ...(String(context.equipment_number || '').trim() ? [['Machine No.', String(context.equipment_number).trim(), 2]] : []),
@@ -68,6 +70,7 @@
       ...(String(context.container_number || '').trim() ? [['Container No.', String(context.container_number).trim(), 1]] : []),
       ...(!phase ? [['Type', type, 1]] : []),
       ...(summaryText ? [[repairAfter ? '工作内容' : phase === 'before' ? '故障' : 'Fault', summaryText, 2]] : []),
+      ...(tagList.length ? [['标签', tagList.join(' / '), 2]] : []),
       ['Technician', context.employee_name, 2],
       ['Time', localTime(context), 2],
       ['Address', context.site_address || context.site_name || '未填写地址', 3]
