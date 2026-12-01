@@ -57,9 +57,7 @@
     ctx.font = `600 ${font}px ${FONT}`;
     const phase = context.photo_type === 'equipment' ? context.repair_phase : '';
     const repairAfter = phase === 'after';
-    const summary = String((repairAfter ? context.work_content : context.fault_note) || '').trim();
-    const chars = Array.from(summary.replace(/\s+/g, ' '));
-    const summaryText = phase && chars.length > 40 ? chars.slice(0, 40).join('') + '…' : chars.join('');
+    const noteText = String(context.note || '').trim();
     const tagParts = Array.isArray(context.tags) ? context.tags : String(context.tags || '').split(/[,，;；、\n]/);
     const tagList = [...new Set(tagParts.map(t => String(t || '').trim()).filter(Boolean))];
     const type = ['nameplate', 'device_info'].includes(context.photo_role) ? '设备信息' : repairAfter ? '维修后' : phase === 'before' ? '维修前' : context.photo_type_label || context.photo_type || '—';
@@ -69,13 +67,12 @@
       ...(String(context.position_number || '').trim() ? [['Location No.', String(context.position_number).trim(), 1]] : []),
       ...(String(context.container_number || '').trim() ? [['Container No.', String(context.container_number).trim(), 1]] : []),
       ...(!phase ? [['Type', type, 1]] : []),
-      ...(summaryText ? [[repairAfter ? '工作内容' : phase === 'before' ? '故障' : 'Fault', summaryText, 2]] : []),
+      ...(noteText ? [['备注', noteText, 2]] : []),
       ...(tagList.length ? [['标签', tagList.join(' / '), 2]] : []),
       ['Technician', context.employee_name, 2],
       ['Time', localTime(context), 2],
       ['Address', context.site_address || context.site_name || '未填写地址', 3]
     ];
-    if (context.note) rows.push(['备注', context.note, 2]);
     const renderedRows = rows.map(([label,value,maxLines]) => ({label, lines:wrap(ctx,value,valueWidth,maxLines)}));
     const bodyHeight = renderedRows.reduce((sum,row) => sum + row.lines.length * lineHeight + font * .20, 0);
     const footerFont = font * .72;

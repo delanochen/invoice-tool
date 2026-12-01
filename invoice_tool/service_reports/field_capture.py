@@ -190,8 +190,6 @@ def watermark_lines(fields):
         lines.append(f"Container {fields['container_number']}")
     if fields.get("position_number"):
         lines.append(f"Location {fields['position_number']}")
-    if fields.get("fault_note"):
-        lines.append(f"Fault {str(fields['fault_note'])[:80]}")
     if fields.get("note"):
         lines.append(f"备注 {str(fields['note'])[:80]}")
     if fields.get("tags"):

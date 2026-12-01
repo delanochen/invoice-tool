@@ -2777,7 +2777,7 @@
     repairStartId = null;
     deviceSession = null;
     $('repairEquipment').hidden = true;
-    $('repairPhasePicker').hidden = !repair;
+    const phasePicker = $('repairPhasePicker'); if (phasePicker) phasePicker.hidden = !repair;
     $('repairResultFields').hidden = !repair;
     $('repairSummaryPosition').textContent = repair?.position_number || '—';
     $('repairSummaryContainer').textContent = repair?.container_number || '—';
@@ -2827,8 +2827,8 @@
     const phase = activeRepair?.repair_phase || 'before';
     const camBefore = $('repairBefore'); if (camBefore) camBefore.setAttribute('aria-pressed', String(phase === 'before'));
     const camAfter = $('repairAfter'); if (camAfter) camAfter.setAttribute('aria-pressed', String(phase === 'after'));
-    $('formRepairBefore').setAttribute('aria-pressed', String(phase === 'before'));
-    $('formRepairAfter').setAttribute('aria-pressed', String(phase === 'after'));
+    const formBefore = $('formRepairBefore'); if (formBefore) formBefore.setAttribute('aria-pressed', String(phase === 'before'));
+    const formAfter = $('formRepairAfter'); if (formAfter) formAfter.setAttribute('aria-pressed', String(phase === 'after'));
     $('repairControls').hidden = !activeRepair || phase !== 'before';
     $('repairOutcomeFields').hidden = phase !== 'after';
     $('repairStage').textContent = phase === 'after' ? '当前拍摄：处置结果' : '当前拍摄：初始状态';
@@ -2843,8 +2843,8 @@
   }
   const camBefore = $('repairBefore'); if (camBefore) camBefore.addEventListener('click', () => setRepairPhase('before'));
   const camAfter = $('repairAfter'); if (camAfter) camAfter.addEventListener('click', () => setRepairPhase('after'));
-  $('formRepairBefore').addEventListener('click', () => setRepairPhase('before'));
-  $('formRepairAfter').addEventListener('click', () => setRepairPhase('after'));
+  const formBefore = $('formRepairBefore'); if (formBefore) formBefore.addEventListener('click', () => setRepairPhase('before'));
+  const formAfter = $('formRepairAfter'); if (formAfter) formAfter.addEventListener('click', () => setRepairPhase('after'));
   $('repairAfterPhoto').addEventListener('click', () => {
     if (activeRepair) { setCaptureMode('camera'); openCamera(); }
   });
