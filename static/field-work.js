@@ -1328,7 +1328,8 @@
     if (!identityReady || !profile?.can_capture || taking || ocrBusy || syncing || switchingCamera) return;
     if (!recognitionOnly && captureMode !== 'camera') return;
     ensureSession();
-    if (batch.type === 'equipment' && !activeRepair && !addingDevice()) { notice('请先选择或添加设备。', true); return; }
+    const deviceInfoEntered = ['equipmentNumber','equipmentModel','positionNumber','containerNumber'].some(id => ($(id)?.value || '').trim());
+    if (batch.type === 'equipment' && !activeRepair && !addingDevice() && !deviceSession && !deviceInfoEntered) { notice('请先选择或添加设备。', true); return; }
     if (!useSystemTime && !timeAuthorized) { notice('请先验证水印时间调整密码。',true); return; }
     const selected = chosenOrder();
     if (!selected) { notice('请先在上方选择工单。',true); $('orderSelect').focus(); return; }
