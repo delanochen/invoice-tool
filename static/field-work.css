@@ -575,6 +575,7 @@ body[data-panel="camera"]:not(.camera-active) .capture-card #timeSettings {
 .camera-tag-chips{max-height:96px}
 .camera-active .camera-tag-chips .tag-chip{background:rgba(8,20,17,.32);color:#fff;border-color:rgba(255,255,255,.32);backdrop-filter:blur(4px)}
 .camera-active .camera-tag-chips .tag-chip.selected{background:rgba(141,198,63,.30);border-color:#8dc63f;color:#fff}
+.camera-active .tag-new-btn{align-self:flex-start;background:rgba(8,20,17,.32);color:#fff;border-color:rgba(255,255,255,.32);backdrop-filter:blur(4px)}
 .camera-tag-input-row input{min-height:34px;background:rgba(8,20,17,.5);color:#fff}
 .camera-tag-input-row button{min-height:34px}
 

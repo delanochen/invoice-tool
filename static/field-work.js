@@ -1865,6 +1865,7 @@
     captureTags.add(label);
     persistAccountTags({label});
     $('cameraTagInput').value = '';
+    const inputRow = $('cameraTagInputRow'); if (inputRow) inputRow.hidden = true;
     renderCameraTags();
   }
   function renderTagChips() {
@@ -2675,6 +2676,7 @@
     stopCamera(); batch=null; deviceSession=null; timeAuthorized=false; useSystemTime=true; $('timeSettings').hidden=false; $('deviceSession').hidden=false; $('watermarkModeText').textContent='使用当前系统时间'; $('watermarkStart').value=''; $('watermarkPassword').value=''; setFieldText('passwordStatus',''); if ($('watermarkTimeDialog').open) $('watermarkTimeDialog').close(); if ($('watermarkPasswordDialog').open) $('watermarkPasswordDialog').close();
     clearDeviceInputs();  // 本组结束：清空设备输入框，下一组不得残留本组设备信息
     captureTags = new Set();
+    const tagInputRow = $('cameraTagInputRow'); if (tagInputRow) tagInputRow.hidden = true;
     setKindChoiceActive(null); setFieldText('kindStatus','拍照后在照片上选择类型。'); $('photoNote').value=''; resizePhotoNote(); setUploadWatermark(false);
     notice('本组照片已全部上传，可以继续拍照。'); await renderQueue();
   }
@@ -2991,6 +2993,7 @@
       batch = null;
       resetDevice();
       captureTags = new Set();
+      const tagInputRow = $('cameraTagInputRow'); if (tagInputRow) tagInputRow.hidden = true;
       $('repairFault').value = '';
       await refreshPendingRepairs();
       notice('本台设备已结案。');
@@ -3082,6 +3085,11 @@
   $('tagInput').addEventListener('keydown', event => { if (event.key === 'Enter') { event.preventDefault(); addTagFromInput(); } });
   $('cameraTagAdd').addEventListener('click', addCameraTag);
   $('cameraTagInput').addEventListener('keydown', event => { if (event.key === 'Enter') { event.preventDefault(); addCameraTag(); } });
+  $('cameraTagNewBtn').addEventListener('click', () => {
+    const inputRow = $('cameraTagInputRow'); if (!inputRow) return;
+    inputRow.hidden = !inputRow.hidden;
+    if (!inputRow.hidden) $('cameraTagInput').focus();
+  });
   $('tagDialog').addEventListener('cancel', event => { event.preventDefault(); closeTagDialog(false); });
   $('cancelGroupConfirm').addEventListener('click', () => { $('groupConfirmDialog').close(); groupConfirmResolve?.(false); groupConfirmResolve = null; });
   $('confirmGroupSave').addEventListener('click', async () => {

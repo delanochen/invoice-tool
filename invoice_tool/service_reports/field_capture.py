@@ -324,13 +324,6 @@ def _watermark_rows(fields):
     after_repair = phase == "after"
     phase_label = {"before": "维修前", "after": "维修后"}.get(phase)
     rows.append(("Type", phase_label or type_label, 1))
-    summary_key = "work_content" if after_repair else "fault_note"
-    summary = " ".join(str(fields.get(summary_key) or "").split())
-    if summary:
-        if phase_label and len(summary) > 40:
-            summary = summary[:40] + "…"
-        label = "工作内容" if after_repair else "故障" if phase_label else "Fault"
-        rows.append((label, summary, 2))
     rows.append(("Technician", technician, 2))
     rows.append(("Time", _local_time(fields.get("when") or fields.get("watermark_at") or fields.get("captured_at"),
                                      fields.get("timezone_name") or ""), 2))
@@ -407,7 +400,7 @@ def stamp_group_watermark(content, fields, opaque=False):
     draw = ImageDraw.Draw(card)
     radius = font_size * 0.4
     draw.rounded_rectangle((0, 0, card_width, card_height), radius=radius,
-                           fill=(255, 255, 255, 255 if opaque else 214))
+                           fill=(255, 255, 255, 255 if opaque else 150))
     draw.rectangle((0, 0, card_width, header_height), fill=header_color)
     draw.rectangle((0, header_height - font_size * 0.13, card_width, header_height),
                    fill=(141, 198, 63, 230))
