@@ -1260,7 +1260,7 @@
     const deviceInfo = $('cameraDeviceInfo'); if (deviceInfo) { deviceInfo.hidden = true; deviceInfo.textContent = ''; }
     previewWatermarkGen++;
     const previewCanvas = $('previewWatermark'); if (previewCanvas) { previewCanvas.hidden = true; const pc = previewCanvas.getContext('2d'); if (pc) pc.clearRect(0, 0, previewCanvas.width, previewCanvas.height); }
-    $('cameraRepairPhase').hidden = true;
+    const phaseBar = $('cameraRepairPhase'); if (phaseBar) phaseBar.hidden = true;
     $('cameraTagBar').hidden = true;
     cameraStripSession = null;
     clearInterval(scanTimer); scanTimer = null;
@@ -1347,7 +1347,7 @@
       if (!(await attachCamera(selection, {ideal:'environment'}))) return;
       cameraFacing = stream.getVideoTracks()[0]?.getSettings?.().facingMode || 'environment';
       // 阶段切换（初始状态/处置结果）已下线：相机顶部不再显示这组按钮。
-      $('cameraRepairPhase').hidden = true;
+      const phaseBar = $('cameraRepairPhase'); if (phaseBar) phaseBar.hidden = true;
       updateRepairPhase();
       const locationNumber = activeRepair?.position_number || $('positionNumber').value.trim();
       if (batch.type === 'equipment' && locationNumber) {
@@ -2825,8 +2825,8 @@
   }
   function updateRepairPhase() {
     const phase = activeRepair?.repair_phase || 'before';
-    $('repairBefore').setAttribute('aria-pressed', String(phase === 'before'));
-    $('repairAfter').setAttribute('aria-pressed', String(phase === 'after'));
+    const camBefore = $('repairBefore'); if (camBefore) camBefore.setAttribute('aria-pressed', String(phase === 'before'));
+    const camAfter = $('repairAfter'); if (camAfter) camAfter.setAttribute('aria-pressed', String(phase === 'after'));
     $('formRepairBefore').setAttribute('aria-pressed', String(phase === 'before'));
     $('formRepairAfter').setAttribute('aria-pressed', String(phase === 'after'));
     $('repairControls').hidden = !activeRepair || phase !== 'before';
@@ -2841,8 +2841,8 @@
     saveRepairDraft();
     return true;
   }
-  $('repairBefore').addEventListener('click', () => setRepairPhase('before'));
-  $('repairAfter').addEventListener('click', () => setRepairPhase('after'));
+  const camBefore = $('repairBefore'); if (camBefore) camBefore.addEventListener('click', () => setRepairPhase('before'));
+  const camAfter = $('repairAfter'); if (camAfter) camAfter.addEventListener('click', () => setRepairPhase('after'));
   $('formRepairBefore').addEventListener('click', () => setRepairPhase('before'));
   $('formRepairAfter').addEventListener('click', () => setRepairPhase('after'));
   $('repairAfterPhoto').addEventListener('click', () => {
