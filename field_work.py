@@ -1763,8 +1763,6 @@ def register_field_routes(app, api):
 
         if data.get('action') == 'save_work':
             work = value('work_content', 2000)
-            if not work:
-                return jsonify(error='请填写本次工作内容。'), 422
             row = connection.execute(
                 """update field_repairs set work_content = ?
                    where id = ? and order_id = ? and completed_date is null returning id""",
@@ -1776,8 +1774,6 @@ def register_field_routes(app, api):
 
         if data.get('action') == 'complete':
             work = value('work_content', 2000)
-            if not work:
-                return jsonify(error='请填写本次工作内容。'), 422
             photos = connection.execute(
                 """select repair_phase, max(capture_date) as capture_date from field_photos
                    where order_id = ? and equipment_session = ? and photo_type = 'equipment'
@@ -1785,12 +1781,10 @@ def register_field_routes(app, api):
                 (order_id, repair_id),
             ).fetchall()
             dates = {row['repair_phase']: row['capture_date'] for row in photos}
-            if not dates.get('before'):
-                return jsonify(error='请先上传维修前照片，再完成本台维修。'), 422
             row = connection.execute(
                 """update field_repairs set work_content = ?, result = ?, completed_date = ?
                    where id = ? and order_id = ? and completed_date is null returning id""",
-                (work, value('result', 1000), dates.get('after') or dates['before'], repair_id, order_id),
+                (work, value('result', 1000), dates.get('after') or dates.get('before'), repair_id, order_id),
             ).fetchone()
             if not row:
                 return jsonify(error='维修记录不存在或已完成。'), 409
@@ -1799,8 +1793,6 @@ def register_field_routes(app, api):
                 'select 1 from customer_reimbursements where service_order_id = ? limit 1', (order_id,),
             ).fetchone():
                 return jsonify(error='工单已关闭或已开始结算。'), 409
-            if data.get('action') != 'start_device' and not value('fault', FAULT_TEXT_LIMIT):
-                return jsonify(error='请先记录故障现象。'), 422
             number = value('equipment_number', 200)
             if not number and data.get('no_equipment_number') is not True:
                 return jsonify(error='请输入设备编号或确认无编号。'), 422
