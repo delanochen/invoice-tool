@@ -2389,7 +2389,6 @@
           const optOut = photo.source === 'file' && photo.watermark_opt_out === true;
           data.append('client_watermarked', String(!optOut && photo.awaiting_watermark !== true));
           data.append('watermark_opt_out', optOut ? 'true' : 'false');
-          if (photo.original_blob instanceof Blob) data.append('original', photo.original_blob, photo.client_id+'.original.jpg');
           if (photo.source === 'file') notice('正在识别水印和 EXIF 拍摄日期…');
           let response = await requestAPI('/api/field/photos',{method:'POST',headers:{'X-Field-Token':profile.csrf},body:data});
           if (response.status === 401) { lock('登录已过期，照片仍留在本机。请重新登录后补传。'); break; }

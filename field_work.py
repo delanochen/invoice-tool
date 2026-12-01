@@ -1389,21 +1389,17 @@ def register_field_routes(app, api):
             if not target.is_relative_to(root) or not thumb.is_relative_to(root):
                 abort(403)
             original_relative = ''
-            original_upload = request.files.get('original')
-            raw_original = original_upload.read(40 * 1024 * 1024 + 1) if original_upload else b''
-            if raw_original and len(raw_original) > 40 * 1024 * 1024:
-                raw_original = b''
-            original_digest = hashlib.sha256(raw_original).hexdigest() if raw_original else ''
+            # 不再单独留存未压缩原图副本：归档只保留加水印/压缩后的主图，需重绘时以主图兜底。
             if should_server_watermark(
                 request.form.get('awaiting_watermark'),
                 digest,
-                original_digest,
+                '',
                 request.form.get('client_watermarked'),
                 request.form.get('photo_role', ''),
                 'true' if watermark_opt_out else '',
             ):
                 try:
-                    content = stamp_group_watermark(raw_original or content, {
+                    content = stamp_group_watermark(content, {
                         'order_number': order['order_number'],
                         'technician_name': technician_name,
                         'employee_name': technician_name,
@@ -1433,14 +1429,6 @@ def register_field_routes(app, api):
                     return jsonify(error='服务器暂时无法添加照片水印，草稿已保留，请重试。'), 503
             compress_image(BytesIO(content), target, max_size=1800, quality=78)
             create_thumbnail(target, thumb)
-            if raw_original and len(raw_original) <= 40 * 1024 * 1024:
-                original_name = filename.replace('.jpg', '.original.jpg')
-                original_rel = Path(order_folder, 'pictures', local.date().isoformat(), original_name)
-                original_target = (root / original_rel).resolve()
-                if original_target.is_relative_to(root):
-                    original_target.parent.mkdir(parents=True, exist_ok=True)
-                    original_target.write_bytes(raw_original)
-                    original_relative = original_rel.as_posix()
             photo_role = request.form.get('photo_role', '').strip()[:32]
             photo_model = (repair_model or request.form.get('equipment_model', '')).strip()[:200]
             fault_note = request.form.get('fault_note', '').strip()[:4000]
