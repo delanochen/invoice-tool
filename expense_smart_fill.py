@@ -6,7 +6,6 @@ import os
 import re
 import secrets
 import shutil
-from datetime import date
 from pathlib import Path
 
 from flask import abort, flash, g, jsonify, redirect, render_template, request, url_for
@@ -126,7 +125,7 @@ def register_expense_smart_fill_routes(app, deps):
                         "stored_filename": stored,
                         "content_type": "image/jpeg" if stored_extension == "jpg" else (upload.content_type or ""),
                         "status": "pending", "project_id": "", "amount": "",
-                        "expense_date": date.today().isoformat(), "description": "",
+                        "expense_date": deps["app_today"]().isoformat(), "description": "",
                         "fuel_vehicle_type": "", "error": "",
                     })
                 manifest = {
@@ -178,7 +177,7 @@ def register_expense_smart_fill_routes(app, deps):
                     raise RuntimeError("无法可靠识别发票类别或金额，请人工干预。")
                 item.update({
                     "status": "done", "project_id": str(project["id"]), "amount": f"{amount:.2f}",
-                    "expense_date": str(result.get("expense_date") or date.today().isoformat()),
+                    "expense_date": str(result.get("expense_date") or deps["app_today"]().isoformat()),
                     "description": str(result.get("description") or item["original_filename"])[:500],
                     "is_fuel": bool(result.get("is_fuel")), "confidence": confidence, "error": "",
                 })

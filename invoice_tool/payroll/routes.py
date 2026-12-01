@@ -189,7 +189,7 @@ def register_payroll_routes(app, api):
     def payroll_calendar():
         if not api["can_view_labor_payroll_reports"]():
             api["abort"](403)
-        today = date.today()
+        today = api["app_today"]()
         try:
             year = int(api["request"].args.get("year", today.year))
             month = int(api["request"].args.get("month", today.month))
@@ -207,7 +207,7 @@ def register_payroll_routes(app, api):
                 and api["has_action_permission"]("employee_payments","view") else []),
             previous_month=previous_month,
             next_month=next_month,
-            weeks=api["payroll_calendar_weeks"](visible_month.year, visible_month.month, periods),
+            weeks=api["payroll_calendar_weeks"](visible_month.year, visible_month.month, periods, today),
         )
 
     @app.get("/payroll/calendar/batch")
@@ -314,7 +314,7 @@ def register_payroll_routes(app, api):
             worker=user,
             entries=entries,
             current_status=api["worker_tax_status_current"](user_id),
-            today=date.today().isoformat(),
+            today=api["app_today"]().isoformat(),
             can_manage=can_manage,
         )
 
@@ -370,7 +370,7 @@ def register_payroll_routes(app, api):
         if not api["has_action_permission"]("tax_review", "view"):
             api["abort"](403)
         request = api["request"]
-        filters = _review_filters(request, str(date.today().year))
+        filters = _review_filters(request, str(api["app_today"]().year))
         data = api["tax_review_rows"](filters)
         return api["render_template"](
             "tax_review.html",
@@ -388,8 +388,8 @@ def register_payroll_routes(app, api):
             tax_status_options=TAX_STATUS_OPTIONS,
             reviewed_options=TAX_REVIEW_REVIEWED_OPTIONS,
             can_review=api["has_action_permission"]("tax_review", "review"),
-            queues=api["tax_review_queue_summaries"](str(date.today().year)),
-            today=date.today().isoformat(),
+            queues=api["tax_review_queue_summaries"](str(api["app_today"]().year)),
+            today=api["app_today"]().isoformat(),
         )
 
     @app.get("/finance/tax-review/<int:component_id>")
@@ -458,7 +458,7 @@ def register_payroll_routes(app, api):
             api["abort"](403)
         request = api["request"]
         data = api["annual_tax_summary_rows"](
-            annual_filters_from_request(request, str(date.today().year)))
+            annual_filters_from_request(request, str(api["app_today"]().year)))
         return api["render_template"](
             "annual_tax_summary.html",
             rows=data["rows"],
@@ -474,7 +474,7 @@ def register_payroll_routes(app, api):
             potential_1099_note=POTENTIAL_1099_RULE_NOTE,
             w2_note=W2_CANDIDATE_RULE_NOTE,
             can_export=api["has_action_permission"]("annual_tax_summary", "export"),
-            today=date.today().isoformat(),
+            today=api["app_today"]().isoformat(),
         )
 
     @app.get("/finance/annual-tax-summary/components")
@@ -484,7 +484,7 @@ def register_payroll_routes(app, api):
             api["abort"](403)
         request = api["request"]
         data = api["annual_tax_summary_component_rows"](
-            annual_filters_from_request(request, str(date.today().year)))
+            annual_filters_from_request(request, str(api["app_today"]().year)))
         return api["render_template"](
             "annual_tax_summary_components.html",
             rows=data["rows"],
@@ -499,7 +499,7 @@ def register_payroll_routes(app, api):
             category_labels=TAX_CATEGORY_LABELS,
             potential_1099_note=POTENTIAL_1099_RULE_NOTE,
             can_export=api["has_action_permission"]("annual_tax_summary", "export"),
-            today=date.today().isoformat(),
+            today=api["app_today"]().isoformat(),
         )
 
     @app.get("/finance/annual-tax-summary/export.xlsx")
@@ -509,7 +509,7 @@ def register_payroll_routes(app, api):
             api["abort"](403)
         request = api["request"]
         data = api["annual_tax_summary_rows"](
-            annual_filters_from_request(request, str(date.today().year)))
+            annual_filters_from_request(request, str(api["app_today"]().year)))
         headers = ["员工", "税务年度", "身份快照", "Compensation", "Reimbursements",
                    "Tax Review Required", "Total Recorded", "Paid", "Unpaid",
                    "Potential 1099 Reportable", "组件数"]
@@ -558,7 +558,7 @@ def register_payroll_routes(app, api):
             api["abort"](403)
         request = api["request"]
         data = api["cpa_workpaper_rows"](
-            annual_filters_from_request(request, str(date.today().year)))
+            annual_filters_from_request(request, str(api["app_today"]().year)))
         return api["render_template"](
             "cpa_workpaper.html",
             rows=data["rows"],
@@ -575,7 +575,7 @@ def register_payroll_routes(app, api):
             year_basis_notes=YEAR_BASIS_NOTES,
             tax_status_options=TAX_STATUS_OPTIONS,
             can_export=api["has_action_permission"]("annual_tax_summary", "export"),
-            today=date.today().isoformat(),
+            today=api["app_today"]().isoformat(),
         )
 
     @app.get("/finance/cpa-workpaper/export.xlsx")
@@ -585,7 +585,7 @@ def register_payroll_routes(app, api):
             api["abort"](403)
         request = api["request"]
         data = api["cpa_workpaper_rows"](
-            annual_filters_from_request(request, str(date.today().year)))
+            annual_filters_from_request(request, str(api["app_today"]().year)))
         generated_at = api["now"]()
         banner = [data["not_filing_note"],
                   "generated_at=%s" % generated_at,
@@ -614,7 +614,7 @@ def register_payroll_routes(app, api):
                        for key, g in sorted(review_groups.items())]
 
         detail_data = api["annual_tax_summary_component_rows"](
-            annual_filters_from_request(request, str(date.today().year)))
+            annual_filters_from_request(request, str(api["app_today"]().year)))
         detail_rows = [[
             row.get("employee_name"), row.get("payment_number"),
             row.get("payment_type"), row.get("service_date") or "",
@@ -688,7 +688,7 @@ def register_payroll_routes(app, api):
     def policy_decisions():
         if not api["has_action_permission"]("annual_tax_summary", "view"):
             api["abort"](403)
-        data = api["tax_policy_decision_packages"](str(date.today().year))
+        data = api["tax_policy_decision_packages"](str(api["app_today"]().year))
         return api["render_template"](
             "policy_decisions.html",
             d=data,
@@ -696,7 +696,7 @@ def register_payroll_routes(app, api):
             rule_version=data["rule_version"],
             potential_1099_note=POTENTIAL_1099_RULE_NOTE,
             can_export=api["has_action_permission"]("annual_tax_summary", "export"),
-            today=date.today().isoformat(),
+            today=api["app_today"]().isoformat(),
         )
 
     @app.get("/finance/policy-decisions/export.xlsx")
@@ -704,7 +704,7 @@ def register_payroll_routes(app, api):
     def policy_decisions_export():
         if not api["has_action_permission"]("annual_tax_summary", "export"):
             api["abort"](403)
-        data = api["tax_policy_decision_packages"](str(date.today().year))
+        data = api["tax_policy_decision_packages"](str(api["app_today"]().year))
         generated_at = api["now"]()
         banner = [data["generated_note"],
                   "generated_at=%s" % generated_at,

@@ -11,7 +11,7 @@ def register_invoice_editor_routes(app, *,
     _cb_resolve_claim_invoice_save_token,
     _cb_resolve_create_invoice_from_form,
     _cb_resolve_customer_reimbursement_invoice_items,
-    _cb_resolve_date,
+    _cb_resolve_app_today,
     _cb_resolve_db,
     _cb_resolve_flash,
     _cb_resolve_g,
@@ -180,7 +180,7 @@ def register_invoice_editor_routes(app, *,
                 return redirect_new_invoice()
             _cb_resolve_flash()("发票已生成。", "success")
             return _cb_resolve_redirect()(_cb_resolve_url_for()("invoice_detail", invoice_id=invoice_id))
-        today = _cb_resolve_date().today()
+        today = _cb_resolve_app_today()()
         selected_client_id = source_order["client_id"] if source_order else clients_rows[0]["id"]
         selected_client = next((row for row in clients_rows if row["id"] == selected_client_id), clients_rows[0])
         selected_term = _cb_resolve_db()().execute(

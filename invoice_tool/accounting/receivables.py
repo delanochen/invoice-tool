@@ -3,6 +3,8 @@
 from datetime import date
 from decimal import Decimal, ROUND_HALF_UP
 
+from invoice_tool.app_settings.timezone import app_today
+
 
 CENT = Decimal("0.01")
 BUCKETS = ("current", "days_1_30", "days_31_60", "days_61_90", "days_90_plus")
@@ -17,7 +19,7 @@ class ReceivableAgingService:
         self.connection = connection
 
     def report(self, *, as_of=None, customer_id=None):
-        as_of_date = date.fromisoformat(str(as_of)) if as_of else date.today()
+        as_of_date = date.fromisoformat(str(as_of)) if as_of else app_today()
         params = [as_of_date.isoformat(), as_of_date.isoformat(), as_of_date.isoformat()]
         customer_clause = ""
         if customer_id:

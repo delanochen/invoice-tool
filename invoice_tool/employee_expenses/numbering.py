@@ -1,8 +1,8 @@
 """Legacy-compatible expense_numbering helpers; explicit runtime dependencies."""
 
-def next_expense_number(*, date, db, lock_number_allocation, set_setting, setting_int):
+def next_expense_number(*, app_today, db, lock_number_allocation, set_setting, setting_int):
     lock_number_allocation(db())
-    prefix = f"EX{date.today():%y%m}"
+    prefix = f"EX{app_today():%y%m}"
     # 现存最大号；删除报销会让它下降，不能单独作为下一号依据，否则被删的号会被复用。
     row = db().execute(
         """

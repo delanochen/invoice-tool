@@ -3,7 +3,7 @@ from flask import g, request, abort, flash, redirect, url_for, jsonify, send_fil
 
 
 def register_invoice_payment_routes(app, *,
-    resolve_date,
+    resolve_app_today,
     db,
     invoice_totals,
     is_internal_user,
@@ -27,7 +27,7 @@ def register_invoice_payment_routes(app, *,
         where id = ?
         """,
             (
-                request.form.get("paid_at") or resolve_date().today().isoformat(),
+                request.form.get("paid_at") or resolve_app_today()().isoformat(),
                 to_float(request.form.get("payment_amount"), totals["total"]),
                 request.form.get("payment_note", "").strip(),
                 invoice_id,

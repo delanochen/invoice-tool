@@ -8,7 +8,7 @@ def register_report_queries_routes(app, *,
     _cb_resolve_can_view_audit_logs,
     _cb_resolve_can_view_customer_reimbursement,
     _cb_resolve_current_language,
-    _cb_resolve_date,
+    _cb_resolve_app_today,
     _cb_resolve_db,
     _cb_resolve_g,
     _cb_resolve_is_external_manager,
@@ -40,7 +40,7 @@ def register_report_queries_routes(app, *,
         return _cb_resolve_send_file()(
             workbook,
             as_attachment=True,
-            download_name=f"{safe_filename}-{_cb_resolve_date().today().isoformat()}.xlsx",
+            download_name=f"{safe_filename}-{_cb_resolve_app_today()().isoformat()}.xlsx",
             mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         )
 

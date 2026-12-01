@@ -6,6 +6,7 @@ from decimal import ROUND_HALF_UP, Decimal
 
 from flask import abort, flash, g, redirect, render_template, request, url_for
 
+from invoice_tool.app_settings.timezone import app_today
 from invoice_tool.commercial_billing import COMMERCIAL_RATE_TYPES
 from invoice_tool.commercial_documents import sync_document_rates
 
@@ -56,11 +57,11 @@ def flight_post_landing_rental_rate_type():
 def _iso_day(value):
     text = str(value or "").strip()
     if not text:
-        return date.today().isoformat()
+        return app_today().isoformat()
     try:
         return date.fromisoformat(text[:10]).isoformat()
     except ValueError:
-        return date.today().isoformat()
+        return app_today().isoformat()
 
 
 def _version_for_day(connection, table, owner_column, owner_id, work_date):
@@ -317,7 +318,7 @@ def _ensure_version_is_current(version):
     历史版本是过往工资的取价依据，改它等于改历史口径；需要纠正时新建一条版本，
     把错的那段有效期收掉即可。
     """
-    if version["effective_to"] and version["effective_to"] < date.today().isoformat():
+    if version["effective_to"] and version["effective_to"] < app_today().isoformat():
         raise ValueError("该版本的有效期已结束，属于历史版本，不允许修改或停用；需要纠正请新建版本。")
 
 
@@ -520,7 +521,7 @@ def register_rate_routes(app, api):
             if request.form.get("rate_source") == "current":
                 # Backward-compatible endpoint for older clients; the current UI uses
                 # explicit new/copy dialogs and no longer exposes this as a section.
-                today = date.today().isoformat()
+                today = api["app_today"]().isoformat()
                 rate_values = current_rate_values(api["db"](), grade_id, today)
                 notes = notes or f"沿用 {today} 的当前费率"
             elif copy_version_id.isdigit():

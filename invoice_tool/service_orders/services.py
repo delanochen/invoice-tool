@@ -2,9 +2,9 @@
 from invoice_tool.invoices import order_links as _invoice_order_links
 
 
-def next_service_order_number(*, date, db, lock_number_allocation):
+def next_service_order_number(*, app_today, db, lock_number_allocation):
     lock_number_allocation(db())
-    prefix = f"SO{date.today():%y%m}"
+    prefix = f"SO{app_today():%y%m}"
     rows = db().execute(
         """
         select order_number from service_orders

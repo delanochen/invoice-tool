@@ -1,6 +1,5 @@
 import tempfile
 import unittest
-from datetime import date
 from pathlib import Path
 
 import test_expense_on_behalf as fixture
@@ -33,7 +32,7 @@ class ServiceOrderPhotoDeleteTest(unittest.TestCase):
             self.assertIsNone(self.module.db().execute('select id from service_orders where id=?', (self.fixture.order,)).fetchone())
 
     def test_next_number_reuses_first_gap_for_current_month(self):
-        prefix = f'SO{date.today():%y%m}'
+        prefix = f'SO{self.module.app_today():%y%m}'
         with self.module.app.app_context():
             db = self.module.db()
             for suffix in ('001', '003'):

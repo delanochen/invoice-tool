@@ -576,7 +576,10 @@ def payroll_payslip_payload(row):
     }
 
 
-def payroll_calendar_weeks(year, month, periods):
+def payroll_calendar_weeks(year, month, periods, today=None):
+    if today is None:
+        from invoice_tool.app_settings.timezone import app_today
+        today = app_today()
     month_start = date(year, month, 1)
     month_end = (date(year + 1, 1, 1) if month == 12 else date(year, month + 1, 1)) - timedelta(days=1)
     pay_days = {}
@@ -594,7 +597,7 @@ def payroll_calendar_weeks(year, month, periods):
                     "in_month": current.month == month,
                     "periods": day_periods,
                     "status": "paid" if any(period["status"] == "paid" for period in day_periods) else ("scheduled" if day_periods else ""),
-                    "is_today": current == date.today(),
+                    "is_today": current == today,
                 }
             )
             current += timedelta(days=1)

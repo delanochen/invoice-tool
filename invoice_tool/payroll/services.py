@@ -288,7 +288,7 @@ def build_payroll_services(api):
         return api["payroll_rows_for_range"](period_start, period_end, pay_date, worker_id)
 
     def _current_payroll_period_start(today=None):
-        today = today or date.today()
+        today = today or api["app_today"]()
         try:
             cycle_start = date.fromisoformat(api["get_setting"]("payroll_cycle_start", "2026-07-06"))
         except ValueError:
@@ -362,7 +362,7 @@ def build_payroll_services(api):
         else:
             batch = api["payroll_rows_for_period"](period_start, api["effective_payroll_worker_id"]())
             label = "工资发放"
-            status = "paid" if batch["pay_date"] <= date.today() else "scheduled"
+            status = "paid" if batch["pay_date"] <= api["app_today"]() else "scheduled"
         return {
             "batch_type": batch_type,
             "label": label,
@@ -483,8 +483,7 @@ def build_payroll_services(api):
         )
 
     def _worker_tax_status_current(employee_id, today=None):
-        from datetime import date as _date
-        day = _iso_day_of(today) if today else _date.today().isoformat()
+        day = _iso_day_of(today) if today else api["app_today"]().isoformat()
         return _worker_tax_status_lookup()(employee_id, day)
 
     # ------------------------------------------------------------------
@@ -1868,7 +1867,7 @@ def build_payroll_services(api):
                         "period_start": start,
                         "period_end": period_end,
                         "pay_date": pay_date,
-                        "status": "paid" if pay_date <= date.today() else "scheduled",
+                        "status": "paid" if pay_date <= api["app_today"]() else "scheduled",
                     }
                 )
             start += timedelta(days=14)

@@ -1,8 +1,8 @@
 """Contract numbering, form validation and uploads with explicit runtime dependencies."""
 
-def next_contract_number(*, date, db, lock_number_allocation, secrets):
+def next_contract_number(*, app_today, db, lock_number_allocation, secrets):
     lock_number_allocation(db())
-    prefix = f"CT{date.today():%y}"
+    prefix = f"CT{app_today():%y}"
     row = db().execute(
         """
         select contract_number from contracts

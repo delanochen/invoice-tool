@@ -6,7 +6,7 @@ def register_invoice_void_routes(app, *,
     InvoiceRecognitionService,
     InvoiceVoidError,
     PostingError,
-    resolve_date,
+    resolve_app_today,
     db,
     log_action,
     login_required,
@@ -30,7 +30,7 @@ def register_invoice_void_routes(app, *,
                 return redirect(url_for("invoice_detail", invoice_id=invoice_id))
             try:
                 InvoiceRecognitionService(db()).void(
-                    invoice_id, accounting_date=resolve_date().today(), reason_code=reason_code,
+                    invoice_id, accounting_date=resolve_app_today()(), reason_code=reason_code,
                     actor_id=g.user["id"],
                 )
                 log_action("void", "invoice", invoice_id, invoice["invoice_number"],

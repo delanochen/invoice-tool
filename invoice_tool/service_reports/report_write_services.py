@@ -123,7 +123,7 @@ def parse_part_rows(prefix, fields, *, request):
     return rows
 
 
-def report_form_defaults(report=None, order=None, *, date):
+def report_form_defaults(report=None, order=None, *, app_today):
     if report:
         data = dict(report)
         data["actual_work_date"] = data.get("actual_work_date") or data.get("report_date")
@@ -138,8 +138,8 @@ def report_form_defaults(report=None, order=None, *, date):
             pass
         return data
     return {
-        "report_date": date.today().isoformat(),
-        "actual_work_date": date.today().isoformat(),
+        "report_date": app_today().isoformat(),
+        "actual_work_date": app_today().isoformat(),
         "total_service_hours": "",
         "travel_hours": "",
         "public_transport_hours": "",

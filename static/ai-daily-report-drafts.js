@@ -230,7 +230,7 @@
   function openNewDraftDialog() {
     selectedOrderId = null;
     newDraftOrderSearch.value = "";
-    newDraftDate.value = new Date().toISOString().slice(0, 10);
+    newDraftDate.value = newDraftDate.dataset.businessToday || newDraftDate.value;
     newDraftMessage.value = "";
     newDraftError.style.display = "none";
     newDraftOrderOptions.innerHTML = "";

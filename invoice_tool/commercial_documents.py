@@ -13,8 +13,7 @@ commercial_document_rates 是统一结构镜像，用于「从合同/报价单�
 
 from __future__ import annotations
 
-from datetime import date
-
+from invoice_tool.app_settings.timezone import app_today
 from invoice_tool.commercial_billing import (
     DRIVING_MODE_MILEAGE_ONLY,
     SETTLEMENT_MODE_ACTUAL,
@@ -22,7 +21,7 @@ from invoice_tool.commercial_billing import (
 
 
 def _today():
-    return date.today().isoformat()
+    return app_today().isoformat()
 
 
 def ensure_commercial_document(db, doc_type, doc_ref_id, client_id=None,

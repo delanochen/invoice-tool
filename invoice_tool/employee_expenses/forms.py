@@ -1,6 +1,6 @@
 """Legacy-compatible employee-expense forms; explicit dependencies only."""
 
-def expense_defaults(expense=None, *, date, expense_beneficiary_id, g, next_expense_number):
+def expense_defaults(expense=None, *, app_today, expense_beneficiary_id, g, next_expense_number):
     if expense:
         return dict(expense) | {"beneficiary_id": expense_beneficiary_id(expense)}
     return {
@@ -8,7 +8,7 @@ def expense_defaults(expense=None, *, date, expense_beneficiary_id, g, next_expe
         "expense_number": next_expense_number(),
         "project_id": None,
         "project": "",
-        "expense_date": date.today().isoformat(),
+        "expense_date": app_today().isoformat(),
         "amount": "",
         "currency": "USD",
         "description": "",

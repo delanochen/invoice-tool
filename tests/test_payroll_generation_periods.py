@@ -179,13 +179,7 @@ class PayrollGenerationPeriodRouteTest(unittest.TestCase):
         self._slip("2026-10-11~2026-10-24", suffix="off-grid")
         self._slip("2026-10-12~2026-10-25", suffix="expense", payment_type="expense", source_type="expense")
         frozen = date(2026, 11, 30)
-
-        class FrozenDate(date):
-            @classmethod
-            def today(cls):
-                return frozen
-
-        with patch("employee_finance.date", FrozenDate):
+        with patch.object(self.module, "app_today", return_value=frozen):
             response = self.http.get("/employee-payments")
         self.assertEqual(200, response.status_code)
         page = response.get_data(as_text=True)

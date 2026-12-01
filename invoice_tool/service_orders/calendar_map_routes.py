@@ -15,6 +15,7 @@ def register_calendar_map_routes(app, *,
     buyer_map_payload,
     buyer_map_rows,
     can_view_invoices,
+    resolve_app_today,
     resolve_date,
     db,
     geocode_buyer,
@@ -33,7 +34,7 @@ def register_calendar_map_routes(app, *,
     def service_order_calendar():
         if not has_action_permission("service_order_calendar", "view"):
             abort(403)
-        today = resolve_date().today()
+        today = resolve_app_today()()
         try:
             year = int(request.args.get("year", today.year))
             month = int(request.args.get("month", today.month))
