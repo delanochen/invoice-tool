@@ -2977,8 +2977,6 @@
     const repair = activeRepair, order = chosenOrder(), button = $('completeRepair');
     if (!repair || !order || taking || processingFiles || syncing || button.disabled) return;
     const work = $('repairWork').value.trim(), result = $('repairResult').value.trim();
-    if (!work) { notice('请填写本次工作内容。', true); return; }
-    if (faultPhotos.length) { notice('请先保存初始状态照片。', true); return; }
     repairClosing = true;
     button.disabled = true;
     try {
