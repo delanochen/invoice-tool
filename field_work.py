@@ -949,6 +949,45 @@ _REPAIR_PHASE_LABELS = {'before': '维修前', 'after': '维修后'}
 REPAIR_WORK_TEXT_LIMIT = 2000
 REPAIR_RESULT_TEXT_LIMIT = 1000
 PHOTO_NOTE_TEXT_LIMIT = 1000
+PHOTO_TAG_LABEL_LIMIT = 20
+PHOTO_TAG_MAX = 5
+
+
+def normalize_photo_tags(raw):
+    """Trim, split, deduplicate and cap tags. Returns a list of labels."""
+    if raw is None:
+        return []
+    if isinstance(raw, str):
+        parts = re.split(r'[,，;；、\n]', raw)
+    elif isinstance(raw, (list, tuple)):
+        parts = raw
+    else:
+        return []
+    tags, seen = [], set()
+    for part in parts:
+        label = str(part or '').strip()[:PHOTO_TAG_LABEL_LIMIT]
+        if not label:
+            continue
+        key = label.casefold()
+        if key in seen:
+            continue
+        seen.add(key)
+        tags.append(label)
+        if len(tags) >= PHOTO_TAG_MAX:
+            break
+    return tags
+
+
+def tags_to_storage(tags):
+    """Comma-wrap labels for LIKE matching, e.g. ',保险丝,接线盒,'."""
+    cleaned = normalize_photo_tags(tags)
+    return ',' + ','.join(cleaned) + ',' if cleaned else ''
+
+
+def tags_from_storage(stored):
+    if not stored:
+        return []
+    return [tag for tag in str(stored).split(',') if tag]
 
 
 def _repair_phase_label(phase):
@@ -1138,8 +1177,8 @@ def register_field_routes(app, api):
         if q:
             clauses.append('''(service_orders.order_number like ? or service_orders.client_name like ? or users.name like ?
                               or p.technician_name like ? or p.equipment_number like ? or p.position_number like ?
-                              or p.container_number like ? or p.pump_fuse_numbers like ? or p.note like ? or clients.name like ?)''')
-            params.extend(['%' + q + '%'] * 10)
+                              or p.container_number like ? or p.pump_fuse_numbers like ? or p.note like ? or p.tags like ? or clients.name like ?)''')
+            params.extend(['%' + q + '%'] * 11)
         return api['db']().execute('''
             select p.*, r.id as repair_id, r.equipment_model, r.fault as repair_fault, r.work_content,
                    r.result as repair_result, r.completed_date, service_orders.order_number,
@@ -1199,6 +1238,63 @@ def register_field_routes(app, api):
                        can_capture=api['has_action_permission']('service_reports', 'create'),
                        create_order_url=url_for('new_service_order') if api['can_create_service_order']() else None,
                        distance_limit=max(100, min(10000, int(os.environ.get('FIELD_DISTANCE_METERS', '500')))))
+
+    def _photo_tag_rows():
+        return api['db']().execute(
+            """select id, label, active, last_used_at from user_photo_tags
+               where user_id = ? order by active desc, last_used_at desc, id asc""",
+            (g.user['id'],),
+        ).fetchall()
+
+    @app.get('/api/field/photo-tags')
+    @access
+    def field_photo_tags():
+        return jsonify(tags=[dict(row) for row in _photo_tag_rows()])
+
+    @app.post('/api/field/photo-tags')
+    @access
+    def field_photo_tags_save():
+        check_write()
+        data = request.get_json(silent=True) or {}
+        labels = normalize_photo_tags(data.get('labels') or data.get('label') or [])
+        db = api['db']()
+        now = api['now']()
+        for label in labels:
+            existing = db.execute(
+                'select id from user_photo_tags where user_id = ? and label = ?',
+                (g.user['id'], label),
+            ).fetchone()
+            if existing:
+                db.execute('update user_photo_tags set active = true, last_used_at = ? where id = ?',
+                           (now, existing['id']))
+            else:
+                db.execute(
+                    '''insert into user_photo_tags (user_id, label, active, last_used_at, created_at)
+                       values (?, ?, true, ?, ?)''',
+                    (g.user['id'], label, now, now),
+                )
+        db.commit()
+        return jsonify(tags=[dict(row) for row in _photo_tag_rows()])
+
+    @app.post('/api/field/photo-tags/<int:tag_id>/restore')
+    @access
+    def field_photo_tag_restore(tag_id):
+        check_write()
+        db = api['db']()
+        db.execute('update user_photo_tags set active = true where id = ? and user_id = ?',
+                   (tag_id, g.user['id']))
+        db.commit()
+        return jsonify(tags=[dict(row) for row in _photo_tag_rows()])
+
+    @app.delete('/api/field/photo-tags/<int:tag_id>')
+    @access
+    def field_photo_tag_delete(tag_id):
+        check_write()
+        db = api['db']()
+        db.execute('update user_photo_tags set active = false where id = ? and user_id = ?',
+                   (tag_id, g.user['id']))
+        db.commit()
+        return jsonify(tags=[dict(row) for row in _photo_tag_rows()])
 
     @app.post('/api/field/verify-watermark-password')
     @access
@@ -1273,6 +1369,7 @@ def register_field_routes(app, api):
             # 选图上传（保留原图水印或生成水印）均不检查位置；拍照仍必须通过位置检查。
             return jsonify(error='只有选图上传可以跳过位置检查。'), 422
         note = request.form.get('note', '').strip()[:1000]
+        tags = tags_to_storage(request.form.get('tags', ''))
         has_device_metadata = any(key in request.form for key in ('equipment_number', 'position_number', 'container_number', 'pump_fuse_numbers',
                                                                    'equipment_session', 'no_equipment_number'))
         equipment_number = request.form.get('equipment_number', '').strip()[:200]
@@ -1422,6 +1519,7 @@ def register_field_routes(app, api):
                         'fault_note': request.form.get('fault_note', '').strip()[:4000],
                         'work_content': request.form.get('work_content', '').strip()[:2000],
                         'note': note,
+                        'tags': '、'.join(tags_from_storage(tags)),
                     })
                 except (OSError, ValueError, Image.DecompressionBombError):
                     db.rollback()
@@ -1437,13 +1535,13 @@ def register_field_routes(app, api):
                  latitude, longitude, accuracy, location_note, note, source, relative_path, content_hash, bytes,
                  equipment_number, position_number, container_number, pump_fuse_numbers, equipment_session, photo_type, watermark_at,
                  watermark_source, batch_id, technician_user_id, technician_name, location_verified, capture_date_source, repair_phase,
-                 original_relative_path, photo_role, photo_model, fault_note)
-                values (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)''',
+                 original_relative_path, photo_role, photo_model, fault_note, tags)
+                values (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)''',
                 (key, order_id, g.user['id'], captured.astimezone(timezone.utc).isoformat(), api['now'](),
                  local.date().isoformat(), tz_name, lat, lng, accuracy, location_note, note, source,
                  relative.as_posix(), digest, target.stat().st_size, equipment_number, position_number, container_number, pump_fuse_numbers,
                  equipment_session, photo_type, watermark_at, watermark_source, batch_id, technician['id'], technician_name, int(location_verified), capture_date_source, repair_phase,
-                 original_relative, photo_role, photo_model, fault_note))
+                 original_relative, photo_role, photo_model, fault_note, tags))
             api['log_action']('create', 'field_photo', cursor.lastrowid, order['order_number'], 'PWA 工单照片上传')
             db.commit()
         except Exception:
@@ -1503,6 +1601,7 @@ def register_field_routes(app, api):
                 'accuracy': row['accuracy'],
                 'pump_fuse_numbers': row['pump_fuse_numbers'] or '',
                 'note': row['note'],
+                'tags': '、'.join(tags_from_storage(row['tags'] or '')),
             })
             original_rel = row['original_relative_path'] or row['relative_path']
             source_path = (root / original_rel).resolve()
@@ -1811,10 +1910,10 @@ def register_field_routes(app, api):
             return jsonify(error='结果超过 2000 条，请缩小日期或工单范围后导出。'), 422
         headers = ['照片', '照片类型', '工单', '客户', '站点', '铭牌号', '位置号', '集装箱号', '已更换水泵保险编号', '施工员', '实际拍摄账号', '拍摄日期',
                    '设备拍摄时间（UTC）', '水印时间', '水印来源', '归档时区', '上传时间', '纬度', '经度', '精度（米）',
-                   '位置状态', '备注', '位置确认说明', '来源', '文件路径']
+                   '位置状态', '备注', '标签', '位置确认说明', '来源', '文件路径']
         keys = ['photo_type', 'order_number', 'customer_name', 'site_name', 'equipment_number', 'position_number', 'container_number', 'pump_fuse_numbers',
                 'technician_name', 'employee_name', 'capture_date', 'captured_at', 'watermark_at', 'watermark_source', 'timezone_name',
-                'received_at', 'latitude', 'longitude', 'accuracy', 'location_verified', 'note', 'location_note', 'source', 'relative_path']
+                'received_at', 'latitude', 'longitude', 'accuracy', 'location_verified', 'note', 'tags', 'location_note', 'source', 'relative_path']
         from openpyxl import Workbook
         from openpyxl.drawing.image import Image as ExcelImage
         from openpyxl.drawing.spreadsheet_drawing import TwoCellAnchor, AnchorMarker
@@ -1831,6 +1930,8 @@ def register_field_routes(app, api):
             values[source_index] = '保留原图水印' if row['watermark_source'] == 'original' else '系统生成水印'
             location_index = keys.index('location_verified')
             values[location_index] = '已检查' if row['location_verified'] else '未检查'
+            tags_index = keys.index('tags')
+            values[tags_index] = '、'.join(tags_from_storage(row['tags'] or ''))
             worksheet.append([''] + values)
             try:
                 image_path = photo_file(row, thumb=True)

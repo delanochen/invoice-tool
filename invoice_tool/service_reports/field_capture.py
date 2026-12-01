@@ -194,6 +194,11 @@ def watermark_lines(fields):
         lines.append(f"Fault {str(fields['fault_note'])[:80]}")
     if fields.get("note"):
         lines.append(f"备注 {str(fields['note'])[:80]}")
+    if fields.get("tags"):
+        raw_tags = str(fields["tags"])
+        tag_list = [t for t in raw_tags.replace("，", ",").replace("、", ",").split(",") if t.strip()]
+        if tag_list:
+            lines.append(f"标签 {'、'.join(tag_list)[:80]}")
     return lines
 
 
@@ -206,6 +211,7 @@ def fields_for_watermark(photo, pending):
         "container_number": pending.get("container_number") or photo.get("container_number") or "",
         "position_number": pending.get("position_number") or photo.get("position_number") or "",
         "fault_note": pending.get("fault") or photo.get("fault_note") or "",
+        "tags": pending.get("tags") or photo.get("tags") or "",
         "watermark": True,
     }
 
