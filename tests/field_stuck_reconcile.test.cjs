@@ -29,3 +29,11 @@ test('reconciled drafts are merged into the current batch, restamped and uploade
   assert.match(body, /applyGroupWatermark\(photos, fields\)/);
   assert.match(body, /syncQueue\(batch\.id\)/);
 });
+
+test('locked drafts show a clear next-step status instead of a generic local draft label', () => {
+  assert.match(script, /function draftStatusLabel/);
+  assert.match(script, /photo\.pending_device\) return '待保存设备记录'/);
+  assert.match(script, /isDeviceInfoPhoto\(photo\)\) return '设备素材照，待归入设备组'/);
+  assert.match(script, /photo\.repair_phase === 'after'\) return '维修后照片，待结案上传'/);
+  assert.match(script, /photo\.repair_phase\) return '维修前照片，待结案上传'/);
+});

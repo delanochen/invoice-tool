@@ -593,6 +593,14 @@
     if (inCurrentDeviceBatch(photo)) return false;
     return Boolean(photo.pending_device || isDeviceInfoPhoto(photo) || photo.repair_phase);
   }
+  // 草稿在列表里的待办状态：被锁住的照片要说明卡在哪一步，而不是笼统显示“本机草稿”。
+  function draftStatusLabel(photo) {
+    if (photo.pending_device) return '待保存设备记录';
+    if (isDeviceInfoPhoto(photo)) return '设备素材照，待归入设备组';
+    if (photo.repair_phase === 'after') return '维修后照片，待结案上传';
+    if (photo.repair_phase) return '维修前照片，待结案上传';
+    return '本机草稿';
+  }
   function deviceInfoContext(context, role) {
     return {...context, photo_role:role, repair_phase:'', fault_note:'', work_content:'', note:'', pending_device:true};
   }
@@ -2230,7 +2238,7 @@
         update(view.title,photoTypeLabel(photo.photo_type)+' · '+(photo.photo_type==='equipment' ? (photo.equipment_number||'N/A')+' · ' : '')+photo.order_number);
         update(view.date,photo.source === 'file' || photo.watermark_source === 'original' ? (photo.manual_capture_date || '上传时识别拍摄日期') : new Date(photo.captured_at).toLocaleString());
         update(view.watermark,photo.watermark_source === 'original' ? '保留原图水印' : '系统生成水印');
-        update(view.status,uploadingPhotoId === photo.client_id ? `${fieldText('正在上传')} ${uploadIndex}/${uploadTotal}` : photo.error || '本机草稿');
+        update(view.status,uploadingPhotoId === photo.client_id ? `${fieldText('正在上传')} ${uploadIndex}/${uploadTotal}` : photo.error || fieldText(draftStatusLabel(photo)));
         const current = $('queueList').children[index];
         if (current !== view.row) $('queueList').insertBefore(view.row,current || null);
       });
@@ -2307,7 +2315,9 @@
     $('retryFaultDraft').hidden = !photo.stagedFault || Boolean(activeRepair);
     $('deleteDraft').hidden = uploaded;
     draftSelection=photo; if (previewURL) URL.revokeObjectURL(previewURL); previewURL=URL.createObjectURL(photo.blob);
-    $('draftLarge').src=previewURL; setFieldText('draftDetail',(photo.equipment_number||'非设备照片')+' · '+new Date(photo.captured_at).toLocaleString()+' · '+(photo.watermark_source === 'original' ? '保留原图水印' : '系统生成水印')); $('draftDialog').showModal();
+    const statusLabel = uploaded ? '' : draftStatusLabel(photo);
+    const statusPart = statusLabel && statusLabel !== '本机草稿' ? ' · ' + fieldText(statusLabel) : '';
+    $('draftLarge').src=previewURL; setFieldText('draftDetail',(photo.equipment_number||'非设备照片')+' · '+new Date(photo.captured_at).toLocaleString()+' · '+(photo.watermark_source === 'original' ? '保留原图水印' : '系统生成水印')+statusPart); $('draftDialog').showModal();
   }
   let captureDateResolve = null, captureDateURL = null;
   function finishCaptureDate(value) {
