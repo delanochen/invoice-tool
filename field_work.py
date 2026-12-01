@@ -1796,18 +1796,45 @@ def register_field_routes(app, api):
             number = value('equipment_number', 200)
             if not number and data.get('no_equipment_number') is not True:
                 return jsonify(error='请输入设备编号或确认无编号。'), 422
-            row = connection.execute(
-                """insert into field_repairs (id, order_id, user_id, equipment_number, equipment_model,
-                   position_number, container_number, fault, created_at) values (?, ?, ?, ?, ?, ?, ?, ?, ?)
-                   on conflict (id) do nothing returning id""",
-                (repair_id, order_id, user_id, number, value('equipment_model', 200), value('position_number', 200),
-                 value('container_number', 200).upper(), value('fault', FAULT_TEXT_LIMIT), api['now']()),
-            ).fetchone()
-            if not row and not connection.execute(
-                'select 1 from field_repairs where id = ? and order_id = ? and completed_date is null',
-                (repair_id, order_id),
-            ).fetchone():
-                return jsonify(error='维修记录编号已使用。'), 409
+            model = value('equipment_model', 200)
+            position = value('position_number', 200)
+            container = value('container_number', 200).upper()
+            # 同一工单下已有未结案的同设备记录时直接复用，避免重复建档：
+            # 有编号按编号匹配；无编号按 位置号 + 集装箱号 + 型号 匹配。
+            if number:
+                existing = connection.execute(
+                    """select id from field_repairs
+                       where order_id = ? and completed_date is null
+                         and upper(trim(equipment_number)) = upper(trim(?))
+                       order by created_at asc limit 1""",
+                    (order_id, number),
+                ).fetchone()
+            else:
+                existing = connection.execute(
+                    """select id from field_repairs
+                       where order_id = ? and completed_date is null
+                         and upper(coalesce(trim(equipment_number), '')) = ''
+                         and coalesce(trim(position_number), '') = ?
+                         and upper(coalesce(trim(container_number), '')) = upper(trim(?))
+                         and coalesce(trim(equipment_model), '') = ?
+                       order by created_at asc limit 1""",
+                    (order_id, position, container, model),
+                ).fetchone()
+            if existing:
+                repair_id = existing['id']
+            else:
+                row = connection.execute(
+                    """insert into field_repairs (id, order_id, user_id, equipment_number, equipment_model,
+                       position_number, container_number, fault, created_at) values (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                       on conflict (id) do nothing returning id""",
+                    (repair_id, order_id, user_id, number, model, position, container,
+                     value('fault', FAULT_TEXT_LIMIT), api['now']()),
+                ).fetchone()
+                if not row and not connection.execute(
+                    'select 1 from field_repairs where id = ? and order_id = ? and completed_date is null',
+                    (repair_id, order_id),
+                ).fetchone():
+                    return jsonify(error='维修记录编号已使用。'), 409
         connection.commit()
         return jsonify(ok=True, id=repair_id)
 

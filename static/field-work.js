@@ -2901,7 +2901,8 @@
     const button = $(initialSetup ? 'saveDevice' : 'startRepair');
     if (button.disabled) return; button.disabled = true;
     try {
-      await repairRequest(order, activeRepair ? {...repair, action:'update_device'} : {...repair, action:'start_device'});
+      const result = await repairRequest(order, activeRepair ? {...repair, action:'update_device'} : {...repair, action:'start_device'});
+      if (result.id && result.id !== repair.id) repair.id = result.id;
       if (chosenOrder()?.id !== order.id) return;
       stopCamera();
       for (const photo of (await queued()).filter(item => item.photo_type === 'equipment' && !item.repair_phase && item.order_id === order.id && inCurrentDeviceBatch(item))) {
