@@ -2793,7 +2793,6 @@
     $('repairSummaryContainer').textContent = repair?.container_number || '—';
     $('repairSummaryNumber').textContent = repair?.equipment_number || '—';
     $('repairSummaryModel').textContent = repair?.equipment_model || '—';
-    $('repairOriginalFault').textContent = repair?.fault || '无已记录故障';
     $('startRepair').disabled = false;
     $('scanRepairFault').disabled = false;
     $('clearRepairFault').disabled = false;
