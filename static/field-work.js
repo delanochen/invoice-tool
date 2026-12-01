@@ -1846,7 +1846,16 @@
       btn.addEventListener('click', () => toggleCameraTag(label));
       list.append(btn);
     });
-    if (!labels.length) list.append(textNode('p', '常用标签会在这里显示，可先在下方添加。', 'muted'));
+    const newBtn = document.createElement('button');
+    newBtn.type = 'button';
+    newBtn.className = 'tag-chip tag-new-btn';
+    newBtn.textContent = '＋ 新标签';
+    newBtn.addEventListener('click', () => {
+      const inputRow = $('cameraTagInputRow'); if (!inputRow) return;
+      inputRow.hidden = !inputRow.hidden;
+      if (!inputRow.hidden) $('cameraTagInput').focus();
+    });
+    list.append(newBtn);
     $('cameraTagCount').textContent = fieldText(`标签 ${captureTags.size}/${PHOTO_TAG_MAX}`);
     renderPreviewWatermark();
   }
@@ -3085,11 +3094,6 @@
   $('tagInput').addEventListener('keydown', event => { if (event.key === 'Enter') { event.preventDefault(); addTagFromInput(); } });
   $('cameraTagAdd').addEventListener('click', addCameraTag);
   $('cameraTagInput').addEventListener('keydown', event => { if (event.key === 'Enter') { event.preventDefault(); addCameraTag(); } });
-  $('cameraTagNewBtn').addEventListener('click', () => {
-    const inputRow = $('cameraTagInputRow'); if (!inputRow) return;
-    inputRow.hidden = !inputRow.hidden;
-    if (!inputRow.hidden) $('cameraTagInput').focus();
-  });
   $('tagDialog').addEventListener('cancel', event => { event.preventDefault(); closeTagDialog(false); });
   $('cancelGroupConfirm').addEventListener('click', () => { $('groupConfirmDialog').close(); groupConfirmResolve?.(false); groupConfirmResolve = null; });
   $('confirmGroupSave').addEventListener('click', async () => {
