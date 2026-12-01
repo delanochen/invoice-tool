@@ -41,8 +41,11 @@ test('locked drafts show a clear next-step status instead of a generic local dra
   assert.match(script, /inActiveRepair \? '维修前照片，待结案上传' : '维修前照片，待上传'/);
 });
 
-test('before/after photos of saved repairs can upload without closing the repair', () => {
+test('before/after and device-info drafts upload on plain retry without closing the repair', () => {
   const body = script.split('async function syncQueue')[1].split('async function reconcileStuckDrafts')[0];
   assert.doesNotMatch(body, /!photo\.repair_phase/);
-  assert.match(body, /photo\.equipment_session === activeRepair\.id/);
+  // Plain retry no longer excludes photos tied to the open repair or device-info shots;
+  // only unsaved device records (pending_device) stay out of the upload queue.
+  assert.doesNotMatch(body, /activeRepair && photo\.equipment_session/);
+  assert.match(body, /photo\.pending_device/);
 });

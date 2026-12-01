@@ -2362,7 +2362,13 @@
       if (live.user.id !== profile.user.id) { lock('账号已改变，已暂停原账号的照片上传。'); return; }
       profile.csrf = live.csrf;
       setFieldText('networkStatus', '在线');
-      const pending = (await queued(batchId)).filter(photo => !photo.pending_device && (repairId ? photo.equipment_session === repairId : !isDeviceInfoPhoto(photo) && !(activeRepair && photo.equipment_session === activeRepair.id) && !(photo.photo_type === 'equipment' && photo.batch_id === batch?.id && activeRepair))); uploadTotal = pending.length;
+      const pending = (await queued(batchId)).filter(photo => {
+        if (photo.pending_device) return false;
+        if (repairId) return photo.equipment_session === repairId;
+        // 本组完成通道 queued(batchId) 已按批次筛过；普通重试兜底把其余草稿都先传，
+        // 不再强制先结案或先归组，缺编号/会话的照片后端允许先入库后补录。
+        return true;
+      }); uploadTotal = pending.length;
       for (const photo of pending) {
         if (!identityReady || photo.user_id !== profile?.user.id) break;
         uploadingPhotoId = photo.client_id; uploadIndex++;
