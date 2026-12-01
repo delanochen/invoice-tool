@@ -1,7 +1,5 @@
 """Explicit registration for employee-grade management endpoints."""
 
-from datetime import date
-
 from flask import abort, flash, jsonify, redirect, render_template, request, url_for
 
 from database import IntegrityError
@@ -19,6 +17,7 @@ def register_employee_grade_routes(
     employee_grade_rate_snapshot,
     employee_rate_labels,
     employee_rate_types,
+    app_today,
     to_float,
     log_action,
 ):
@@ -94,9 +93,9 @@ def register_employee_grade_routes(
                         f"v{left['version_no']}（{left['effective_from']} ～ {left['effective_to'] or '长期'}）"
                         f"与 v{right['version_no']}（{right['effective_from']} ～ {right['effective_to'] or '长期'}）"
                     )
-        snapshot = employee_grade_rate_snapshot(db(), grade_id, date.today().isoformat())
+        snapshot = employee_grade_rate_snapshot(db(), grade_id, app_today().isoformat())
         configured = employee_grade_rate_snapshot(
-            db(), grade_id, date.today().isoformat(), apply_car_allowance_policy=False
+            db(), grade_id, app_today().isoformat(), apply_car_allowance_policy=False
         )
         missing = [key for key, value in snapshot["rates"].items() if value["source"] == "missing"]
         # 费率为 0 有两种来源：列里就是 0（新建等级默认值），或版本里明确写了 0。
@@ -146,7 +145,7 @@ def register_employee_grade_routes(
             selected=selected,
             unassigned=int(unassigned or 0),
             rate_types=employee_rate_types,
-            today=date.today().isoformat(),
+            today=app_today().isoformat(),
             can_edit=has_action_permission("employee_grades", "edit"),
             can_delete=has_action_permission("employee_grades", "delete"),
         )

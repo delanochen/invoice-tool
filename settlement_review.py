@@ -167,7 +167,7 @@ def _contract_lodging_cap(api, order, work_date=None):
     rate = contract_rate(
         api["db"](),
         order["id"],
-        work_date or order["start_date"] or date.today().isoformat(),
+        work_date or order["start_date"] or api["app_today"]().isoformat(),
         "lodging_cap",
         lodging_fallback=fallback,
     )

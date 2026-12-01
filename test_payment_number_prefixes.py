@@ -221,17 +221,19 @@ class PaymentNumberAllocatorTest(_SeedMixin, unittest.TestCase):
             return _next_number(app_module.__dict__, prefix,
                                 "employee_payment_orders", "payment_number")
 
+    def _stamp(self):
+        import app as app_module
+        return app_module.app_today().strftime("%y%m")
+
     def test_salary_and_expense_sequences_are_independent(self):
-        import datetime
-        stamp = datetime.date.today().strftime("%y%m")
+        stamp = self._stamp()
         first = self._alloc("SL")
         second = self._alloc("ER")
         self.assertEqual(first, f"SL-{stamp}-0001")
         self.assertEqual(second, f"ER-{stamp}-0001")
 
     def test_same_prefix_continues_sequence(self):
-        import datetime
-        stamp = datetime.date.today().strftime("%y%m")
+        stamp = self._stamp()
         self._alloc("ER")
         # 落一张 ER-<stamp>-0001
         with tests_pg.connection() as conn:
@@ -244,8 +246,7 @@ class PaymentNumberAllocatorTest(_SeedMixin, unittest.TestCase):
 
     def test_allocator_survives_out_of_order_ids(self):
         """存量改号会让 id 顺序与流水顺序错位，不能按 id 取最大号。"""
-        import datetime
-        stamp = datetime.date.today().strftime("%y%m")
+        stamp = self._stamp()
         with tests_pg.connection() as conn:
             # 先插一个大号（id 小），再插一个小号（id 大）
             _seed_payment(conn, payment_type="expense",

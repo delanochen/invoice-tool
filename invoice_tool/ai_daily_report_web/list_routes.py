@@ -145,6 +145,7 @@ def register_draft_pages_routes(app, *,
     _cb_resolve_is_internal_user,
     _cb_resolve_login_required,
     _cb_resolve_render_template,
+    _cb_resolve_app_today,
 ):
     @_cb_resolve_login_required()
     def ai_daily_report_drafts_page():
@@ -154,6 +155,7 @@ def register_draft_pages_routes(app, *,
         return _cb_resolve_render_template()(
             "ai_daily_report_drafts.html",
             csrf_token=_cb_resolve_ai_daily_report_csrf_token()(),
+            business_today=_cb_resolve_app_today()().isoformat(),
         )
 
 

@@ -18,7 +18,7 @@ Endpoints:
 from __future__ import annotations
 
 import json
-from datetime import date, timedelta
+from datetime import timedelta
 from decimal import Decimal, InvalidOperation
 
 from flask import abort, flash, redirect, render_template, request, send_file
@@ -92,7 +92,7 @@ def client_contract_rates(api, client_id):
     """
     if not client_id:
         return {}
-    today = date.today().isoformat()
+    today = api["app_today"]().isoformat()
     version = api["db"]().execute(
         """
         select contract_rate_versions.id, contract_rate_versions.version_no
@@ -498,7 +498,7 @@ def next_quotation_number(api):
     """编号规则与工单同构：QT + YYMM + 3 位序号，取最小未用序号（工单为 SO + YYMM）。"""
     db = api["db"]
     api["lock_number_allocation"](db())
-    prefix = f"QT{date.today():%y%m}"
+    prefix = f"QT{api['app_today']():%y%m}"
     rows = db().execute(
         """
         select quotation_number from quotations
@@ -803,10 +803,11 @@ def register_quotation_routes(app, api):
             flash("报价单已创建。", "success")
             return redirect(api["url_for"]("quotation_detail", quotation_id=quotation_id))
         layout = normalize_layout(request.args.get("layout"))
+        quotation_today = api["app_today"]()
         defaults = {
             "quotation_number": next_quotation_number(api),
-            "quotation_date": str(date.today()),
-            "valid_until": str(date.today() + timedelta(days=30)),
+            "quotation_date": str(quotation_today),
+            "valid_until": str(quotation_today + timedelta(days=30)),
             "status": "draft",
             "currency": "USD",
             "payment_terms": "net_30",
@@ -973,8 +974,9 @@ def register_quotation_routes(app, api):
         values = {column: source_dict.get(column) for column in columns}
         # 独立草稿：重新编号、状态重置为草稿、重新计算三金额
         values["quotation_number"] = next_quotation_number(api)
-        values["quotation_date"] = str(date.today())
-        values["valid_until"] = str(date.today() + timedelta(days=30))
+        quotation_today = api["app_today"]()
+        values["quotation_date"] = str(quotation_today)
+        values["valid_until"] = str(quotation_today + timedelta(days=30))
         values["status"] = "draft"
         # 价格/费率复制自原单；折扣沿用原单（三金额后台统一重算一次）
         values["pricing_lines"] = source_dict.get("pricing_lines") or "[]"

@@ -180,7 +180,7 @@ def _record_bank_accounting_event(
         business_anchor_type="payment_order_event",
         business_anchor_id=business_anchor_id,
         business_date=tx["transaction_date"],
-        accounting_date=date.today().isoformat(),
+        accounting_date=api["app_today"]().isoformat(),
         requires_gl=False,
         source_snapshot={
             "bank_transaction_id": tx["id"],
@@ -261,7 +261,7 @@ PAYMENT_NUMBER_PREFIXES = {
 
 def _next_number(api, prefix, table, column):
     api["lock_number_allocation"](api["db"]())
-    stamp = date.today().strftime("%y%m")
+    stamp = api["app_today"]().strftime("%y%m")
     root = f"{prefix}-{stamp}-"
     # 取同前缀同月份里**流水号最大**的那条，不能 `order by id desc` ——
     # 存量改号后 id 顺序与流水顺序不再一致，按 id 取会让新号与旧号撞车。
@@ -1591,7 +1591,7 @@ def register_employee_finance_routes(app, api):
         ).fetchall() if can_view_all else []
         payroll_period_options = []
         if api["has_action_permission"]("employee_payments", "create"):
-            today = date.today()
+            today = api["app_today"]()
             payroll_period_options = payroll_generation_period_options(
                 api["payroll_cycle_start_date"](),
                 api["current_payroll_period_start"](today),
@@ -2204,7 +2204,7 @@ def register_employee_finance_routes(app, api):
                     upload.save(folder / stored)
                 cursor = api["db"]().execute(
                     "insert into employee_advances(advance_number,employee_id,principal_amount,currency,advance_date,bank_account_id,purpose,attachment_name,attachment_stored_filename,status,external_transaction_id,sync_source,sync_status,created_by,created_at,updated_at) values(?,?,?,'USD',?,?,?,?,?,'open',?,'manual','local',?,?,?)",
-                    (number, employee_id, amount, request.form.get("advance_date") or date.today().isoformat(),
+                    (number, employee_id, amount, request.form.get("advance_date") or api["app_today"]().isoformat(),
                      account_id, purpose, original, stored,
                      request.form.get("external_transaction_id", "").strip() or None,
                      g.user["id"], api["now"](), api["now"]()),
@@ -2335,7 +2335,7 @@ def register_employee_finance_routes(app, api):
         ]).encode("utf-8")).hexdigest()
         api["db"]().execute(
             "insert into bank_transactions(bank_account_id,transaction_date,posted_date,direction,amount,currency,description,reference_number,external_transaction_id,sync_source,sync_status,import_fingerprint,created_by,created_at) values(?,?,?,?,?,'USD',?,?,?,?,'imported',?,?,?) on conflict(import_fingerprint) do nothing",
-            (account_id, values.get("transaction_date") or date.today().isoformat(), values.get("posted_date") or None,
+            (account_id, values.get("transaction_date") or api["app_today"]().isoformat(), values.get("posted_date") or None,
              direction, amount, values.get("description", "").strip(), values.get("reference_number", "").strip(),
              external_id, source, fingerprint, g.user["id"], api["now"]()),
         )

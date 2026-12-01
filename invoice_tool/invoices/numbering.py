@@ -1,10 +1,10 @@
 """Legacy-compatible invoice helpers with explicit runtime dependencies."""
 
-def next_invoice_number(*, date, db, lock_number_allocation):
+def next_invoice_number(*, app_today, db, lock_number_allocation):
     # 新单据统一规则：IN-YYMM-4位流水（与 SL/ER/EA/AS 同构）。
     # 历史发票号为 PP-YYMM-随机6位，存量不动；新号只统计 IN- 前缀同月份的最大流水。
     lock_number_allocation(db())
-    stamp = date.today().strftime("%y%m")
+    stamp = app_today().strftime("%y%m")
     root = f"IN-{stamp}-"
     rows = db().execute(
         "select invoice_number from invoices where invoice_number like ?",

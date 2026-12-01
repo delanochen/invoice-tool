@@ -8,7 +8,7 @@ from invoice_tool.invoices import order_links as _invoice_order_links
 def register_invoice_detail_routes(app, *,
     resolve_STATUS_LABELS,
     accounting_base_enabled,
-    resolve_date,
+    resolve_app_today,
     db,
     email_delivery_summary,
     get_company_profile,
@@ -101,7 +101,7 @@ def register_invoice_detail_routes(app, *,
             terms=get_invoice_terms(),
             payment=get_payment_instructions(),
             labels=resolve_STATUS_LABELS(),
-            today=resolve_date().today().isoformat(),
+            today=resolve_app_today()().isoformat(),
             email_delivery=email_delivery_summary("invoice", invoice_id),
         )
 

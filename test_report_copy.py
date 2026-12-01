@@ -1,6 +1,5 @@
 import secrets
 import unittest
-from datetime import date
 from flask import template_rendered
 from test_expense_on_behalf import ExpenseOnBehalfTest
 
@@ -43,7 +42,9 @@ class ReportCopyTest(unittest.TestCase):
         context=contexts[-1]
         self.assertFalse(context['is_edit'])
         self.assertNotIn('id',context['report'])
-        self.assertEqual(context['report']['report_date'],date.today().isoformat())
+        business_today=self.m.app_today().isoformat()
+        self.assertEqual(context['report']['report_date'],business_today)
+        self.assertEqual(context['report']['actual_work_date'],business_today)
         self.assertEqual(context['report']['cabinet_number'],'CAB-1')
         self.assertEqual(context['worker_rows'][0]['work_description'],'Original worker task')
         self.assertEqual(context['saved_parts'][0]['part_number'],'PART-A')
@@ -53,8 +54,8 @@ class ReportCopyTest(unittest.TestCase):
         with self.m.app.app_context():
             self.assertEqual(self.m.db().execute('select count(*) from service_reports').fetchone()[0],1)
         self.f.login('Manager')
-        data=dict(self.data,save_token=context['save_token'],report_date=date.today().isoformat(),
-                  actual_work_date=date.today().isoformat(),service_description='Copied and edited')
+        data=dict(self.data,save_token=context['save_token'],report_date=business_today,
+                  actual_work_date=business_today,service_description='Copied and edited')
         response=self.http.post(self.url,data=data)
         self.assertEqual(response.status_code,302)
         self.http.post(self.url,data=data)  # Retrying the save must not create another copy.

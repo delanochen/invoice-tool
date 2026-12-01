@@ -753,6 +753,13 @@ def app_timezone():
     return _split_timezone.app_timezone(DEFAULT_TIMEZONE=DEFAULT_TIMEZONE, ZoneInfo=ZoneInfo, ZoneInfoNotFoundError=ZoneInfoNotFoundError, get_timezone_name=get_timezone_name)
 
 
+def app_today():
+    return _split_timezone.app_today(app_timezone=app_timezone, datetime=datetime, ZoneInfo=ZoneInfo, DEFAULT_TIMEZONE=DEFAULT_TIMEZONE)
+
+
+app.config["APP_TODAY"] = app_today
+
+
 def get_company_profile():
     return _split_residual_settings.get_company_profile(DEFAULT_COMPANY_PROFILE=DEFAULT_COMPANY_PROFILE, get_setting=get_setting)
 
@@ -1215,11 +1222,11 @@ app.jinja_env.globals["contract_status_labels"] = CONTRACT_STATUS_LABELS
 
 
 def next_invoice_number():
-    return _invoice_numbering.next_invoice_number(date=date, db=db, lock_number_allocation=lock_number_allocation)
+    return _invoice_numbering.next_invoice_number(app_today=app_today, db=db, lock_number_allocation=lock_number_allocation)
 
 
 def next_contract_number():
-    return _contract_services.next_contract_number(date=date, db=db, lock_number_allocation=lock_number_allocation, secrets=secrets)
+    return _contract_services.next_contract_number(app_today=app_today, db=db, lock_number_allocation=lock_number_allocation, secrets=secrets)
 
 
 def contract_attachment_dir(contract_id):
@@ -1239,11 +1246,11 @@ def contract_form_values(contract=None):
 
 
 def next_service_order_number():
-    return _service_order_services.next_service_order_number(date=date, db=db, lock_number_allocation=lock_number_allocation)
+    return _service_order_services.next_service_order_number(app_today=app_today, db=db, lock_number_allocation=lock_number_allocation)
 
 
 def next_expense_number():
-    return _split_expense_numbering.next_expense_number(date=date, db=db, lock_number_allocation=lock_number_allocation, set_setting=set_setting, setting_int=setting_int)
+    return _split_expense_numbering.next_expense_number(app_today=app_today, db=db, lock_number_allocation=lock_number_allocation, set_setting=set_setting, setting_int=setting_int)
 
 
 def invoice_number_exists(invoice_number, exclude_invoice_id=None):
@@ -2073,7 +2080,7 @@ def parse_part_rows(prefix, fields):
 
 
 def report_form_defaults(report=None, order=None):
-    return _report_write_services.report_form_defaults(report, order, date=date)
+    return _report_write_services.report_form_defaults(report, order, app_today=app_today)
 
 
 def save_report_detail_rows(report_id):
@@ -2568,7 +2575,7 @@ _views_assistant = _split_assistant.register_assistant_routes(
     _cb_resolve_admin_required=lambda: admin_required,
     _cb_resolve_ai_search_business_records=lambda: ai_search_business_records,
     _cb_resolve_call_deepseek_chat=lambda: call_deepseek_chat,
-    _cb_resolve_date=lambda: date,
+    _cb_resolve_app_today=lambda: app_today,
     _cb_resolve_db=lambda: db,
     _cb_resolve_deepseek_assistant_settings=lambda: deepseek_assistant_settings,
     _cb_resolve_g=lambda: g,
@@ -3136,6 +3143,7 @@ _views_draft_pages = _split_draft_list.register_draft_pages_routes(
     _cb_resolve_is_internal_user=lambda: is_internal_user,
     _cb_resolve_login_required=lambda: login_required,
     _cb_resolve_render_template=lambda: render_template,
+    _cb_resolve_app_today=lambda: app_today,
 )
 ai_daily_report_drafts_page = _views_draft_pages['ai_daily_report_drafts_page']
 ai_daily_report_draft_detail_page = _views_draft_pages['ai_daily_report_draft_detail_page']
@@ -3306,7 +3314,7 @@ def assign_service_order_calendar_lanes(week):
 
 
 def service_order_calendar_weeks(year, month):
-    return _calendar_map_services.service_order_calendar_weeks(year, month, STATUS_LABELS=STATUS_LABELS, assign_service_order_calendar_lanes=assign_service_order_calendar_lanes, client_order_number_warning=client_order_number_warning, date=date, parsed_iso_date=parsed_iso_date, service_order_calendar_rows=service_order_calendar_rows, timedelta=timedelta, url_for=url_for)
+    return _calendar_map_services.service_order_calendar_weeks(year, month, STATUS_LABELS=STATUS_LABELS, assign_service_order_calendar_lanes=assign_service_order_calendar_lanes, app_today=app_today, client_order_number_warning=client_order_number_warning, date=date, parsed_iso_date=parsed_iso_date, service_order_calendar_rows=service_order_calendar_rows, timedelta=timedelta, url_for=url_for)
 
 
 def xlsx_column_name(index):
@@ -3329,7 +3337,7 @@ _views_report_queries = _split_report_queries.register_report_queries_routes(
     _cb_resolve_can_view_audit_logs=lambda: can_view_audit_logs,
     _cb_resolve_can_view_customer_reimbursement=lambda: can_view_customer_reimbursement,
     _cb_resolve_current_language=lambda: current_language,
-    _cb_resolve_date=lambda: date,
+    _cb_resolve_app_today=lambda: app_today,
     _cb_resolve_db=lambda: db,
     _cb_resolve_g=lambda: g,
     _cb_resolve_is_external_manager=lambda: is_external_manager,
@@ -3435,6 +3443,7 @@ _calendar_map_views = register_calendar_map_routes(
     buyer_map_payload=lambda *args, **kwargs: buyer_map_payload(*args, **kwargs),
     buyer_map_rows=lambda *args, **kwargs: buyer_map_rows(*args, **kwargs),
     can_view_invoices=lambda *args, **kwargs: can_view_invoices(*args, **kwargs),
+    resolve_app_today=lambda: app_today,
     resolve_date=lambda: date,
     db=lambda *args, **kwargs: db(*args, **kwargs),
     geocode_buyer=lambda *args, **kwargs: geocode_buyer(*args, **kwargs),
@@ -3457,7 +3466,7 @@ retry_failed_service_order_geocodes = _calendar_map_views['retry_failed_service_
 
 
 def buyer_map_payload(buyer):
-    return _calendar_map_services.buyer_map_payload(buyer, can_manage_buyers=can_manage_buyers, can_view_invoices=can_view_invoices, date=date, inspection_cycle_days=inspection_cycle_days, inspection_warning_days=inspection_warning_days, parsed_iso_date=parsed_iso_date, url_for=url_for)
+    return _calendar_map_services.buyer_map_payload(buyer, can_manage_buyers=can_manage_buyers, can_view_invoices=can_view_invoices, app_today=app_today, date=date, inspection_cycle_days=inspection_cycle_days, inspection_warning_days=inspection_warning_days, parsed_iso_date=parsed_iso_date, url_for=url_for)
 
 
 def buyer_map_rows(where_clause="1 = 1", params=()):
@@ -3698,7 +3707,7 @@ _report_write_views = register_report_write_routes(
     calculated_report_total_time=lambda *args, **kwargs: calculated_report_total_time(*args, **kwargs),
     can_create_service_report=lambda *args, **kwargs: can_create_service_report(*args, **kwargs),
     claim_report_save_token=lambda *args, **kwargs: claim_report_save_token(*args, **kwargs),
-    resolve_date=lambda: date,
+    resolve_app_today=lambda: app_today,
     db=lambda *args, **kwargs: db(*args, **kwargs),
     finish_report_save_token=lambda *args, **kwargs: finish_report_save_token(*args, **kwargs),
     get_report_attachments=lambda *args, **kwargs: get_report_attachments(*args, **kwargs),
@@ -3854,7 +3863,7 @@ delete_report_attachment = _report_read_views['delete_report_attachment']
 
 
 def expense_defaults(expense=None):
-    return _expense_forms.expense_defaults(expense, date=date, expense_beneficiary_id=expense_beneficiary_id, g=g, next_expense_number=next_expense_number)
+    return _expense_forms.expense_defaults(expense, app_today=app_today, expense_beneficiary_id=expense_beneficiary_id, g=g, next_expense_number=next_expense_number)
 
 
 def expense_items(expense_id):
@@ -4044,7 +4053,7 @@ _views_invoice_editor = _split_invoice_editor.register_invoice_editor_routes(
     _cb_resolve_claim_invoice_save_token=lambda: claim_invoice_save_token,
     _cb_resolve_create_invoice_from_form=lambda: create_invoice_from_form,
     _cb_resolve_customer_reimbursement_invoice_items=lambda: customer_reimbursement_invoice_items,
-    _cb_resolve_date=lambda: date,
+    _cb_resolve_app_today=lambda: app_today,
     _cb_resolve_db=lambda: db,
     _cb_resolve_flash=lambda: flash,
     _cb_resolve_g=lambda: g,
@@ -4099,7 +4108,7 @@ _invoice_detail_views = register_invoice_detail_routes(
     app,
     resolve_STATUS_LABELS=lambda: STATUS_LABELS,
     accounting_base_enabled=lambda *args, **kwargs: accounting_base_enabled(*args, **kwargs),
-    resolve_date=lambda: date,
+    resolve_app_today=lambda: app_today,
     db=lambda *args, **kwargs: db(*args, **kwargs),
     email_delivery_summary=lambda *args, **kwargs: email_delivery_summary(*args, **kwargs),
     get_company_profile=lambda *args, **kwargs: get_company_profile(*args, **kwargs),
@@ -4133,7 +4142,7 @@ _invoice_void_views = register_invoice_void_routes(
     InvoiceRecognitionService=lambda *args, **kwargs: InvoiceRecognitionService(*args, **kwargs),
     InvoiceVoidError=InvoiceVoidError,
     PostingError=PostingError,
-    resolve_date=lambda: date,
+    resolve_app_today=lambda: app_today,
     db=lambda *args, **kwargs: db(*args, **kwargs),
     log_action=lambda *args, **kwargs: log_action(*args, **kwargs),
     login_required=login_required,
@@ -4160,7 +4169,7 @@ delete_invoice = _invoice_delete_views['delete_invoice']
 
 _invoice_payment_views = register_invoice_payment_routes(
     app,
-    resolve_date=lambda: date,
+    resolve_app_today=lambda: app_today,
     db=lambda *args, **kwargs: db(*args, **kwargs),
     invoice_totals=lambda *args, **kwargs: invoice_totals(*args, **kwargs),
     is_internal_user=lambda *args, **kwargs: is_internal_user(*args, **kwargs),
@@ -4366,6 +4375,7 @@ _employee_grade_exports = register_employee_grade_routes(
     employee_grade_rate_snapshot=employee_grade_rate_snapshot,
     employee_rate_labels=EMPLOYEE_RATE_LABELS,
     employee_rate_types=EMPLOYEE_RATE_TYPES,
+    app_today=app_today,
     to_float=to_float,
     log_action=log_action,
 )

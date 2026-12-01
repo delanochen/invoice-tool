@@ -1,6 +1,5 @@
 """Accounting voucher, receipt, and prepayment screens."""
 
-from datetime import date
 from decimal import Decimal
 
 from flask import abort, flash, redirect, render_template, request, url_for
@@ -132,7 +131,7 @@ def register_accounting_routes(app, api):
                 CustomerReceiptService(api["db"]()).receive(
                     receipt_no=request.form.get("receipt_no", "").strip(),
                     customer_id=customer_id,
-                    receipt_date=request.form.get("receipt_date") or date.today().isoformat(),
+                    receipt_date=request.form.get("receipt_date") or api["app_today"]().isoformat(),
                     amount=request.form.get("amount", ""),
                     bank_account_id=bank_account_id,
                     allocations=allocations,
@@ -180,7 +179,7 @@ def register_accounting_routes(app, api):
             banks=banks, invoices=invoices,
             can_edit=(api["g"].user["role"] in {"admin", "finance"} and
                       api["has_action_permission"]("accounting_receipts", "create")),
-            today=date.today().isoformat(),
+            today=api["app_today"]().isoformat(),
         )
 
     @app.route("/finance/accounting/prepayments/<int:prepayment_id>/apply",
@@ -202,7 +201,7 @@ def register_accounting_routes(app, api):
                     prepayment_id=prepayment_id,
                     invoice_id=int(request.form.get("invoice_id", "")),
                     amount=request.form.get("amount", ""),
-                    accounting_date=request.form.get("accounting_date") or date.today().isoformat(),
+                    accounting_date=request.form.get("accounting_date") or api["app_today"]().isoformat(),
                     actor_id=api["g"].user["id"],
                 )
                 api["db"]().commit()
@@ -229,7 +228,7 @@ def register_accounting_routes(app, api):
             "accounting_prepayment_apply.html", prepayment=prepayment,
             invoices=invoices,
             remaining=Decimal(str(prepayment["original_amount"])) - Decimal(str(used)),
-            today=date.today().isoformat(),
+            today=api["app_today"]().isoformat(),
         )
 
     @app.route("/finance/accounting/periods", methods=["GET", "POST"])
@@ -287,7 +286,7 @@ def register_accounting_routes(app, api):
             can_create=api["has_action_permission"]("accounting_periods", "create"),
             can_close=api["has_action_permission"]("accounting_periods", "close"),
             can_reopen=api["has_action_permission"]("accounting_periods", "reopen"),
-            current_month=date.today().strftime("%Y-%m"),
+            current_month=api["app_today"]().strftime("%Y-%m"),
         )
 
     @app.route("/finance/accounting/opening-balances", methods=["GET", "POST"])
@@ -361,7 +360,7 @@ def register_accounting_routes(app, api):
         return render_template(
             "accounting_opening_balances.html", cutovers=cutovers, selected=selected,
             lines=lines, accounts=accounts, reason_codes=sorted(REASON_CODES),
-            today=date.today().isoformat(),
+            today=api["app_today"]().isoformat(),
             can_create=api["has_action_permission"]("accounting_opening", "create"),
             can_post=api["has_action_permission"]("accounting_opening", "post"),
         )
@@ -427,7 +426,7 @@ def register_accounting_routes(app, api):
     @login_required
     def accounting_receivable_aging():
         require_view()
-        as_of = request.args.get("as_of", "").strip() or date.today().isoformat()
+        as_of = request.args.get("as_of", "").strip() or api["app_today"]().isoformat()
         customer_id = request.args.get("customer_id", "").strip()
         report = ReceivableAgingService(api["db"]()).report(
             as_of=as_of,
@@ -543,7 +542,7 @@ def register_accounting_routes(app, api):
                     invoice_id,
                     revenue_delta=request.form.get("revenue_delta", "0"),
                     sales_tax_delta=request.form.get("sales_tax_delta", "0"),
-                    accounting_date=request.form.get("accounting_date") or date.today().isoformat(),
+                    accounting_date=request.form.get("accounting_date") or api["app_today"]().isoformat(),
                     reason_code=request.form.get("reason_code", "").strip(),
                     actor_id=api["g"].user["id"],
                 )
@@ -576,7 +575,7 @@ def register_accounting_routes(app, api):
             "accounting_invoice_correct.html", invoice=invoice,
             corrections=corrections, base_total=base_total,
             corrected_total=Decimal(str(base_total)) + Decimal(str(correction_total)),
-            today=date.today().isoformat(),
+            today=api["app_today"]().isoformat(),
         )
 
     @app.post("/finance/accounting/invoice-corrections/<int:correction_id>/reverse")
@@ -593,7 +592,7 @@ def register_accounting_routes(app, api):
         try:
             InvoiceRecognitionService(api["db"]()).reverse_correction(
                 correction_id,
-                accounting_date=request.form.get("accounting_date") or date.today().isoformat(),
+                accounting_date=request.form.get("accounting_date") or api["app_today"]().isoformat(),
                 reason_code=request.form.get("reason_code", "").strip(),
                 actor_id=api["g"].user["id"],
             )

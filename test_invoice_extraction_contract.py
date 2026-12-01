@@ -99,7 +99,8 @@ class NumberingContractTest(ContractBase):
         database=Mock()
         database.execute.return_value.fetchall.return_value=[{'invoice_number':n} for n in ('IN-2610-0009','IN-2610-0002','IN-2610-bad','IN-2610-0100')]
         lock=Mock()
-        deps={'db':lambda:database,'lock_number_allocation':lock,'date':SimpleNamespace(today=lambda:date(2026,10,17))}
+        fixed=date(2026,10,17)
+        deps={'db':lambda:database,'lock_number_allocation':lock,'date':SimpleNamespace(today=lambda:fixed),'app_today':lambda:fixed}
         result=self.same('next_invoice_number',deps=deps,mocks=[database,lock])
         self.assertEqual(result,('value','IN-2610-0101'))
         for found in (None,{'id':7}):

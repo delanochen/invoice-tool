@@ -63,16 +63,15 @@ def _parse_day(value):
         return None
 
 
-def _default_date_range():
-    today = date.today()
+def _default_date_range(today):
     start = today.replace(day=1)
     next_month = (start.replace(day=28) + timedelta(days=4)).replace(day=1)
     end = next_month - timedelta(days=1)
     return start.isoformat(), end.isoformat()
 
 
-def _requested_range():
-    default_start, default_end = _default_date_range()
+def _requested_range(today):
+    default_start, default_end = _default_date_range(today)
     start = request.args.get("start_date", default_start).strip() or default_start
     end = request.args.get("end_date", default_end).strip() or default_end
     if not _parse_day(start):
@@ -515,7 +514,7 @@ def _lodging_cap_ratios(api, rows):
             order = orders.get(order_id)
             # 注意：数据库 Row 不支持 .get()（PG 与自定义 Row 都是），只能取列。
             raw_start = order["start_date"] if order else None
-            work_date = str(raw_start or date.today().isoformat())[:10]
+            work_date = str(raw_start or api["app_today"]().isoformat())[:10]
             rate = _money(
                 contract_rate(
                     db,
@@ -798,7 +797,7 @@ def register_profitability_routes(app, api):
     def profitability_report():
         if not api["has_menu_permission"]("profitability") or not api["has_action_permission"]("profitability", "view"):
             abort(403)
-        start_date, end_date = _requested_range()
+        start_date, end_date = _requested_range(api["app_today"]())
         order_id_text = request.args.get("service_order_id", "").strip()
         order_id = int(order_id_text) if order_id_text.isdigit() else None
         employee_id_text = request.args.get("employee_id", "").strip()

@@ -119,7 +119,7 @@ def assign_service_order_calendar_lanes(week):
     return week
 
 
-def service_order_calendar_weeks(year, month, *, STATUS_LABELS, assign_service_order_calendar_lanes, client_order_number_warning, date, parsed_iso_date, service_order_calendar_rows, timedelta, url_for):
+def service_order_calendar_weeks(year, month, *, STATUS_LABELS, assign_service_order_calendar_lanes, app_today, client_order_number_warning, date, parsed_iso_date, service_order_calendar_rows, timedelta, url_for):
     month_start = date(year, month, 1)
     month_end = (date(year + 1, 1, 1) if month == 12 else date(year, month + 1, 1)) - timedelta(days=1)
     grid_start = month_start - timedelta(days=month_start.weekday())
@@ -182,7 +182,7 @@ def service_order_calendar_weeks(year, month, *, STATUS_LABELS, assign_service_o
                     "date": current,
                     "in_month": current.month == month,
                     "events": events_by_day.get(current, []),
-                    "is_today": current == date.today(),
+                    "is_today": current == app_today(),
                 }
             )
             current += timedelta(days=1)
@@ -190,11 +190,11 @@ def service_order_calendar_weeks(year, month, *, STATUS_LABELS, assign_service_o
     return weeks
 
 
-def buyer_map_payload(buyer, *, can_manage_buyers, can_view_invoices, date, inspection_cycle_days, inspection_warning_days, parsed_iso_date, url_for):
+def buyer_map_payload(buyer, *, can_manage_buyers, can_view_invoices, app_today, date, inspection_cycle_days, inspection_warning_days, parsed_iso_date, url_for):
     warning_days = inspection_warning_days()
     cycle_days = inspection_cycle_days()
     last_actual_date = parsed_iso_date(buyer["last_actual_date"])
-    days_since_last_actual = (date.today() - last_actual_date).days if last_actual_date else None
+    days_since_last_actual = (app_today() - last_actual_date).days if last_actual_date else None
     if not buyer["work_order_total"]:
         inspection_status = "none"
     elif days_since_last_actual is None:

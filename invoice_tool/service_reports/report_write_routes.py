@@ -12,7 +12,7 @@ def register_report_write_routes(app, *,
     calculated_report_total_time,
     can_create_service_report,
     claim_report_save_token,
-    resolve_date,
+    resolve_app_today,
     db,
     finish_report_save_token,
     get_report_attachments,
@@ -145,8 +145,8 @@ def register_report_write_routes(app, *,
             report_data = report_form_defaults(report=source_report)
             for name in ("id", "created_by", "created_at", "updated_at"):
                 report_data.pop(name, None)
-            report_data["report_date"] = resolve_date().today().isoformat()
-            report_data["actual_work_date"] = resolve_date().today().isoformat()
+            report_data["report_date"] = resolve_app_today()().isoformat()
+            report_data["actual_work_date"] = resolve_app_today()().isoformat()
             allowed_workers = {row["id"] for row in users_rows}
             original_workers = service_report_workers(source_report["id"])
             worker_rows = [row for row in original_workers if row["id"] in allowed_workers]
