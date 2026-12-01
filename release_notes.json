@@ -1,5 +1,13 @@
 [
   {
+    "version": "0.1.592",
+    "date": "2026-12-01",
+    "reason": "修复现场脚本被 immutable 长缓存锁住、发版后手机拿不到新界面的问题。",
+    "changes": [
+      "现场 PWA 迭代脚本与样式（field-work 等）改为每次加载回源校验（must-revalidate，配合 ETag/304），不再被一年期 immutable 缓存锁死；第三方 vendor 与图片仍保持 immutable 长缓存。"
+    ]
+  },
+  {
     "version": "0.1.591",
     "date": "2026-12-01",
     "reason": "修复设备信息已填入仍被拦截无法拍照的问题，并刷新现场缓存。",

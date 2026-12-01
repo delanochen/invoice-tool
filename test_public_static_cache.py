@@ -13,6 +13,7 @@ from pathlib import Path
 from invoice_tool.request_lifecycle.static_cache import (
     PublicStaticCacheMiddleware,
     PUBLIC_STATIC_CACHE_CONTROL,
+    REVALIDATE_CACHE_CONTROL,
 )
 
 ROOT = Path(__file__).resolve().parent
@@ -57,6 +58,15 @@ class MiddlewareTest(unittest.TestCase):
         self.assertNotIn("set-cookie", headers)
         self.assertEqual(headers["content-type"], "text/css")
         self.assertEqual(body, b"body")
+
+    def test_field_pwa_assets_revalidate_instead_of_immutable(self):
+        seen, _ = self.call(
+            "/static/field-work.js",
+            headers=[("Content-Type", "application/javascript"), ("Vary", "Cookie")],
+        )
+        headers = {name.lower(): value for name, value in seen["headers"]}
+        self.assertEqual(headers["cache-control"], REVALIDATE_CACHE_CONTROL)
+        self.assertEqual(headers["vary"], "Accept-Encoding")
 
     def test_dynamic_and_private_paths_keep_their_headers(self):
         for path in ("/", "/attachments/thumbnails/x.png", "/login"):
