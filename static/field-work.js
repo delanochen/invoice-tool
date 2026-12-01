@@ -2840,7 +2840,8 @@
     const camAfter = $('repairAfter'); if (camAfter) camAfter.setAttribute('aria-pressed', String(phase === 'after'));
     const formBefore = $('formRepairBefore'); if (formBefore) formBefore.setAttribute('aria-pressed', String(phase === 'before'));
     const formAfter = $('formRepairAfter'); if (formAfter) formAfter.setAttribute('aria-pressed', String(phase === 'after'));
-    $('repairControls').hidden = !activeRepair || phase !== 'before';
+    // 「初始状态」故障录入整块（含 T 识别手操器）已下线，不再显示。
+    const repairControls = $('repairControls'); if (repairControls) repairControls.hidden = true;
     $('repairOutcomeFields').hidden = phase !== 'after';
     $('repairStage').textContent = phase === 'after' ? '当前拍摄：处置结果' : '当前拍摄：初始状态';
   }
@@ -2856,7 +2857,7 @@
   const camAfter = $('repairAfter'); if (camAfter) camAfter.addEventListener('click', () => setRepairPhase('after'));
   const formBefore = $('formRepairBefore'); if (formBefore) formBefore.addEventListener('click', () => setRepairPhase('before'));
   const formAfter = $('formRepairAfter'); if (formAfter) formAfter.addEventListener('click', () => setRepairPhase('after'));
-  $('repairAfterPhoto').addEventListener('click', () => {
+  const afterPhotoBtn = $('repairAfterPhoto'); if (afterPhotoBtn) afterPhotoBtn.addEventListener('click', () => {
     if (activeRepair) { setCaptureMode('camera'); openCamera(); }
   });
   async function repairRequest(order, body) {
@@ -3067,7 +3068,7 @@
   }
   $('shutterButton').addEventListener('click', () => openCamera(false));
   $('cameraAlbumButton').addEventListener('click', () => chooseAlbumWatermark('general'));
-  $('repairAlbumButton').addEventListener('click', () => chooseAlbumWatermark('repair'));
+  const repairAlbumBtn = $('repairAlbumButton'); if (repairAlbumBtn) repairAlbumBtn.addEventListener('click', () => chooseAlbumWatermark('repair'));
   $('cameraBarAlbumButton').addEventListener('click', () => {
     if (document.body.classList.contains('controller-camera')) chooseAlbumWatermark('fault');
     else if (document.body.classList.contains('recognition-mode')) chooseAlbumWatermark('nameplate');
