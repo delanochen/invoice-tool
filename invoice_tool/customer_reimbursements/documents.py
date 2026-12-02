@@ -129,7 +129,9 @@ def build_customer_reimbursement_pdf(reimbursement, order, rows, *, A4, Decimal,
             field_total = sum((customer_reimbursement_item_expense_amount(item, field_name) for item in rows), Decimal("0"))
         else:
             field_total = sum((money_decimal(item[field_name]) for item in rows), Decimal("0"))
-        total_values[column_index] = reimbursement_number(field_total)
+        # 合计行把每一列都算出来并显式写 0.00：空白会被读成「没合计」。
+        # 只有单价类列（各费率、里程费/英里）不参与合计，保持空白。
+        total_values[column_index] = reimbursement_number(field_total) or f"{float(field_total):,.2f}"
     table_data.append([reimbursement_paragraph(value, total_style) for value in total_values])
 
     column_widths = [

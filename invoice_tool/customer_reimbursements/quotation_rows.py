@@ -19,6 +19,21 @@ def _rate_schedule_items(value):
     return [item for item in current if isinstance(item, dict)]
 
 
+def split_travel_hours_by_mode(mode, travel_hours, to_float):
+    """按出行方式把交通工时归到报表的正确列。
+
+    * 自驾 / 随行 / 历史：进「交通工时」列，按交通工时单价计费。
+    * 飞机 / 租车：进「公共交通工时」列，不再占用交通工时。
+
+    两种情况都不再折进里程费——里程费只算「里程 × 里程单价」，
+    避免工时钱被藏在里程金额里看不出来。
+    """
+    hours = to_float(travel_hours)
+    if mode in {"flight", "rental_drive"}:
+        return 0.0, hours
+    return hours, 0.0
+
+
 def build_quotation_settlement_rows(order, quotation_revision, *, _parse_quotation_revision_snapshot, calculate_customer_reimbursement_item, canonical_commercial_rate_key, db, driving_rate_missing, driving_transport_amount, money_decimal, money_float, normalize_driving_mode, normalize_settlement_mode, report_actual_date, split_report_labor_hours, to_float):
     """按报价单修订快照生成结算行。
 
@@ -104,18 +119,19 @@ def build_quotation_settlement_rows(order, quotation_revision, *, _parse_quotati
         for worker in workers:
             mode = worker["travel_mode"] or "legacy"
             worker_report = dict(report)
-            worker_report["worker_travel_hours"] = (
-                0 if mode in {"self_drive", "legacy"} else worker["travel_hours"]
+            # 飞机 / 租车 → 公共交通工时；自驾 / 随行 / 历史 → 交通工时。
+            transport_hours_from_mode, public_hours_from_mode = split_travel_hours_by_mode(
+                mode, worker["travel_hours"], to_float
             )
-            worker_report["worker_public_transport_hours"] = worker["worker_public_transport_hours"]
+            worker_report["worker_travel_hours"] = transport_hours_from_mode
+            worker_report["worker_public_transport_hours"] = (
+                to_float(worker["worker_public_transport_hours"]) + public_hours_from_mode
+            )
             labor_hours = split_report_labor_hours(worker_report, len(workers))
             work_date = report_actual_date(report)
-            # 自驾实际时长：仅取自「自驾 / 历史」模式（其交通时长未另按 transport 计费）。
-            # following / 公共交通等模式的交通时长已计入 transport_hours×transport_rate，
-            # 若再按自驾工时计费会双重收费，故不计入自驾时长。
-            driving_hours = (
-                to_float(worker["travel_hours"]) if mode in {"self_drive", "legacy"} else 0.0
-            )
+            # 自驾时长已并入「交通工时」按交通工时单价计费（与自驾工时单价同一费率），
+            # 里程费只保留里程金额，不再把工时钱折进里程。
+            driving_hours = 0.0
             if mode == "rental_drive":
                 billing_miles = 0
             elif report["mileage_billing_method"] == "per_vehicle":
@@ -201,10 +217,13 @@ def customer_reimbursement_seed_rows(order_id, *, build_quotation_settlement_row
         for worker in workers:
             mode = worker["travel_mode"] or "legacy"
             worker_report = dict(report)
-            worker_report["worker_travel_hours"] = (
-                0 if mode in {"self_drive", "legacy"} else worker["travel_hours"]
+            transport_hours_from_mode, public_hours_from_mode = split_travel_hours_by_mode(
+                mode, worker["travel_hours"], to_float
             )
-            worker_report["worker_public_transport_hours"] = worker["worker_public_transport_hours"]
+            worker_report["worker_travel_hours"] = transport_hours_from_mode
+            worker_report["worker_public_transport_hours"] = (
+                to_float(worker["worker_public_transport_hours"]) + public_hours_from_mode
+            )
             labor_hours = split_report_labor_hours(worker_report, len(workers))
             work_date = report_actual_date(report)
             resolved_rates, _missing = resolve_contract_rates(order_id, work_date)
