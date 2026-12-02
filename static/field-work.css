@@ -576,9 +576,9 @@ body[data-panel="camera"]:not(.camera-active) .capture-card #timeSettings {
 .camera-tag-chips{max-height:150px;gap:6px}
 .camera-active .camera-tag-chips .tag-chip{min-height:32px;padding:5px 10px;font-size:12px;background:rgba(8,20,17,.32);color:#fff;border-color:rgba(255,255,255,.32);backdrop-filter:blur(4px)}
 .camera-active .camera-tag-chips .tag-chip.selected{background:rgba(141,198,63,.30);border-color:#8dc63f;color:#fff}
-.camera-active .tag-new-btn{background:rgba(8,20,17,.32);color:#fff;border-color:rgba(255,255,255,.32);backdrop-filter:blur(4px)}
-.camera-tag-input-row input{min-height:34px;background:rgba(8,20,17,.5);color:#fff}
-.camera-tag-input-row button{min-height:34px}
+.camera-active .tag-chip-hint{color:#cfe0db}
+.tag-chip-hint{font-size:12px;line-height:1.4;color:#6b7f79;padding:6px 2px;align-self:center}
+.tag-add-row{margin:8px 0}
 
 .tag-manage{margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
 .tag-manage-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 12px;background:#f3f7f6;border:1px solid var(--line);border-radius:12px;margin:8px 0}
