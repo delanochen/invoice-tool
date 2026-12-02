@@ -2526,6 +2526,9 @@ def register_field_routes(app, api):
             if api['get_setting']('field_repair_container_backfill_v1', '') == '1':
                 return
             db = api['db']()
+            # 只回填「确实能取到集装箱号」的行。原写法对没有匹配照片的行也会写回 NULL，
+            # 而 field_repairs.container_number 是 NOT NULL，一条脏数据就让整批提交失败，
+            # 于是每次启动都重试、每次都失败。加 exists 过滤后，取不到就跳过、留着空串。
             updated = db.execute(
                 """update field_repairs
                    set container_number = (
@@ -2535,7 +2538,12 @@ def register_field_routes(app, api):
                        and coalesce(p.container_number, '') <> ''
                      order by p.captured_at
                      limit 1)
-                   where coalesce(container_number, '') = ''"""
+                   where coalesce(container_number, '') = ''
+                     and exists (
+                       select 1 from field_photos p
+                       where p.order_id = field_repairs.order_id
+                         and p.equipment_session = field_repairs.id
+                         and coalesce(p.container_number, '') <> '')"""
             ).rowcount
             db.commit()
             api['set_setting']('field_repair_container_backfill_v1', '1')
