@@ -1802,10 +1802,13 @@ def register_field_routes(app, api):
                 (order_id, repair_id),
             ).fetchall()
             dates = {row['repair_phase']: row['capture_date'] for row in photos}
+            # 结案时间优先取本组照片最晚拍摄日期；没有照片（先结案后补传）时兜底为当前日期，
+            # 否则 completed_date 落空，记录会一直留在未结案维修列表里。
+            completed_date = dates.get('after') or dates.get('before') or api['now']()[:10]
             row = connection.execute(
                 """update field_repairs set work_content = ?, result = ?, completed_date = ?
                    where id = ? and order_id = ? and completed_date is null returning id""",
-                (work, value('result', 1000), dates.get('after') or dates.get('before'), repair_id, order_id),
+                (work, value('result', 1000), completed_date, repair_id, order_id),
             ).fetchone()
             if not row:
                 return jsonify(error='维修记录不存在或已完成。'), 409

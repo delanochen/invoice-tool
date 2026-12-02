@@ -3018,12 +3018,9 @@
       $('repairFault').value = fields.fault;
       saveRepairDraft();
       await applyGroupWatermark(photos, fields);
-      if (photos.some(photo => photo.awaiting_watermark)) throw new Error('本组有照片未能生成水印，请检查后重试。');
+      // 结案是状态动作，不要求本组照片全部传完：先尝试上传本组草稿，未传成功的留在本机，
+      // 稍后随普通上传通道（重试上传）补传，后端按会话挂回这条记录，结案不影响后续上传。
       await syncQueue(null, repair.id);
-      if ((await queued()).some(photo => photo.equipment_session === repair.id)) {
-        notice('本组照片尚未传完，设备仍在维修列表中。', true);
-        return;
-      }
       await repairRequest(order, {id:repair.id, action:'complete', work_content:work, result});
       localStorage.removeItem(repairDraftKey(repair));
       showRepair(null);
