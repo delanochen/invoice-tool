@@ -905,8 +905,17 @@
 .erp-source-metric strong.neg { color: #b42318; }
 .erp-source-metric strong.pos { color: #027a48; }
 .erp-source-metric small { display: block; margin-top: 1px; color: var(--erp-muted); font-size: 10.5px; }
+/* 工单结算面板：四个小计 + 合计一行铺满，禁止换行多出一片灰底 */
+.erp-source-metrics.is-settlement { grid-template-columns: repeat(5, minmax(0, 1fr)); margin-bottom: 8px; }
+.erp-source-metrics.is-settlement .erp-source-metric.is-total {
+  background: #f2f6fc;
+  border-left: 1px solid var(--erp-line);
+}
+.erp-source-metrics.is-settlement .erp-source-metric.is-total > span { color: #0b4a9b; font-weight: 700; }
+.erp-source-metrics.is-settlement .erp-source-metric.is-total strong { font-size: 14px; color: #0b4a9b; }
 @media (max-width: 1024px) {
   .erp-source-metrics { grid-template-columns: 1fr; }
+  .erp-source-metrics.is-settlement { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 .erp-detail-list { width: 100%; border-collapse: separate; border-spacing: 0; background: #fff; border: 1px solid var(--erp-line); font-size: 12px; }
 .erp-detail-list th, .erp-detail-list td {

@@ -344,14 +344,13 @@
             <a class="erp-btn" download href="{{ url_for('download_customer_reimbursement', reimbursement_id=customer_reimbursement.id) }}">下载 PDF</a>
             <a class="erp-btn" download href="{{ url_for('download_customer_reimbursement_excel', reimbursement_id=customer_reimbursement.id) }}">导出 Excel</a>
           </div>
-          <div class="erp-source-metrics">
+          {# 三个小计 + 其他小计 + 合计压成同一行（此前 4 项 3 列换行、合计另起一行，共三行） #}
+          <div class="erp-source-metrics is-settlement">
             <div class="erp-source-metric"><span>工时费小计</span><strong>{{ customer_reimbursement.labor_total|money }}</strong></div>
             <div class="erp-source-metric"><span>差旅费小计</span><strong>{{ customer_reimbursement.travel_total|money }}</strong></div>
             <div class="erp-source-metric"><span>里程费小计</span><strong>{{ customer_reimbursement.mileage_total|money }}</strong></div>
             <div class="erp-source-metric"><span>其他小计</span><strong>{{ customer_reimbursement.other_total|money }}</strong></div>
-          </div>
-          <div class="erp-detail-metrics">
-            <div><span>合计</span><strong>{{ customer_reimbursement.total_amount|money }}</strong></div>
+            <div class="erp-source-metric is-total"><span>合计</span><strong>{{ customer_reimbursement.total_amount|money }}</strong></div>
           </div>
           {% if settlement_items %}
           {# 只读结算明细：此前详情页只有小计/合计，明细必须进编辑页才看得到。
