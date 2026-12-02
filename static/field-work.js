@@ -1338,10 +1338,17 @@
     if (!identityReady || !profile?.can_capture || taking || ocrBusy || syncing || switchingCamera) return;
     if (!recognitionOnly && captureMode !== 'camera') return;
     ensureSession();
-    const deviceInfoEntered = ['equipmentNumber','equipmentModel','positionNumber','containerNumber'].some(id => ($(id)?.value || '').trim());
-    if (batch.type === 'equipment' && !activeRepair && !addingDevice() && !deviceSession && !deviceInfoEntered) { notice('请先选择或添加设备。', true); return; }
+    const selectedOrder = chosenOrder();
+    const lockedDevice = activeRepair && activeRepair.order_id === selectedOrder?.id ? activeRepair : deviceSession;
+    const groupPending = batch?.pending || {};
+    const groupDeviceEntered = ['equipment_number','equipment_model','position_number','container_number']
+      .some(k => String(groupPending[k] || '').trim());
+    const formDeviceEntered = ['equipmentNumber','equipmentModel','positionNumber','containerNumber']
+      .some(id => ($(id)?.value || '').trim());
+    const devicePresent = Boolean(lockedDevice) || groupDeviceEntered || formDeviceEntered;
+    if (batch.type === 'equipment' && !devicePresent && !addingDevice()) { notice('请先选择或添加设备。', true); return; }
     if (!useSystemTime && !timeAuthorized) { notice('请先验证水印时间调整密码。',true); return; }
-    const selected = chosenOrder();
+    const selected = selectedOrder;
     if (!selected) { notice('请先在上方选择工单。',true); $('orderSelect').focus(); return; }
     const selection = {order:{...selected}, userId:profile.user.id};
     try {
@@ -1357,9 +1364,10 @@
       // 阶段切换（初始状态/处置结果）已下线：相机顶部不再显示这组按钮。
       const phaseBar = $('cameraRepairPhase'); if (phaseBar) phaseBar.hidden = true;
       updateRepairPhase();
-      const locationNumber = activeRepair?.position_number || $('positionNumber').value.trim();
+      const locationNumber = lockedDevice?.position_number || groupPending.position_number || $('positionNumber').value.trim();
+      const equipmentNumber = lockedDevice?.equipment_number || groupPending.equipment_number || $('equipmentNumber').value.trim();
       if (batch.type === 'equipment' && locationNumber) {
-        $('cameraOrder').textContent = `${locationNumber} · ${activeRepair?.equipment_number || $('equipmentNumber').value.trim()}`;
+        $('cameraOrder').textContent = `${locationNumber} · ${equipmentNumber}`;
       } else {
         $('cameraOrder').textContent = selected.order_number + ' · ' + selected.client_name;
       }
