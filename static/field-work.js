@@ -2157,8 +2157,9 @@
       input.value = fields[key] || '';
       input.addEventListener('input', () => {
         fields[key] = input.value;
-        const bad = (key === 'equipment_number' && input.value && !/^[A-Za-z0-9]{13}$/.test(input.value))
-          || (key === 'container_number' && input.value && !/^[A-Z]{4}\d{7}$/.test(input.value.toUpperCase().replace(/[^A-Z0-9]/g, '')));
+        // 现场集装箱号/位置号为“数字-序号”“字母数字-序号”格式，不套用 ISO 6346（4字母+7数字）红框；
+        // 仅设备编号保留 13 位字母数字格式提示。
+        const bad = (key === 'equipment_number' && input.value && !/^[A-Za-z0-9]{13}$/.test(input.value));
         input.classList.toggle('invalid-field', bad);
       });
       input.dispatchEvent(new Event('input'));
@@ -2223,7 +2224,8 @@
   async function acceptGroupTime() {
     const input = $('groupWatermarkTime');
     if (!input || !batch?.pending) return true;
-    if (!input.value) { notice('请选择有效的水印时间。', true); return false; }
+    // 时间框留空表示不调整整组水印时间，不应拦截结案/保存；仅填了值但解析失败才提示。
+    if (!input.value) { batch.pending.watermark_start = ''; return true; }
     const chosen = new Date(input.value);
     if (Number.isNaN(chosen.getTime())) { notice('请选择有效的水印时间。', true); return false; }
     if (input.value === input.dataset.baseline) { batch.pending.watermark_start = ''; return true; }
