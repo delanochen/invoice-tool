@@ -58,13 +58,14 @@
     const noteText = String(context.note || '').trim();
     const tagParts = Array.isArray(context.tags) ? context.tags : String(context.tags || '').split(/[,，;；、\n]/);
     const tagList = [...new Set(tagParts.map(t => String(t || '').trim()).filter(Boolean))];
-    const type = ['nameplate', 'device_info'].includes(context.photo_role) ? '设备信息' : context.photo_type_label || context.photo_type || '—';
+    const TYPE_LABELS = {equipment:'设备', arrival:'进场', departure:'离场', safety:'自检', general:'非设备', legacy:'历史'};
+    const type = ['nameplate', 'device_info'].includes(context.photo_role) ? '设备信息' : context.photo_type_label || TYPE_LABELS[context.photo_type] || context.photo_type || '—';
     const rows = [
       ...(String(context.equipment_number || '').trim() ? [['Machine No.', String(context.equipment_number).trim(), 2]] : []),
       ...(String(context.equipment_model || '').trim() ? [['Model', String(context.equipment_model).trim(), 2]] : []),
       ...(String(context.position_number || '').trim() ? [['Location No.', String(context.position_number).trim(), 1]] : []),
       ...(String(context.container_number || '').trim() ? [['Container No.', String(context.container_number).trim(), 1]] : []),
-      [['Type', type, 1]],
+      ['Type', type, 1],
       ...(noteText ? [['备注', noteText, 2]] : []),
       ...(tagList.length ? [['标签', tagList.join(' / '), 2]] : []),
       ['Technician', context.employee_name, 2],
