@@ -2547,6 +2547,8 @@ def register_field_routes(app, api):
             ).rowcount
             db.commit()
             api['set_setting']('field_repair_container_backfill_v1', '1')
+            # set_setting 只发 SQL 不提交：不提交就永远读不到标记，于是每次启动重跑一遍。
+            db.commit()
             if updated:
                 app.logger.info('field repair container backfill filled %s rows', updated)
         except Exception:
