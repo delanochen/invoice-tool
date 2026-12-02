@@ -359,11 +359,20 @@
             <table class="list-table erp-grid" data-grid-height="100%">
               <thead>
                 <tr>
+                  {# 金额列显式声明 data-grid-money：底部「小计 / 合计」才会把每一列都算进去，
+                     不再依赖表头文字命中金额正则（加油 / 打车 之前就被漏掉了）。 #}
                   <th>姓名</th><th>项目时间</th>
-                  <th>标准</th><th>交通</th><th>公共交通</th><th>加班</th><th>节假日</th>
-                  <th>工时费</th>
-                  <th>住宿</th><th>机票</th><th>行李</th><th>租车</th><th>加油</th><th>停车</th><th>打车</th>
-                  <th>英里</th><th>里程费</th><th>其他</th><th>合计</th>
+                  <th data-grid-number data-grid-unit="小时">标准</th>
+                  <th data-grid-number data-grid-unit="小时">交通</th>
+                  <th data-grid-number data-grid-unit="小时">公共交通</th>
+                  <th data-grid-number data-grid-unit="小时">加班</th>
+                  <th data-grid-number data-grid-unit="小时">节假日</th>
+                  <th data-grid-money>工时费</th>
+                  <th data-grid-money>住宿</th><th data-grid-money>机票</th><th data-grid-money>行李</th>
+                  <th data-grid-money>租车</th><th data-grid-money>加油</th><th data-grid-money>停车</th>
+                  <th data-grid-money>打车</th>
+                  <th data-grid-number data-grid-unit="英里">英里</th>
+                  <th data-grid-money>里程费</th><th data-grid-money>其他</th><th data-grid-money>合计</th>
                 </tr>
               </thead>
               <tbody>
