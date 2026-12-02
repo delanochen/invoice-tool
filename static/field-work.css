@@ -574,7 +574,7 @@ body[data-panel="camera"]:not(.camera-active) .capture-card #timeSettings {
 .camera-active .camera-tag-bar > *{pointer-events:auto}
 .camera-tag-head{display:flex;align-items:center;justify-content:space-between}
 .camera-tag-head .muted{color:#cfe0db;font-size:12px}
-.camera-tag-chips{max-height:68px;gap:6px}
+.camera-tag-chips{max-height:150px;gap:6px}
 .camera-active .camera-tag-chips .tag-chip{min-height:32px;padding:5px 10px;font-size:12px;background:rgba(8,20,17,.32);color:#fff;border-color:rgba(255,255,255,.32);backdrop-filter:blur(4px)}
 .camera-active .camera-tag-chips .tag-chip.selected{background:rgba(141,198,63,.30);border-color:#8dc63f;color:#fff}
 .camera-active .tag-new-btn{background:rgba(8,20,17,.32);color:#fff;border-color:rgba(255,255,255,.32);backdrop-filter:blur(4px)}
@@ -583,5 +583,8 @@ body[data-panel="camera"]:not(.camera-active) .capture-card #timeSettings {
 
 .tag-manage{margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
 .tag-manage-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 12px;background:#f3f7f6;border:1px solid var(--line);border-radius:12px;margin:8px 0}
-.tag-manage-row span{overflow-wrap:anywhere}
-.tag-manage-row button{min-height:32px;min-width:32px;padding:4px 10px;border:0;background:transparent;color:#a33624;font-weight:700}
+.tag-manage-row span{overflow-wrap:anywhere;flex:1}
+.tag-manage-row button{min-height:32px;min-width:32px;padding:4px 10px;border:0;background:transparent;font-weight:700}
+.tag-manage-row button.tag-edit{color:var(--ink)}
+.tag-manage-row button.tag-delete{color:#a33624}
+.tag-rename-input{flex:1;min-height:34px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink);font-size:14px}

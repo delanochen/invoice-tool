@@ -1286,12 +1286,33 @@ def register_field_routes(app, api):
         db.commit()
         return jsonify(tags=[dict(row) for row in _photo_tag_rows()])
 
+    @app.route('/api/field/photo-tags/<int:tag_id>', methods=['PATCH'])
+    @access
+    def field_photo_tag_rename(tag_id):
+        check_write()
+        data = request.get_json(silent=True) or {}
+        labels = normalize_photo_tags(data.get('label') or data.get('labels') or [])
+        if not labels:
+            return jsonify(error='标签名称不能为空。'), 422
+        new_label = labels[0]
+        db = api['db']()
+        existing = db.execute(
+            'select id from user_photo_tags where user_id = ? and label = ? and id <> ?',
+            (g.user['id'], new_label, tag_id),
+        ).fetchone()
+        if existing:
+            return jsonify(error='已存在同名标签。'), 409
+        db.execute('update user_photo_tags set label = ?, active = true where id = ? and user_id = ?',
+                   (new_label, tag_id, g.user['id']))
+        db.commit()
+        return jsonify(tags=[dict(row) for row in _photo_tag_rows()])
+
     @app.delete('/api/field/photo-tags/<int:tag_id>')
     @access
     def field_photo_tag_delete(tag_id):
         check_write()
         db = api['db']()
-        db.execute('update user_photo_tags set active = false where id = ? and user_id = ?',
+        db.execute('delete from user_photo_tags where id = ? and user_id = ?',
                    (tag_id, g.user['id']))
         db.commit()
         return jsonify(tags=[dict(row) for row in _photo_tag_rows()])

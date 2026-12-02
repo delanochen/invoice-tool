@@ -132,6 +132,14 @@
       if (r.ok) { const j = await r.json(); accountTags = j.tags || []; }
     } catch (_) {}
   }
+  async function renameAccountTag(id, label) {
+    if (!profile) return false;
+    try {
+      const r = await requestAPI(`/api/field/photo-tags/${id}`, {method:'PATCH', headers:{'X-Field-Token':profile.csrf,'Content-Type':'application/json'}, body:JSON.stringify({label})});
+      if (r.ok) { const j = await r.json(); accountTags = j.tags || []; return true; }
+    } catch (_) {}
+    return false;
+  }
   function clearDistanceNotice() {
     const el = $('notice');
     if (!el.classList.contains('distance-banner')) return;
@@ -1924,24 +1932,39 @@
   }
   function renderManageTags() {
     const active = accountTags.filter(tag => tag.active !== false);
-    const closed = accountTags.filter(tag => tag.active === false);
     const act = $('manageActiveTags'); act.replaceChildren();
     active.forEach(tag => {
       const row = document.createElement('div'); row.className = 'tag-manage-row';
       const label = document.createElement('span'); label.textContent = tag.label;
-      const rm = document.createElement('button'); rm.type = 'button'; rm.textContent = '×'; rm.title = '关闭标签';
-      rm.addEventListener('click', async () => { await closeAccountTag(tag.id); renderManageTags(); });
-      row.append(label, rm); act.append(row);
+      const edit = document.createElement('button'); edit.type = 'button'; edit.className = 'tag-edit'; edit.textContent = '✎'; edit.title = '改名';
+      const rm = document.createElement('button'); rm.type = 'button'; rm.className = 'tag-delete'; rm.textContent = '×'; rm.title = '删除标签';
+      let input = null, committing = false;
+      const exit = () => { if (input) { input.replaceWith(label); input = null; } };
+      const commit = async () => {
+        if (committing || !input) return;
+        const value = input.value.trim();
+        if (!value || value === tag.label) { exit(); return; }
+        committing = true;
+        const ok = await renameAccountTag(tag.id, value);
+        committing = false;
+        if (ok) renderManageTags(); else { notice('改名失败，标签未改动。', true); exit(); }
+      };
+      const enterEdit = () => {
+        if (input) return;
+        input = document.createElement('input'); input.className = 'tag-rename-input'; input.value = tag.label; input.maxLength = 20;
+        label.replaceWith(input); input.focus(); input.select();
+        input.addEventListener('keydown', e => { if (e.key === 'Enter') commit(); else if (e.key === 'Escape') exit(); });
+        input.addEventListener('blur', commit);
+      };
+      edit.addEventListener('click', enterEdit);
+      rm.addEventListener('click', async () => {
+        if (!window.confirm('删除标签「' + tag.label + '」？历史照片上已打的标签不会改动。')) return;
+        await closeAccountTag(tag.id); renderManageTags();
+      });
+      row.append(label, edit, rm); act.append(row);
     });
     act.hidden = !active.length;
-    const clo = $('manageClosedTags'); clo.replaceChildren();
-    closed.forEach(tag => {
-      const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'tag-chip';
-      btn.textContent = '恢复：' + tag.label;
-      btn.addEventListener('click', async () => { await restoreAccountTag(tag.id); renderManageTags(); });
-      clo.append(btn);
-    });
-    clo.hidden = !closed.length;
+    const clo = $('manageClosedTags'); if (clo) { clo.replaceChildren(); clo.hidden = true; }
   }
   async function blobImage(blob) {
     const url = URL.createObjectURL(blob);
