@@ -590,10 +590,10 @@ body[data-panel="camera"]:not(.camera-active) .capture-card #timeSettings {
 .tag-add-row input{min-height:38px;padding:8px 10px}
 .tag-add-row button{min-height:38px;padding:8px 14px}
 #manageActiveTags{gap:6px;max-height:36dvh}
-.tag-manage-row{display:inline-flex;align-items:center;gap:2px;padding:3px 4px 3px 12px;background:#fff;border:1px solid var(--line);border-radius:18px;margin:0;max-width:100%}
+.tag-manage-row{display:inline-flex;align-items:center;gap:2px;padding:3px 4px 3px 12px;background:#fff;border:1px solid var(--line);border-radius:8px;margin:0;max-width:100%}
 .tag-manage-row span{overflow-wrap:anywhere;min-width:0;font-size:13px}
 .tag-manage-row button{min-height:28px;min-width:28px;padding:0 6px;border:0;background:transparent;border-radius:9px;font-weight:700;font-size:15px;line-height:1}
 .tag-manage-row button:hover{background:#e3ece8}
 .tag-manage-row button.tag-edit{color:var(--ink)}
 .tag-manage-row button.tag-delete{color:#a33624}
-.tag-rename-input{width:96px;min-height:28px;padding:4px 8px;border:1px solid var(--line);border-radius:9px;background:#fff;color:var(--ink);font-size:13px}
+.tag-rename-input{width:96px;min-height:28px;padding:4px 8px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink);font-size:13px}
