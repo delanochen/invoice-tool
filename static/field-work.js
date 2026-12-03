@@ -1083,6 +1083,9 @@
     identityReady = true;
     $('loginPanel').hidden = true;
     $('workspace').hidden = false;
+    // 首屏补上 panel 状态：拍照页的扁平样式依赖 body[data-panel="camera"]。
+    // 只在首次初始化时设置，避免回到前台/网络恢复时把用户从其它 tab 踢回拍照。
+    if (!document.body.dataset.panel) panel('camera');
     $('operatorName').textContent = profile.user.name;
     $('profileName').textContent = profile.user.name;
     $('headerVersion').textContent = profile.version ? 'V' + profile.version : '';
