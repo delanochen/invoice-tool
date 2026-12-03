@@ -559,7 +559,7 @@ body[data-panel="camera"]:not(.camera-active) .capture-card #timeSettings {
   border-top:1px solid var(--line);
 }
 
-.tag-dialog{display:flex;flex-direction:column;gap:14px}
+.tag-dialog[open]{display:flex;flex-direction:column;gap:14px}
 .tag-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .tag-head h2{margin:0}
 .tag-chip-list{display:flex;flex-wrap:wrap;gap:8px;max-height:40dvh;overflow:auto}
