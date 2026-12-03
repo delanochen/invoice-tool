@@ -157,6 +157,8 @@
   };
   $('notice').addEventListener('click', clearDistanceNotice);
   const textNode = (tag, text, className = '') => { const el = document.createElement(tag); el.textContent = fieldText(text); el.className = className; return el; };
+  // 人工输入内容（标签、备注等）原文直出，不经过多语言翻译。
+  const rawNode = (tag, text, className = '') => { const el = document.createElement(tag); el.textContent = text; el.className = className; return el; };
   const setFieldText = (id, text) => {
     if (id === 'deviceStatus') {
       deviceStatusText = text;
@@ -2471,7 +2473,7 @@
         view.photo = photo;
         const update = (node, text) => { const translated = fieldText(text); if (node.textContent !== translated) node.textContent = translated; };
         update(view.title,photoTypeLabel(photo.photo_type)+' · '+(photo.photo_type==='equipment' ? (photo.equipment_number||'N/A')+' · ' : '')+photo.order_number);
-        update(view.tag, photo.tags ? '标签：'+photo.tags : '');
+        view.tag.textContent = photo.tags ? fieldText('标签：') + photo.tags : '';
         update(view.date,photo.source === 'file' || photo.watermark_source === 'original' ? (photo.manual_capture_date || '上传时识别拍摄日期') : new Date(photo.captured_at).toLocaleString());
         update(view.watermark,photo.watermark_source === 'original' ? '保留原图水印' : '系统生成水印');
         update(view.status,uploadingPhotoId === photo.client_id ? `${fieldText('正在上传')} ${uploadIndex}/${uploadTotal}` : photo.error || fieldText(draftStatusLabel(photo)));
@@ -2774,7 +2776,7 @@
         address.textContent=fieldText('现场地址：')+(photo.site_address||photo.site_name);
         const deviceDetail = ['铭牌号：'+(photo.equipment_number || '无'), photo.equipment_model ? '型号：'+photo.equipment_model : '', photo.position_number ? '位置号：'+photo.position_number : '', photo.container_number ? '集装箱号：'+photo.container_number : '', ''].filter(Boolean).join(' · ');
         const watermarkDetail = photo.watermark_source === 'original' ? '水印：保留原图水印' : '水印：系统生成 · '+window.formatPhotoTime(photo.watermark_at||photo.captured_at,photo.timezone_name);
-        detail.append(textNode('strong',photo.order_number+' · '+photo.site_name),textNode('p','照片类型：'+photoTypeLabel(photo.photo_type)),textNode('p',deviceDetail),...(photo.tags ? [textNode('p','标签：'+photo.tags)] : []),textNode('p','拍摄：'+window.formatPhotoTime(photo.captured_at,photo.timezone_name)+' · '+watermarkDetail),textNode('p','施工员：'+(photo.technician_name||photo.employee_name)+' · 实际拍摄：'+photo.employee_name+' · 接收：'+receiveTime),textNode('p',photo.note),address,textNode('br',''),map,textNode('p',photo.source === 'camera' ? '现场相机':'系统相机 / 选图'));
+        detail.append(textNode('strong',photo.order_number+' · '+photo.site_name),textNode('p','照片类型：'+photoTypeLabel(photo.photo_type)),textNode('p',deviceDetail),...(photo.tags ? [rawNode('p', fieldText('标签：') + photo.tags)] : []),textNode('p','拍摄：'+window.formatPhotoTime(photo.captured_at,photo.timezone_name)+' · '+watermarkDetail),textNode('p','施工员：'+(photo.technician_name||photo.employee_name)+' · 实际拍摄：'+photo.employee_name+' · 接收：'+receiveTime),...(photo.note ? [rawNode('p', photo.note)] : []),address,textNode('br',''),map,textNode('p',photo.source === 'camera' ? '现场相机':'系统相机 / 选图'));
         card.append(link,detail); $('ledgerList').append(card);
         const row = document.createElement('tr');
         const imageCell = document.createElement('td'), tableLink = link.cloneNode(false), tableImage = image.cloneNode(false);
@@ -2784,7 +2786,7 @@
           captureTime,receiveTime, watermarkDetail,
           (photo.site_address||photo.site_name)+(photo.location_verified ? `\n${Number(photo.latitude).toFixed(5)}, ${Number(photo.longitude).toFixed(5)}` : '\n未检查坐标'),
           photo.tags || '', photo.note || '', photo.source === 'camera' ? '现场相机':'系统相机 / 选图'];
-        values.forEach((value,index) => { const cell=document.createElement('td'); cell.textContent=fieldText(value);
+        values.forEach((value,index) => { const cell=document.createElement('td'); cell.textContent=(index===13 || index===14) ? value : fieldText(value);
           if(index===10 && photo.location_verified){const locationLink=document.createElement('a');locationLink.href=`https://www.google.com/maps?q=${photo.latitude},${photo.longitude}`;locationLink.target='_blank';locationLink.rel='noopener';locationLink.textContent=cell.textContent;cell.replaceChildren(locationLink);} row.append(cell); });
         tbody.append(row);
       });
@@ -2798,7 +2800,18 @@
     setImageAttachmentPreviewFit();
     $('ledgerPhotoTitle').textContent = photo.order_number+' · '+photo.site_name;
     $('ledgerPhotoCounter').textContent = `${ledgerPhotoIndex + 1} / ${ledgerPhotos.length}`;
-    $('ledgerPhotoDetail').textContent = [photo.equipment_model ? '型号：'+photo.equipment_model : '', photo.equipment_number ? '铭牌号：'+photo.equipment_number : '', photo.position_number ? '位置号：'+photo.position_number : '', photo.container_number ? '集装箱号：'+photo.container_number : '', photo.tags ? '标签：'+photo.tags : '', '拍摄：'+window.formatPhotoTime(photo.captured_at,photo.timezone_name), '施工员：'+(photo.technician_name||photo.employee_name), photo.note||''].filter(Boolean).map(fieldText).join(' · ');
+    const detailParts = [
+      photo.equipment_model ? fieldText('型号：') + photo.equipment_model : '',
+      photo.equipment_number ? '铭牌号：'+photo.equipment_number : '',
+      photo.position_number ? '位置号：'+photo.position_number : '',
+      photo.container_number ? '集装箱号：'+photo.container_number : '',
+      photo.tags ? fieldText('标签：') + photo.tags : '',
+      fieldText('拍摄：') + window.formatPhotoTime(photo.captured_at,photo.timezone_name),
+      (photo.technician_name||photo.employee_name) ? fieldText('施工员：') + (photo.technician_name||photo.employee_name) : '',
+      photo.note||''
+    ].filter(Boolean);
+    // 编号类字段沿用原整段翻译；标签、备注为人工输入，原文直出。
+    $('ledgerPhotoDetail').textContent = detailParts.map((part, i) => (i===1 || i===2 || i===3) ? fieldText(part) : part).join(' · ');
     const typeSelect = $('ledgerPhotoTypeSelect');
     typeSelect.replaceChildren();
     const currentType = photo.photo_type;
