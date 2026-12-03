@@ -330,7 +330,8 @@ def register_employee_user_routes(
                 if phone != (user["phone"] or ""):
                     db().execute("update users set phone_verified = 0 where id = ?", (user_id,))
                 if user_id == g.user["id"]:
-                    session["language"] = default_language
+                    # 界面语言跟随用户选择的主要语言（交流语言第一项），与登录逻辑一致
+                    session["language"] = preferred_language or default_language
                 if can_assign_external_employees():
                     save_user_service_order_assignments(user_id, role)
                 if password:

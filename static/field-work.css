@@ -597,3 +597,20 @@ body[data-panel="camera"]:not(.camera-active) .capture-card #timeSettings {
 .tag-manage-row button.tag-edit{color:var(--ink)}
 .tag-manage-row button.tag-delete{color:#a33624}
 .tag-rename-input{width:96px;min-height:28px;padding:4px 8px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink);font-size:13px}
+
+/* 台账：移动端扁平化，与拍照页一致（无边框卡片 + 横线分隔 + 紧凑控件） */
+@media(max-width:899px){
+body[data-panel="ledger"] main{padding-top:10px;padding-inline:max(6px,env(safe-area-inset-left)) max(6px,env(safe-area-inset-right))}
+body[data-panel="ledger"] .section-heading h1{font-size:21px;margin:2px 0 8px}
+body[data-panel="ledger"] #ledgerFilter{border:0;border-radius:0;background:transparent;box-shadow:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:6px 10px}
+body[data-panel="ledger"] #ledgerFilter>label,body[data-panel="ledger"] #ledgerFilter .two-columns>label{margin:0;gap:4px;font-size:13px}
+body[data-panel="ledger"] #ledgerFilter input,body[data-panel="ledger"] #ledgerFilter select{min-height:40px;padding:7px 10px}
+body[data-panel="ledger"] #ledgerFilter>label:nth-of-type(5){grid-column:1/-1}
+body[data-panel="ledger"] #ledgerFilter .two-columns{grid-column:1/-1;gap:10px;border-top:1px solid var(--line);padding-top:8px}
+body[data-panel="ledger"] .ledger-filter-actions{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;padding-top:8px;border-top:1px solid var(--line)}
+body[data-panel="ledger"] .ledger-filter-actions>button[type=submit]{flex:1 1 100%;min-height:40px;padding:7px 12px;font-size:14px}
+body[data-panel="ledger"] .ledger-filter-actions>.button{flex:1 1 calc(50% - 4px);min-height:38px;padding:7px 6px;font-size:12px}
+body[data-panel="ledger"] .ledger-filter-actions>#photoBatchDownload{flex:1 1 100%;display:flex;gap:8px}
+body[data-panel="ledger"] .ledger-filter-actions #photoBatchDownload>*{flex:1 1 50%;min-height:38px;padding:7px 6px;font-size:12px}
+body[data-panel="ledger"] #ledgerList .photo-card{border:0;border-radius:0;background:transparent;border-top:1px solid var(--line);margin:0;padding:10px 0}
+}

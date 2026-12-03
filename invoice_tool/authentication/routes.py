@@ -39,8 +39,17 @@ def register_authentication_routes(app, *,
                     _cb_resolve_flash()("账号尚未启用，请等待管理员或经理批准。", "error")
                     return _cb_resolve_redirect()(_cb_resolve_url_for()("login"))
                 _cb_resolve_clear_session_preserving_language()()
-                user_language = user["default_language"] if "default_language" in user.keys() else _cb_resolve_DEFAULT_LANGUAGE()
-                _cb_resolve_session()["language"] = user_language if user_language in _cb_resolve_SUPPORTED_LANGUAGES() else _cb_resolve_DEFAULT_LANGUAGE()
+                # 登录后界面语言跟随用户选择的主要语言（注册/用户弹窗勾选的交流语言第一项，
+                # 存于 preferred_communication_language）；旧账号或空值回退 default_language。
+                preferred_language = (
+                    user["preferred_communication_language"]
+                    if "preferred_communication_language" in user.keys()
+                    else None
+                )
+                default_language = user["default_language"] if "default_language" in user.keys() else None
+                supported = _cb_resolve_SUPPORTED_LANGUAGES()
+                user_language = preferred_language or default_language or _cb_resolve_DEFAULT_LANGUAGE()
+                _cb_resolve_session()["language"] = user_language if user_language in supported else _cb_resolve_DEFAULT_LANGUAGE()
                 _cb_resolve_session()["user_id"] = user["id"]
                 _cb_resolve_session().permanent = True
                 _cb_resolve_log_login_action()(user)
