@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.1.624",
+    "date": "2026-12-05",
+    "reason": "生产机上的测试环境已经移除，自动部署不再需要把 cloudflared 挂到测试网络。",
+    "changes": [
+      "生产自动部署脚本去掉三处 scripts/ensure_test_tunnel_network.sh 调用：没有新提交时、构建之前，以及构建成功后健康检查之前。",
+      "去掉构建前说明重建 cloudflared 会丢掉测试网络挂接的注释，以及无新提交分支里说明补一次挂接的注释。",
+      "scripts/ensure_test_tunnel_network.sh 与测试部署脚本暂不删除，留到后续单独清理。不涉及数据库迁移。"
+    ]
+  },
+  {
     "version": "0.1.623",
     "date": "2026-12-05",
     "reason": "生产机磁盘被 Docker 构建缓存和每 5 分钟一次的数据库备份撑满，PostgreSQL 因磁盘空间不足异常退出。",
