@@ -1,4 +1,4 @@
-"""Workspace source persistence regressions, guarded PostgreSQL invoice_test only."""
+"""Workspace source persistence regressions on a local disposable PostgreSQL database."""
 from decimal import Decimal
 from werkzeug.datastructures import MultiDict
 import test_settlement_settled_amount as fixtures

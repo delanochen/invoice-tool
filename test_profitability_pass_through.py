@@ -14,7 +14,7 @@
 一律算 0 收入 —— 于是代垫项目被显示成等额亏损，而同期人工收入却是按合同
 费率「预估」的，两个口径不一致。
 
-本测试连 PostgreSQL invoice_test（见 conftest.py / tests_pg.py）。
+本测试连本机或 CI 的一次性 PostgreSQL（见 conftest.py / tests_pg.py）。
 """
 
 import importlib.util
@@ -24,6 +24,7 @@ import unittest
 from pathlib import Path
 
 import profitability
+import tests_pg
 
 REPO_DIR = Path(__file__).resolve().parent
 ORDER_NUMBER = "SO-PROFIT-PT"
@@ -60,8 +61,7 @@ class ProfitabilityPassThroughTest(unittest.TestCase):
         with cls.module.app.app_context():
             db = cls.module.db()
             name = db.execute("select current_database()").fetchone()[0]
-            if name != "invoice_test":
-                raise RuntimeError(f"refusing to run against {name!r}")
+            tests_pg.assert_disposable_database(name)
 
             old = db.execute(
                 "select id from service_orders where order_number = ?", (ORDER_NUMBER,)

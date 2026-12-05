@@ -8,27 +8,17 @@
 - `static/erp-buttons.css` is the only source of action-button height, padding, radius, font size and line height. Do not add page-local or inline geometry overrides, including mobile rules. Tabs, map/camera controls and grid widgets keep their own component styles.
 - Run `node --test tests/erp_buttons.test.cjs` before completing button/layout changes or releasing a new management page; verify desktop, mobile and landscape, including links, submit forms, disabled and file-picker controls.
 
-## Shared test server and database
+## Databases
 
-- A shared test environment is available on `192.168.7.202`.
-- SSH was verified on 2026-09-27 with host name `debian`, port `22`, and user `root`.
-- On this Windows machine, agents may connect non-interactively with:
-
-  ```powershell
-  ssh -i "$env:USERPROFILE\.ssh\invoice_test_agent" -o BatchMode=yes root@192.168.7.202
-  ```
-
-- The verified PostgreSQL test database is named **`invoice_test`**. Do not use the misspelling `invoice-tesy`.
-- PostgreSQL runs in the Docker container `invoice-tool-postgres`; it is not exposed on a public host port. Use the existing application/container network or an explicitly scoped SSH-based workflow when a task requires database access.
+- There is no shared test server and no shared test database.
+- The only database on `192.168.7.202` is production `invoice_production`. Agents must never query, migrate, write, reset, or seed it.
+- Integration and database tests must use a local disposable PostgreSQL, for example a local Docker container or a CI service. Set `INVOICE_TEST_DATABASE_URL` to that database. Tests must never point at `192.168.7.202`.
 
 ## Mandatory safety rules
 
-- Use only `invoice_test` for development, integration tests, migrations, fixtures, and disposable test data.
-- Never query, migrate, truncate, reset, seed, or otherwise modify `invoice_production`, `invoice_production_restore_validation`, or any other non-test database.
-- Treat the SSH account as privileged. Remote changes must be directly required by the user's task; inspect first and keep every command narrowly scoped.
-- Test data may be changed or reset. Never place production data, customer secrets, credentials, tokens, or other sensitive information in the test database.
-- Never print, copy, commit, or document private-key contents or database passwords. The private key remains outside the repository at `%USERPROFILE%\.ssh\invoice_test_agent`.
-- Before a destructive test-database operation, explicitly verify that the active database name is exactly `invoice_test`.
+- Never query, migrate, truncate, reset, seed, or otherwise modify `invoice_production`.
+- Local disposable test data may be changed or reset. Never place production data, customer secrets, credentials, tokens, or other sensitive information in a test database.
+- Never print, copy, commit, or document private-key contents or database passwords.
 - Do not change firewall rules, SSH configuration, Docker deployment settings, or production services unless the user explicitly requests that separate operation.
 
 ## Application architecture navigation
@@ -43,8 +33,8 @@
   do not change business logic while performing a structural migration.
 - Every extraction phase must run focused tests. Run the complete test suite at
   important milestones, and commit every phase separately.
-- Tests may connect only to PostgreSQL `invoice_test`. They must never connect
-  to `invoice_production` or any other non-`invoice_test` database.
+- Tests that need a database use a local disposable PostgreSQL. They must never
+  connect to `invoice_production` or to `192.168.7.202`.
 
 ## Release notes
 

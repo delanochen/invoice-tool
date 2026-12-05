@@ -24,6 +24,6 @@
 站内消息失败时记录应用日志，实时差额页仍可核对；没有新增定时任务或外部消息。
 
 ## 验证
-仅使用invoice_test和合成数据；不读取、复制或改动生产工资。
-运行 scripts/run_payroll_late_checks.py 前设置 INVOICE_TEST_DATABASE_URL 到invoice_test。
+使用本机或 CI 的一次性 PostgreSQL 和合成数据；不读取、复制或改动生产工资。
+运行 scripts/run_payroll_late_checks.py 前设置 INVOICE_TEST_DATABASE_URL。禁止指向 192.168.7.202 或 invoice_production。
 无数据库迁移。既有旧ZIP附件导出修复保持不变。

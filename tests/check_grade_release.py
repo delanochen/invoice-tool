@@ -1,20 +1,20 @@
-"""Exercise real grade/rate routes in invoice_test, rolling back every change."""
+"""Exercise real grade/rate routes on a local disposable database, rolling back every change."""
 def main():
     import os
     import uuid
-    from urllib.parse import urlparse
     from unittest.mock import patch
     from pathlib import Path
     import sys
 
-    assert urlparse(os.environ['DATABASE_URL']).path == '/invoice_test'
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    from tests_pg import assert_disposable_database, guard_test_url
+    guard_test_url(os.environ['DATABASE_URL'])
     import app as module
     from rate_engine import EMPLOYEE_RATE_TYPES, employee_rate
 
     with module.app.app_context():
         connection = module.db()
-        assert connection.execute('select current_database() as name').fetchone()['name'] == 'invoice_test'
+        assert_disposable_database(connection.execute('select current_database() as name').fetchone()['name'])
         admin = connection.execute("select id from users where role = 'admin' order by id limit 1").fetchone()
         assert admin, 'Test administrator missing'
         name = 'Codex grade release ' + uuid.uuid4().hex
@@ -62,7 +62,7 @@ def main():
                     assert employee_rate(connection, admin['id'], '2026-10-30', 'meal_daily_amount')['rate'] == 30
                     # Older versions may lack the new items. Editing them must
                     # insert the items rather than silently ignore the values.
-                    assert connection.execute('select current_database() as name').fetchone()['name'] == 'invoice_test'
+                    assert_disposable_database(connection.execute('select current_database() as name').fetchone()['name'])
                     connection.execute(
                         "delete from employee_rate_items where version_id = ? and rate_type in ('base_salary', 'meal_daily_amount')",
                         (version['id'],))

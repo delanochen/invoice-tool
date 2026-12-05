@@ -30,7 +30,6 @@ class DeployScriptReferenceTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.prod = (ROOT / 'scripts' / 'debian-auto-deploy.sh').read_text(encoding='utf-8')
-        cls.test_deploy = (ROOT / 'scripts' / 'debian-test-deploy.sh').read_text(encoding='utf-8')
 
     def test_deploy_script_references_all_new_helpers(self):
         required = [
@@ -50,13 +49,12 @@ class DeployScriptReferenceTests(unittest.TestCase):
         ]
         for snippet in required:
             self.assertIn(snippet, self.prod, snippet)
-        for script in (self.prod, self.test_deploy):
-            self.assertNotIn('docker volume prune', script)
-            self.assertNotIn('docker system prune', script)
-            self.assertNotIn('image prune -a', script)
-            self.assertNotIn('builder prune -a', script)
-            self.assertIn('docker image prune -f', script)
-            self.assertIn('docker builder prune -f --filter until=72h', script)
+        self.assertNotIn('docker volume prune', self.prod)
+        self.assertNotIn('docker system prune', self.prod)
+        self.assertNotIn('image prune -a', self.prod)
+        self.assertNotIn('builder prune -a', self.prod)
+        self.assertIn('docker image prune -f', self.prod)
+        self.assertIn('docker builder prune -f --filter until=72h', self.prod)
         main = self.prod.split('if ! mkdir', 1)[1]
         self.assertLess(main.index('disk_preflight'), main.index('backup_database "$STAMP"'))
         self.assertLess(main.index('backup_database "$STAMP"'), main.index('retain_local_backups'))
@@ -70,21 +68,18 @@ class DeployScriptReferenceTests(unittest.TestCase):
         rollback = main.split('deployment failed', 1)[1]
         self.assertNotIn('prune_docker_artifacts', rollback)
         self.assertIn('skipping backup, build, and deploy', main)
-        test_body = self.test_deploy.split('trap cleanup EXIT INT TERM', 1)[1]
-        before_already = test_body.split('log "already current and healthy: $OLD_COMMIT"', 1)[0]
-        self.assertNotIn('prune_docker_artifacts', before_already)
-        before_healthy = test_body.split('log "test deployment healthy: $NEW_COMMIT"', 1)[0]
-        self.assertIn('prune_docker_artifacts', before_healthy)
 
     def test_shell_scripts_parse(self):
-        for name in ('debian-auto-deploy.sh', 'debian-test-deploy.sh'):
-            result = subprocess.run(['sh', '-n', str(ROOT / 'scripts' / name)], capture_output=True, text=True)
-            self.assertEqual(result.returncode, 0, result.stderr)
+        result = subprocess.run(
+            ['sh', '-n', str(ROOT / 'scripts' / 'debian-auto-deploy.sh')],
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_compose_services_cap_json_logs(self):
         base = (ROOT / 'docker-compose.yml').read_text(encoding='utf-8')
         overlay = (ROOT / 'deploy' / 'docker-compose.postgresql.yml').read_text(encoding='utf-8')
-        test_compose = (ROOT / 'deploy' / 'docker-compose.test.yml').read_text(encoding='utf-8')
         for name in (
             'invoice-tool', 'cloudflared', 'cloudflared-2', 'photo-worker',
             'ai-interpret-worker', 'ai-review-worker',
@@ -96,9 +91,6 @@ class DeployScriptReferenceTests(unittest.TestCase):
         self.assertIn('container_name: invoice-tool-postgres', overlay)
         self.assertEqual(overlay.count('max-size: "50m"'), 1)
         self.assertEqual(overlay.count('driver: json-file'), 1)
-        self.assertIn('container_name: invoice-tool-test', test_compose)
-        self.assertEqual(test_compose.count('max-size: "50m"'), 1)
-        self.assertEqual(test_compose.count('max-file: "3"'), 1)
 
 
 class DiskPreflightTests(unittest.TestCase):
