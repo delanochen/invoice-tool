@@ -1871,6 +1871,15 @@ def register_employee_finance_routes(app, api):
                 if payment["status"] != "cancelled":
                     raise ValueError("只有已取消的付款单才能撤回。")
                 _require(api, "employee_payments", "edit")
+                if payment["payment_type"] == "expense":
+                    # 撤回取消只应恢复仍有效的报销对应的付款单：来源报销必须
+                    # 仍是 approved 且未发放（金额校验随 0.1.627 资金来源改造补齐）。
+                    source_expense = api["db"]().execute(
+                        "select status, payout_status from expenses where id = ?",
+                        (payment["source_id"],),
+                    ).fetchone()
+                    if not source_expense or source_expense["status"] != "approved" or source_expense["payout_status"] == "paid":
+                        raise ValueError("来源报销已不是待付款状态，不能撤回该付款单。")
                 target = "draft"
             else:
                 source, target, permission = transitions.get(action, (None, None, None))

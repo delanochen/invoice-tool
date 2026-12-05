@@ -8,7 +8,7 @@ import employee_finance
 import test_expense_on_behalf as fixtures
 from invoice_tool.employee_expenses import expense_approval_services as services
 
-KEYS={'db','now','log_action','lock_number_allocation','worker_tax_status_lookup'}
+KEYS={'db','now','log_action','lock_number_allocation','worker_tax_status_lookup','app_today'}
 
 
 class ExpenseApprovalContractTest(unittest.TestCase):

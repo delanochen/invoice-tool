@@ -51,14 +51,15 @@ def register_expense_cancel_routes(app, *,
             (reason, g.user["id"], now(), now(), expense_id),
         )
 
-        # 自动取消关联的 draft ER 单
-        if payment and payment["status"] == "draft":
+        # 自动取消关联的未进入付款流程的 ER 单（draft/pending_review/rejected/payment_failed）。
+        # approved/pending_payment/paid/reconciled 已在上面的守卫里拒绝作废。
+        if payment and payment["status"] in {"draft", "pending_review", "rejected", "payment_failed"}:
             try:
                 cancel_expense_payment_order(expense_id)
                 log_action("cancel", "employee_payment", payment["id"], payment["payment_number"],
-                           f"关联报销单 {expense['expense_number']} 已作废，draft ER 单一并取消")
+                           f"关联报销单 {expense['expense_number']} 已作废，未发放的 ER 单一并取消")
             except Exception:
-                app.logger.exception("取消关联 draft ER 单 %s 时出错", payment["id"])
+                app.logger.exception("取消关联 ER 单 %s 时出错", payment["id"])
 
         log_action("cancel", "expense", expense_id, expense["expense_number"], f"工单：{order['order_number']}，原因：{reason}")
         db().commit()

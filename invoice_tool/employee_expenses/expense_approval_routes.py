@@ -59,6 +59,13 @@ def register_expense_approval_routes(app, *,
             db().rollback()
             flash(f"报销已通过，但员工付款单生成失败，已整体回滚：{error}", "error")
             return redirect(url_for("expense_detail", expense_id=expense_id))
+        except Exception as error:
+            # 生成付款单失败（如依赖注入缺键、数据库约束等）时同样整体回滚，
+            # 保持报销单为 submitted，不让没有付款单的 approved 落库。
+            app.logger.exception("生成报销 %s 的员工付款单失败", expense_id)
+            db().rollback()
+            flash("报销已通过，但员工付款单生成失败，已整体回滚，请联系管理员查看日志。", "error")
+            return redirect(url_for("expense_detail", expense_id=expense_id))
         db().commit()
         flash("报销已审核通过，员工付款单已自动生成。" if payment_id else "报销已审核通过。", "success")
         return redirect(url_for("expense_detail", expense_id=expense_id))

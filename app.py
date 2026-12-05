@@ -3940,7 +3940,7 @@ return_expense = _expense_review_views['return_expense']
 _expense_approval_views = register_expense_approval_routes(
     app,
     db=lambda *args, **kwargs: db(*args, **kwargs),
-    ensure_expense_payment_order=lambda expense_id: _expense_approval_services.ensure_expense_payment_order(expense_id, ensure_expense_payment_order=ensure_expense_payment_order, db=db, now=now, log_action=log_action, lock_number_allocation=lock_number_allocation, worker_tax_status_lookup=worker_tax_status_lookup),
+    ensure_expense_payment_order=lambda expense_id: _expense_approval_services.ensure_expense_payment_order(expense_id, ensure_expense_payment_order=ensure_expense_payment_order, db=db, now=now, log_action=log_action, lock_number_allocation=lock_number_allocation, worker_tax_status_lookup=worker_tax_status_lookup, app_today=app_today),
     expense_beneficiary_id=lambda *args, **kwargs: expense_beneficiary_id(*args, **kwargs),
     latest_customer_reimbursement=lambda *args, **kwargs: latest_customer_reimbursement(*args, **kwargs),
     log_action=lambda *args, **kwargs: log_action(*args, **kwargs),
