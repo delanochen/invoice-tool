@@ -44,8 +44,8 @@ def register_expense_write_routes(app, *,
     validate_expense_items_funding,
 ):
     def _actor_can_override_card_holder():
-        # admin/finance 代提交时可代选任意持有人有效的卡（决策 D6）。
-        return normalized_role() in {"admin", "finance"}
+        # admin/manager/finance 代提交时可代选任意持有人有效的卡（决策 D6）。
+        return normalized_role() in {"admin", "manager", "finance"}
 
     @login_required
     def new_expense(order_id):

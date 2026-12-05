@@ -1,4 +1,4 @@
-"""Corporate card catalog endpoints (admin/finance writable, manager read-only).
+"""Corporate card catalog endpoints (admin/manager/finance writable).
 
 卡的敏感信息只存 last4 + 发卡行 + 昵称（决策 D10）：
 服务端强制 last4 为 4 位数字，绝不接受完整卡号，也不做 Luhn 校验以免
@@ -69,7 +69,7 @@ def register_corporate_card_routes(app, *, db, login_required, log_action, now, 
 
     @login_required
     def create_corporate_card():
-        if normalized_role() not in {"admin", "finance"}:
+        if normalized_role() not in {"admin", "manager", "finance"}:
             abort(403)
         try:
             values = _parse_card_form()
@@ -118,7 +118,7 @@ def register_corporate_card_routes(app, *, db, login_required, log_action, now, 
 
     @login_required
     def update_corporate_card(card_id):
-        if normalized_role() not in {"admin", "finance"}:
+        if normalized_role() not in {"admin", "manager", "finance"}:
             abort(403)
         card = _require_card(card_id)
         try:
@@ -154,7 +154,7 @@ def register_corporate_card_routes(app, *, db, login_required, log_action, now, 
 
     @login_required
     def toggle_corporate_card(card_id):
-        if normalized_role() not in {"admin", "finance"}:
+        if normalized_role() not in {"admin", "manager", "finance"}:
             abort(403)
         card = _require_card(card_id)
         # 停用不影响已有明细行的展示（只影响新行选卡）；不做物理删除，

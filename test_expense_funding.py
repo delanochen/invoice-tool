@@ -240,18 +240,15 @@ class ExpenseFundingTest(fixtures.ExpenseOnBehalfTest):
         )
 
     # ---- D6：持有人规则 ------------------------------------------------------
-    def test_employee_cannot_use_foreign_card_but_finance_can(self):
-        self.create_funding_expense_expect_error(
-            [{'project': self.meal_project, 'amount': '10',
-              'funding': 'company_card', 'card': str(self.foreign_card)}],
-            '持有人',
-        )
-        self.login('Financer')
-        expense = self.create_funding_expense([
-            {'project': self.meal_project, 'amount': '10',
-             'funding': 'company_card', 'card': str(self.foreign_card)},
-        ])
-        self.assertEqual(expense['status'], 'submitted')
+    def test_employee_cannot_use_foreign_card_but_manager_and_finance_can(self):
+        rows = [{'project': self.meal_project, 'amount': '10',
+                 'funding': 'company_card', 'card': str(self.foreign_card)}]
+        self.create_funding_expense_expect_error(rows, '持有人')
+        for delegate in ('Manager', 'Financer'):
+            with self.subTest(delegate=delegate):
+                self.login(delegate)
+                expense = self.create_funding_expense(rows)
+                self.assertEqual(expense['status'], 'submitted')
 
     # ---- D8：个人车油费 ------------------------------------------------------
     def test_personal_fuel_rejects_company_card(self):

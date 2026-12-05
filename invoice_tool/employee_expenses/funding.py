@@ -85,7 +85,7 @@ def validate_line(*, funding_source, corporate_card, external_payee,
     """行级资金来源校验（违反抛 ValueError，文案中文）。
 
     corporate_card: 已查出的卡行（含 is_active / holder_user_id）或 None。
-    actor_can_override_holder: admin/finance 代提交时可跳过持有人检查（决策 D6）。
+    actor_can_override_holder: admin/manager/finance 代提交时可跳过持有人检查（决策 D6）。
     """
     source = normalize_funding(funding_source)
     payee = (external_payee or "").strip()
