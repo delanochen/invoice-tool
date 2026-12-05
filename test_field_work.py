@@ -217,7 +217,8 @@ class FieldWorkTest(unittest.TestCase):
         self.assertNotIn('page', response.json['fault_text'].casefold())
 
     def test_controller_fault_falls_back_to_ocr_when_vision_is_unavailable(self):
-        completed = type('Result', (), {'returncode': 0, 'stdout': '当前故障\n2级故障 故障码175\n'.encode('utf-8'), 'stderr': b''})()
+        # OCR 候选要求「故障码行 + 描述行」成对：码行含故障码，下一行是描述（含『故障』等关键词）。
+        completed = type('Result', (), {'returncode': 0, 'stdout': '2级故障 故障码175\nP3 水泵3干磨故障\n'.encode('utf-8'), 'stderr': b''})()
         with patch.object(field_work, '_vision_settings_for_scene', return_value=None), \
              patch.object(field_work, '_vision_settings_for_nameplate', return_value=None), \
              patch.object(field_work, '_run_tesseract', return_value=completed):

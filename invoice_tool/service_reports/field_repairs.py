@@ -255,7 +255,11 @@ def _line_number_tokens(line):
     for match in re.finditer(r"[A-Za-z0-9]{13}", line or ""):
         before = line[match.start() - 1:match.start()]
         after = line[match.end():match.end() + 1]
-        if (before and before.isalnum()) or (after and after.isalnum()):
+        # 号码须被空白/标点框住：INV-1023231239551 这类前缀编号不是铭牌 Machine Number。
+        # 守卫来自 2febde2 的 (?<![A-Z0-9_-])\d{13}(?![A-Z0-9_-]) 规则。
+        if before and (before.isalnum() or before in '-_'):
+            continue
+        if after and (after.isalnum() or after in '-_'):
             continue
         token = machine_number_token(match.group())
         if token and token not in found:
