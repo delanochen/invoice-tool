@@ -67,6 +67,26 @@
           {% endfor %}
         </select>
       </label>
+      <label class="erp-field">付款方式
+        <select name="funding_source">
+          <option value="">全部</option>
+          {% for value, label in funding_labels.items() %}
+            <option value="{{ value }}" {% if funding_source == value %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label class="erp-field">公司卡
+        <select name="corporate_card_id">
+          <option value="">全部</option>
+          {% for card in card_options %}<option value="{{ card.id }}" {% if corporate_card_id == card.id|string %}selected{% endif %}>{{ card.nickname }} ••{{ card.last4 }}</option>{% endfor %}
+        </select>
+      </label>
+      <label class="erp-field">缺凭证
+        <select name="receipt_missing">
+          <option value="">全部</option>
+          <option value="1" {% if receipt_missing == '1' %}selected{% endif %}>只看缺凭证</option>
+        </select>
+      </label>
       <label class="erp-field">开始日期 <input type="date" name="date_from" value="{{ date_from }}"></label>
       <label class="erp-field">结束日期 <input type="date" name="date_to" value="{{ date_to }}"></label>
       <label class="erp-field">关键词
@@ -81,7 +101,7 @@
         <table class="list-table erp-grid" data-grid-height="100%">
           <thead><tr>
             <th>报销编号</th><th>工单</th><th>站点名称</th><th>洲</th><th>国家</th>
-            <th>明细项目</th><th>明细说明</th><th>日期</th><th>报销归属员工</th><th>提交人</th>
+            <th>明细项目</th><th>付款方式</th><th>明细说明</th><th>日期</th><th>报销归属员工</th><th>提交人</th>
             <th class="num">明细金额</th><th>流程状态</th><th>付款状态</th>
           </tr></thead>
           <tbody>
@@ -93,6 +113,7 @@
                 <td>{{ row.region_name }}</td>
                 <td>{{ row.country_name }}</td>
                 <td>{{ row.item_project }}</td>
+                <td>{{ funding_labels.get(row.item_funding_source, row.item_funding_source) }}</td>
                 <td>{{ row.item_description or "-" }}</td>
                 <td>{{ row.expense_date }}</td>
                 <td>{{ row.beneficiary_name or row.creator_name or "Unknown" }}</td>
@@ -102,7 +123,7 @@
                 <td><span class="status {{ row.payout_status }}">{{ payout_labels[row.payout_status] }}</span></td>
               </tr>
             {% else %}
-              <tr><td colspan="13" class="empty">没有符合条件的报销明细。</td></tr>
+              <tr><td colspan="14" class="empty">没有符合条件的报销明细。</td></tr>
             {% endfor %}
           </tbody>
         </table>
@@ -121,7 +142,7 @@
               <span>{{ row.country_name }}</span>
               <span>{{ labels[row.status] }}</span>
             </div>
-            <div class="erp-cert-file">{{ row.item_project }}{% if row.item_description %} · {{ row.item_description }}{% endif %}</div>
+            <div class="erp-cert-file">{{ row.item_project }} · {{ funding_labels.get(row.item_funding_source, row.item_funding_source) }}{% if row.item_description %} · {{ row.item_description }}{% endif %}</div>
             <div class="erp-card-metrics">
               <div class="erp-card-metric"><span>明细金额</span><strong>{{ row.item_amount|money(row.currency) }}</strong></div>
               <div class="erp-card-metric"><span>报销</span><strong>{{ payout_labels[row.payout_status] }}</strong></div>
@@ -141,7 +162,8 @@
   <!-- ───────────────────────────────── SummaryBar ───────────────────────── -->
   <footer class="erp-summary">
     {{ summary_item('明细数', rows|length, 'muted') }}
-    {{ summary_item('待付款金额', total|money) }}
+    {{ summary_item('待付款金额（员工垫付）', total|money) }}
+    {{ summary_item('公司已付（本页）', company_paid_total|money) }}
   </footer>
 
   <!-- ───────────────────────────────── StatusBar ────────────────────────── -->

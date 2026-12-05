@@ -18,6 +18,8 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from pathlib import Path
 
 from flask import Response, abort, flash, g, redirect, render_template, request, send_file, url_for
+
+from invoice_tool.employee_expenses import funding as expense_funding
 from werkzeug.utils import secure_filename
 
 from reportlab.lib import colors
@@ -568,24 +570,31 @@ def expense_payment_components(api, expense, payment_order_id,
     - "current"：3D 上线后的新数据，业务用途只认 business_purpose；
     - "legacy_backfill"：历史 ER 回填专用兼容口径（business_purpose OR
       description OR reviewed_by），只用于解释已冻结的历史 snapshot。
+
+    0.1.627 起：只取 funding_source='employee' 的明细行——公司卡/直付行不是
+    付给员工的钱，不进入员工税务组件（决策 D12/D14；历史单全是 employee 行，
+    结果不变）。gross_amount 用员工行合计而不是整单金额。
     """
     from invoice_tool.payroll.tax import build_expense_payment_components
     from invoice_tool.payroll.tax import expense_purpose_ok
 
     db = api["db"]()
     items = db.execute(
-        "select i.id, i.line_key, i.amount, coalesce(p.name, i.project) as project_name"
+        "select i.id, i.line_key, i.amount, coalesce(i.funding_source,'employee') as funding_source,"
+        " coalesce(p.name, i.project) as project_name"
         " from expense_items i left join projects p on p.id = i.project_id"
         " where i.expense_id = ? order by i.sort_order, i.id",
         (expense["id"],),
     ).fetchall()
-    if not items:
-        raise ValueError("报销单 %s 没有明细行，无法生成税务组件。" % expense["expense_number"])
+    employee_items = [item for item in items if item["funding_source"] == "employee"]
+    employee_total = expense_funding.split_amounts(employee_items)["employee"]
+    if not employee_items:
+        raise ValueError("报销单 %s 没有员工垫付明细行，无法生成税务组件。" % expense["expense_number"])
     # Phase 3D：口径由调用方显式决定（current=只认 business_purpose；
     # legacy_backfill=历史兼容，含 description/reviewed_by）。
     purpose_ok = expense_purpose_ok(expense, classification_mode)
     rows = []
-    for item in items:
+    for item in employee_items:
         amount = _money(item["amount"])
         receipt_ok = bool(db.execute(
             "select 1 from expense_attachments where expense_id = ? and expense_item_key = ? limit 1",
@@ -605,7 +614,7 @@ def expense_payment_components(api, expense, payment_order_id,
     return build_expense_payment_components(
         rows,
         employee_id=int(expense["employee_id"]),
-        gross_amount=expense["amount"],
+        gross_amount=employee_total,
         payment_order_id=payment_order_id,
         # app.globals() 暴露的是 build_payroll_services 的工厂闭包，先调用取 lookup。
         tax_status_lookup=api["worker_tax_status_lookup"](),
@@ -629,7 +638,14 @@ def _write_expense_components(api, payment_id, expense,
         return
     components, totals = expense_payment_components(
         api, expense, payment_id, classification_mode=classification_mode)
-    gross = _money(expense["amount"])
+    # 组件只含员工行，闭合基准也必须是员工行合计（不是整单 amount），
+    # 直接按明细现算，不信任组件自身（否则校验失去意义）。
+    gross = expense_funding.split_amounts(
+        api["db"]().execute(
+            "select amount, funding_source from expense_items where expense_id=?",
+            (expense["id"],),
+        ).fetchall()
+    )["employee"]
     line_sum = sum((line["amount"] for line in components), Decimal("0"))
     if line_sum != gross or sum(totals.values()) != gross:
         raise ValueError(
@@ -661,16 +677,51 @@ def _write_expense_components(api, payment_id, expense,
 
 
 def ensure_expense_payment_order(api, expense_id):
-    """Idempotently bridge an already-approved expense into accounts payable."""
+    """Idempotently bridge an already-approved expense into accounts payable.
+
+    0.1.627 起按明细行资金来源分流（决策 D4）：
+    - gross_amount 只含 funding_source='employee' 的行合计；
+    - 员工应付为 0 时不创建付款单，expenses.payout_status='not_required'；
+    - 同步表头冗余金额 employee_amount / company_amount（成本口径不变）。
+    """
     expense = api["db"]().execute(
         "select *,coalesce(beneficiary_id,created_by) employee_id from expenses where id=?", (expense_id,)
     ).fetchone()
     if not expense or expense["status"] != "approved":
         return None
+    items = api["db"]().execute(
+        "select id, amount, funding_source from expense_items where expense_id=?",
+        (expense_id,),
+    ).fetchall()
+    split = expense_funding.split_amounts(items)
+    employee_total = split["employee"]
+    source_key = f"expense:{expense_id}"
     existing = api["db"]().execute(
-        "select id,status,payment_number from employee_payment_orders where source_key=?",
-        (f"expense:{expense_id}",),
+        "select id,status,payment_number,gross_amount from employee_payment_orders where source_key=?",
+        (source_key,),
     ).fetchone()
+    # 1) 同步表头冗余金额（不信任头上旧值，以明细现算为准）。
+    api["db"]().execute(
+        "update expenses set employee_amount=?, company_amount=? where id=?",
+        (float(employee_total), float(split["company"]), expense_id),
+    )
+    # 2) 员工应付为 0：不需要付款单（决策 D4/D5）。
+    if employee_total == 0:
+        if existing and existing["status"] in {"pending_payment", "paid", "reconciled"}:
+            raise ValueError("该报销已有进入付款流程的员工付款单，不能改为全部公司支付。")
+        if existing and existing["status"] != "cancelled":
+            # 防御性处理：改资金来源必须先重置审核流程（决策 D13），
+            # 正常流程不会走到这里。
+            cancel_expense_payment_order(api, expense_id, "无员工应付金额")
+        api["db"]().execute(
+            "update expenses set payout_status='not_required' where id=?", (expense_id,)
+        )
+        return None
+    # 3) 员工应付 > 0：维持既有付款状态语义。
+    api["db"]().execute(
+        "update expenses set payout_status = case when payout_status='paid' then 'paid' else 'pending' end where id=?",
+        (expense_id,),
+    )
     if existing:
         if existing["status"] in {"cancelled", "rejected"}:
             reopened_at = api["now"]()
@@ -682,13 +733,13 @@ def ensure_expense_payment_order(api, expense_id):
                        reviewed_by=null,reviewed_at=null,paid_by=null,paid_at=null,
                        description=?,source_number=?,updated_at=?
                    where id=?""",
-                (expense["employee_id"], expense["amount"], expense["amount"],
+                (expense["employee_id"], employee_total, employee_total,
                  f"报销单 {expense['expense_number']}", expense["expense_number"],
                  reopened_at, existing["id"]),
             )
             api["db"]().execute(
                 "update payment_order_sources set source_number=?,amount=? where payment_order_id=? and source_type='expense' and source_id=?",
-                (expense["expense_number"], expense["amount"], existing["id"], expense_id),
+                (expense["expense_number"], employee_total, existing["id"], expense_id),
             )
             api["db"]().execute(
                 "insert into payment_order_events(payment_order_id,event_type,from_status,to_status,details,created_by,created_at) values(?,'reopen',?,'draft','报销重新审核通过',?,?)",
@@ -707,11 +758,32 @@ def ensure_expense_payment_order(api, expense_id):
                 (reopened_at, existing["id"]),
             )
             _write_expense_components(api, existing["id"], expense)
+            return existing["id"]
+        if _money(existing["gross_amount"]) != employee_total:
+            if existing["status"] == "draft":
+                # 草稿可就地同步金额与来源行、重建组件（决策 D2）。
+                synced_at = api["now"]()
+                api["db"]().execute(
+                    "update employee_payment_orders set gross_amount=?, net_amount=?, updated_at=? where id=? and status='draft'",
+                    (employee_total, employee_total, synced_at, existing["id"]),
+                )
+                api["db"]().execute(
+                    "update payment_order_sources set amount=? where payment_order_id=? and source_type='expense' and source_id=?",
+                    (employee_total, existing["id"], expense_id),
+                )
+                api["db"]().execute(
+                    "update employee_payment_components set superseded_at = ?"
+                    " where payment_order_id = ? and superseded_at is null",
+                    (synced_at, existing["id"]),
+                )
+                _write_expense_components(api, existing["id"], expense)
+            else:
+                raise ValueError("员工付款单金额与报销中的员工垫付合计不一致，请先作废该付款单。")
         return existing["id"]
     payment_id, _ = _insert_payment(
         api, employee_id=expense["employee_id"], payment_type="expense",
-        gross_amount=expense["amount"], source_type="expense", source_id=expense_id,
-        source_number=expense["expense_number"], source_key=f"expense:{expense_id}",
+        gross_amount=employee_total, source_type="expense", source_id=expense_id,
+        source_number=expense["expense_number"], source_key=source_key,
         description=f"报销单 {expense['expense_number']}",
     )
     _write_expense_components(api, payment_id, expense)
@@ -805,11 +877,16 @@ def _settle_expense_payout(api, payment, extra=""):
 
 
 def _release_expense_payout(api, payment):
-    """批次作废：来源报销单退回未付款（与报销审核重置同一口径）。"""
+    """批次作废：来源报销单退回未付款（与报销审核重置同一口径）。
+
+    0.1.627：仅当报销仍有员工应付（employee_amount > 0）才回 pending；
+    全公司支付（not_required）的单据不会进批次，这里只作防御。
+    """
     if payment["source_type"] != "expense" or not payment["source_id"]:
         return
     api["db"]().execute(
-        "update expenses set payout_status='pending',reimbursed_by=null,reimbursed_at=null,updated_at=? where id=?",
+        "update expenses set payout_status = case when coalesce(employee_amount, amount) > 0 then 'pending' else payout_status end,"
+        " reimbursed_by=null,reimbursed_at=null,updated_at=? where id=?",
         (api["now"](), payment["source_id"]),
     )
 
@@ -959,13 +1036,26 @@ def payment_statement_payload(api, batch_id):
                         "project": expense["project"],
                         "order_number": expense["order_number"],
                     }
+                    # 0.1.627：付款单只含员工垫付部分，对账单明细也只列员工行，
+                    # 否则明细合计 != 付款单金额，闭合校验对不上；公司已付部分
+                    # 只展示脚注（不计入合计）。
+                    expense_items_all = api["db"]().execute(
+                        """select project, description, amount,
+                                  coalesce(funding_source,'employee') as funding_source
+                           from expense_items
+                           where expense_id=? order by sort_order, id""",
+                        (order["source_id"],),
+                    ).fetchall()
                     entry["expense_item_rows"] = [
-                        dict(item) for item in api["db"]().execute(
-                            """select project, description, amount from expense_items
-                               where expense_id=? order by sort_order, id""",
-                            (order["source_id"],),
-                        ).fetchall()
+                        dict(item) for item in expense_items_all
+                        if item["funding_source"] == "employee"
                     ]
+                    company_split = expense_funding.split_amounts(expense_items_all)
+                    entry["company_paid_split"] = {
+                        "company_card": company_split["company_card"],
+                        "company_direct": company_split["company_direct"],
+                        "company_total": company_split["company"],
+                    }
             expense_orders.append(entry)
 
     orders_net = sum((dec(order["net_amount"]) for order in orders), Decimal("0"))
@@ -1335,6 +1425,20 @@ def render_payment_statement_pdf(payload, *, company_name="", generated_at=""):
                 ])
                 block = [heading, Spacer(1, 1 * mm),
                          grid_table(["Project", "Description", "Amount"], rows, item_widths)]
+                # 0.1.627：混合报销的脚注——公司已付部分只展示不计入合计。
+                company_split = order.get("company_paid_split") or {}
+                if company_split.get("company_total"):
+                    parts = []
+                    if company_split.get("company_card"):
+                        parts.append(f"Company card {_pdf_money(company_split['company_card'], currency)}")
+                    if company_split.get("company_direct"):
+                        parts.append(f"Company direct {_pdf_money(company_split['company_direct'], currency)}")
+                    if parts:
+                        block.append(Spacer(1, 1 * mm))
+                        block.append(para(
+                            "Company-paid (not included in this payment): " + " / ".join(parts),
+                            note_style,
+                        ))
             elif expense:
                 block = [
                     heading,
@@ -1872,14 +1976,17 @@ def register_employee_finance_routes(app, api):
                     raise ValueError("只有已取消的付款单才能撤回。")
                 _require(api, "employee_payments", "edit")
                 if payment["payment_type"] == "expense":
-                    # 撤回取消只应恢复仍有效的报销对应的付款单：来源报销必须
-                    # 仍是 approved 且未发放（金额校验随 0.1.627 资金来源改造补齐）。
-                    source_expense = api["db"]().execute(
-                        "select status, payout_status from expenses where id = ?",
+                    # 撤回取消只应恢复"仍有效的报销"对应的付款单：来源报销必须仍是
+                    # approved 且未发放，且金额等于当前员工行合计。
+                    source = api["db"]().execute(
+                        "select status, payout_status, coalesce(employee_amount, amount) as employee_amount"
+                        " from expenses where id = ?",
                         (payment["source_id"],),
                     ).fetchone()
-                    if not source_expense or source_expense["status"] != "approved" or source_expense["payout_status"] == "paid":
+                    if not source or source["status"] != "approved" or source["payout_status"] == "paid":
                         raise ValueError("来源报销已不是待付款状态，不能撤回该付款单。")
+                    if _money(source["employee_amount"]) != _money(payment["gross_amount"]):
+                        raise ValueError("员工付款单金额与报销中的员工垫付合计不一致，不能撤回。")
                 target = "draft"
             else:
                 source, target, permission = transitions.get(action, (None, None, None))

@@ -28,16 +28,27 @@ def get_metrics(*, client_filter_clause, db, has_action_permission, invoice_tota
     ).fetchall()
     pending_reimbursement = db().execute(
         """
-        select coalesce(sum(amount), 0) as total
+        select coalesce(sum(coalesce(employee_amount, amount)), 0) as total
         from expenses
-        where status = 'approved' and payout_status != 'paid'
+        where status = 'approved' and payout_status = 'pending'
         """
     ).fetchone()["total"]
     reimbursed_expenses = db().execute(
         """
-        select coalesce(sum(amount), 0) as total
+        select coalesce(sum(coalesce(employee_amount, amount)), 0) as total
         from expenses
         where status = 'approved' and payout_status = 'paid'
+        """
+    ).fetchone()["total"]
+    # 公司卡待还估算：本月已审核的公司卡行合计（Phase 2 起改用卡账单口径）。
+    company_card_month = db().execute(
+        """
+        select coalesce(sum(expense_items.amount), 0) as total
+        from expense_items
+        join expenses on expenses.id = expense_items.expense_id
+        where expenses.status = 'approved'
+          and coalesce(expense_items.funding_source, 'employee') = 'company_card'
+          and substr(expenses.expense_date, 1, 7) = to_char(CURRENT_DATE, 'YYYY-MM')
         """
     ).fetchone()["total"]
     pending_expenses = sum(float(row["amount"] or 0) for row in expense_rows if row["status"] != "approved")
@@ -64,5 +75,6 @@ def get_metrics(*, client_filter_clause, db, has_action_permission, invoice_tota
         "pending_reimbursement": float(pending_reimbursement or 0),
         "reimbursed_expenses": float(reimbursed_expenses or 0),
         "pending_expenses": pending_expenses,
+        "company_card_month": float(company_card_month or 0),
         "unpaid_payroll": float(unpaid_payroll or 0),
     }

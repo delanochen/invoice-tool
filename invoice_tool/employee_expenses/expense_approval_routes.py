@@ -67,7 +67,27 @@ def register_expense_approval_routes(app, *,
             flash("报销已通过，但员工付款单生成失败，已整体回滚，请联系管理员查看日志。", "error")
             return redirect(url_for("expense_detail", expense_id=expense_id))
         db().commit()
-        flash("报销已审核通过，员工付款单已自动生成。" if payment_id else "报销已审核通过。", "success")
+        # 0.1.627：按资金来源分流给出不同文案（ensure_expense_payment_order
+        # 已在同一事务里写入 employee_amount / company_amount / payout_status）。
+        updated = db().execute(
+            "select payout_status, coalesce(employee_amount, amount) as employee_amount,"
+            " coalesce(company_amount, 0) as company_amount from expenses where id = ?",
+            (expense_id,),
+        ).fetchone()
+        if payment_id:
+            if updated and updated["company_amount"] > 0:
+                flash(
+                    "报销已审核通过，员工付款单已生成"
+                    f"（仅含员工垫付部分 {money(updated['employee_amount'], expense['currency'])}；"
+                    f"公司已付部分 {money(updated['company_amount'], expense['currency'])} 不在付款单内）。",
+                    "success",
+                )
+            else:
+                flash("报销已审核通过，员工付款单已自动生成。", "success")
+        elif updated and updated["payout_status"] == "not_required":
+            flash("报销已审核通过：全部由公司支付，无需生成员工付款单。", "success")
+        else:
+            flash("报销已审核通过。", "success")
         return redirect(url_for("expense_detail", expense_id=expense_id))
 
 

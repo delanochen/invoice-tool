@@ -371,7 +371,14 @@ class ExpenseTaxComponentTest(unittest.TestCase):
         self.assertEqual(len(self._components(payment["id"], superseded=True)), 0)
 
     def test_amount_mismatch_rolls_back_whole_approval(self):
-        """明细合计 != expense.amount → 硬校验失败 → 整体回滚，无 ER 落库。"""
+        """0.1.627 起 ER 闭合基准 = 员工行合计（funding_source='employee' 的明细行），
+        expenses.amount 是工单成本口径的表头合计，不再是付款单闭合依据。
+
+        原意图（组件/税务合计与付款单金额不一致 → 硬校验失败 → 整体回滚）仍由
+        ensure_… 与 _write_expense_components 的闭合校验保证；本用例改为验证：
+        表头金额与明细不一致时，付款单按员工行合计生成、表头不被改写。
+        整体回滚语义见 test_snapshot_failure_rolls_back_approval。
+        """
         self._seed_tax_status(self.worker_id, [("1099", "2026-01-01", None)])
         expense_id = self._expense()
         self._item(expense_id, "40.00")
@@ -385,12 +392,23 @@ class ExpenseTaxComponentTest(unittest.TestCase):
         with self.module.app.app_context():
             db = self.module.db()
             self.assertEqual(
-                db.execute("select count(*) from employee_payment_orders").fetchone()[0], 0)
-            self.assertEqual(
-                db.execute("select count(*) from employee_payment_components").fetchone()[0], 0)
-            status = db.execute("select status from expenses where id=?",
-                                (expense_id,)).fetchone()["status"]
-        self.assertEqual(status, "submitted")  # 整体回滚：审核状态未生效
+                db.execute("select count(*) from employee_payment_orders").fetchone()[0], 1)
+            components = db.execute(
+                "select amount from employee_payment_components where superseded_at is null"
+            ).fetchall()
+            self.assertEqual(len(components), 1)
+            self.assertEqual(float(components[0]["amount"]), 40.00)
+            expense = db.execute("select * from expenses where id=?", (expense_id,)).fetchone()
+            # 付款单/组件按员工行 40 闭合；表头成本合计保持 99.99 未被改写。
+            self.assertEqual(float(expense["amount"]), 99.99)
+            self.assertEqual(float(expense["employee_amount"]), 40.00)
+        with self.module.app.app_context():
+            payment = self.module.db().execute(
+                "select gross_amount, net_amount from employee_payment_orders where source_key=?",
+                (f"expense:{expense_id}",),
+            ).fetchone()
+            self.assertEqual(float(payment["gross_amount"]), 40.00)
+            self.assertEqual(float(payment["net_amount"]), 40.00)
 
     def test_employee_ledger_and_batches_unaffected(self):
         """审批后：往来账页面正常、批次为 0、ledger 不受组件影响。"""

@@ -15,7 +15,7 @@ class ExpenseQueryContractTest(unittest.TestCase):
         app=fixture.app
         with app.app.app_context():
             app.db().execute('insert into expense_items (expense_id,line_key,project_id,project,amount,description,sort_order) values (?,?,?,?,?,?,?)',(first['id'],'extra-line',fixture.project,'Accommodation/Lodging',20,'Synthetic extra',1))
-            app.db().execute("update expenses set amount=70,status='approved',payout_status='pending' where id=?",(first['id'],))
+            app.db().execute("update expenses set amount=70,employee_amount=70,company_amount=0,status='approved',payout_status='pending' where id=?",(first['id'],))
             app.db().execute("update expenses set status='approved',payout_status='paid',expense_date='2026-09-02' where id=?",(second['id'],))
             app.db().commit()
         return fixture,first['id'],second['id']

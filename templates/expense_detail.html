@@ -163,8 +163,20 @@
       </section>
       {% endif %}
       <section class="panel">
+      <section class="panel">
         <div class="detail-grid">
+          {% if funding_soft_duplicates %}
+          <div class="flash" style="grid-column: 1 / -1;">
+            <strong>疑似重复提示：</strong>同一工单下存在同金额、同费用类别的其他报销
+            {% for match in funding_soft_duplicates %}
+              <a href="{{ url_for('expense_detail', expense_id=match.id) }}">{{ match.expense_number }}</a>{{ '（' ~ match.category_name ~ '）' if match.category_name }}{% if not loop.last %}、{% endif %}
+            {% endfor %}
+            。公司卡消费可能同时被员工报销与刷卡，请审核时人工确认。此提示不阻止任何流程。
+          </div>
+          {% endif %}
           <p><strong>报销总额</strong><span>{{ expense.amount|money(expense.currency) }}</span></p>
+          <p><strong>员工应付</strong><span>{{ (expense.employee_amount if expense.employee_amount is not none else expense.amount)|money(expense.currency) }}</span></p>
+          <p><strong>公司已付</strong><span>{{ (expense.company_amount or 0)|money(expense.currency) }}</span></p>
           <p><strong>费用日期</strong><span>{{ expense.expense_date }}</span></p>
           <p><strong>报销归属员工</strong><span>{{ beneficiary.name if beneficiary else "Unknown" }}</span></p>
           <p><strong>提交人</strong><span>{{ creator.name if creator else "Unknown" }}</span></p>
@@ -234,9 +246,12 @@
       <section class="panel">
         <h2>报销明细</h2>
         <table class="list-table">
-          <thead><tr><th>员工报销项目</th><th>明细说明</th><th>金额</th><th>对应附件</th></tr></thead>
+          <thead><tr><th>员工报销项目</th><th>付款方式</th><th>公司卡 / 付款对象</th><th>明细说明</th><th>金额</th><th>对应附件</th></tr></thead>
           <tbody>
             {% for item in items %}
+              {% set item_has_receipt = attachments_by_item.get(item.line_key, [])|length > 0 %}
+              {% set item_lodging = is_lodging_project_name(item.project) %}
+              {% set item_receipt_missing = (not item_has_receipt) and item.amount > 0 and (item_lodging or item.amount >= 75) %}
               <tr>
                 <td>
                   {{ item.project }}
@@ -246,15 +261,26 @@
                     <small class="muted-line">个人／自有车辆 · 仅员工报销</small>
                   {% endif %}
                 </td>
+                <td><span class="status draft">{{ expense_funding_labels.get(item.funding_source or 'employee', item.funding_source or 'employee') }}</span></td>
+                <td>
+                  {% if item.funding_source == 'company_card' %}
+                    {{ item.card_nickname or '' }}{% if item.card_nickname %} ••{{ item.card_last4 }}{% endif %}
+                  {% elif item.funding_source == 'company_direct' %}
+                    {{ item.external_payee }}
+                  {% else %}-{% endif %}
+                </td>
                 <td>{{ item.description or "-" }}</td>
                 <td data-grid-currency="{{ expense.currency }}">{{ item.amount|money(expense.currency) }}</td>
-                <td class="expense-line-attachments-cell">{{ attachment_list(attachments_by_item.get(item.line_key, [])) }}</td>
+                <td class="expense-line-attachments-cell">
+                  {{ attachment_list(attachments_by_item.get(item.line_key, [])) }}
+                  {% if item_receipt_missing %}<span class="status returned">缺收据</span>{% endif %}
+                </td>
               </tr>
             {% else %}
-              <tr><td colspan="4" class="empty">没有报销明细。</td></tr>
+              <tr><td colspan="6" class="empty">没有报销明细。</td></tr>
             {% endfor %}
           </tbody>
-          <tfoot><tr class="report-total"><td colspan="2">合计</td><td data-grid-currency="{{ expense.currency }}">{{ expense.amount|money(expense.currency) }}</td><td></td></tr></tfoot>
+          <tfoot><tr class="report-total"><td colspan="3">合计</td><td data-grid-currency="{{ expense.currency }}">{{ expense.amount|money(expense.currency) }}</td><td></td><td></td></tr></tfoot>
         </table>
       </section>
       {% if unassigned_attachments %}
@@ -272,6 +298,8 @@
   <!-- ───────────────────────────────── SummaryBar ───────────────────────── -->
   <footer class="erp-summary">
     {{ summary_item('报销总额', expense.amount|money(expense.currency), 'muted') }}
+    {{ summary_item('员工应付', (expense.employee_amount if expense.employee_amount is not none else expense.amount)|money(expense.currency), 'warn' if expense.payout_status == 'pending' else 'muted') }}
+    {{ summary_item('公司已付', (expense.company_amount or 0)|money(expense.currency), 'muted') }}
     {{ summary_item('明细条数', items|length, 'muted') }}
     {{ summary_item('流程状态', labels[expense.status], 'muted') }}
     {{ summary_item('付款状态', expense_payout_labels[expense.payout_status], 'warn' if expense.payout_status != 'paid' else 'pos') }}

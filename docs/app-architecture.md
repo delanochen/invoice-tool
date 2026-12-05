@@ -195,18 +195,40 @@ line-range inventory at the end of this document gives a non-overlapping view.
 ### Expenses
 
 - Routes: create/edit/detail/approve/return/delete; duplicate review; attachment
-  preview/download/delete/transfer; interpretation and AI review.
+  preview/download/delete/transfer; interpretation and AI review; corporate
+  card registry (`corporate_cards.py`); funding-source report
+  (`expense_funding_report.py`).
 - Tables: `expenses`, `expense_items`, `expense_attachments`,
   `expense_save_tokens`, `expense_duplicate_checks`,
   `expense_attachment_interpretations`, `expense_ai_reviews`, `projects`,
-  `users`, `service_orders`, `employee_payment_orders`.
+  `users`, `service_orders`, `employee_payment_orders`, `corporate_cards`.
 - Templates/static: `expense_form.html`, `expense_detail.html`,
-  `expense_processing.html`, `expense_query.html`; `expense-form.js`,
+  `expense_processing.html`, `expense_query.html`, `corporate_cards.html`,
+  `expense_funding_report.html`; `expense-form.js`,
   `expense-sources.js`, attachment preview/download assets.
 - External modules: `ai_interpretation`, `ai_review` and workers.
 - Cross-domain calls: approval creates/reopens an employee payment order;
   reset/delete cancels that order; selected approved items feed settlement;
   attachments can be copied to settlement and invoice outputs.
+
+#### Expense funding sources (migration 0330, v0.1.626/0.1.627)
+
+- `expense_items.funding_source` is `employee` (default/legacy), `company_card`
+  or `company_direct`. Company-card rows reference `corporate_cards.id` and
+  carry `external_payee` for direct-pay rows; `validate_line` in
+  `invoice_tool/employee_expenses/funding.py` enforces holder and payee rules.
+- `expenses.default_funding_source`, `expenses.employee_amount` and
+  `expenses.company_amount` mirror the item split. `funding.split_amounts`
+  computes them with Decimal arithmetic on every save.
+- **Payout orders only contain employee-funded rows**: `gross_amount` on
+  `employee_payment_orders` and the ER tax components sum
+  `coalesce(employee_amount, amount)` over employee rows only. A fully
+  company-paid expense gets `payout_status = 'not_required'` and no payment
+  order. "Pending amount" everywhere (dashboard metrics, processing queue,
+  query totals) uses the employee-only口径.
+- Legacy rows (columns NULL) keep the old behaviour via the `coalesce`
+  fallback; the 0330 migration backfills `employee_amount = amount,
+  company_amount = 0` for existing rows.
 
 ### Customer reimbursement/settlement
 
@@ -1214,6 +1236,25 @@ event. Components remain unchanged. test_employee_finance.py now locates this mo
 Checks: test_expense_reset_module_contract.py uses actual ER records to verify guards, repeated
 reset and snapshot preservation. At this commit scripts/check_expense_reset_structure.py
 normalizes only the explicit payment adapter call difference against 6510dc8.
+
+
+### Employee expense funding sources and corporate cards (2026-12-05, v0.1.626-0.1.627)
+
+Migration 0330 adds `corporate_cards`, per-item funding columns and header
+split columns (see "Expense funding sources" above). Two releases follow the
+two-step discipline: 0.1.626 ships the migration only; 0.1.627 ships the code.
+Pure logic lives in `invoice_tool/employee_expenses/funding.py` (normalization,
+Decimal item split, line validation, receipt requirement at 75.00). Route
+modules gained funding parameters at registration: write routes resolve
+`normalized_role` and `validate_expense_items_funding`, query routes take
+`is_lodging_project_name`. `employee_finance.py` rebuilds the payout order
+from item rows: employee-only gross, `not_required` payout status for fully
+company-paid expenses, and amount guards on uncancel. New route modules
+`corporate_cards.py` and `expense_funding_report.py` register under the
+finance menu; permissions come from `action_catalog.py` and
+`policy_helpers.py`. Checks: `test_expense_funding.py` (21 cases), updated
+contract tests for forms/write/query/cancel, migration contract in
+`test_postgresql_schema_upgrade.py::Migration0330FundingSourceContractTests`.
 
 
 ### Invoice forms (ten-round series 1/10)

@@ -137,6 +137,9 @@
                 <tr><td><strong class="translatable-text">{{ order.payment_number }} 小计</strong></td><td></td><td><strong>{{ order.net_amount|money }}</strong></td></tr>
               </tbody>
             </table>
+            {% if order.company_paid_split and order.company_paid_split.company_total %}
+            <p class="erp-filter-note muted translatable-text">公司已付（不在本次付款内）：{% if order.company_paid_split.company_card %}公司卡 {{ order.company_paid_split.company_card|money }}{% endif %}{% if order.company_paid_split.company_direct %}{% if order.company_paid_split.company_card %} / {% endif %}公司直付 {{ order.company_paid_split.company_direct|money }}{% endif %}</p>
+            {% endif %}
           {% elif order.expense %}
             <p class="erp-filter-note">报销明细不可用，仅显示付款单金额。</p>
             <p class="statement-block-title"><strong>金额</strong><span>{{ order.net_amount|money }}</span></p>

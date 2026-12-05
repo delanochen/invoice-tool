@@ -1394,6 +1394,7 @@ th { color: var(--muted); font-size: 13px; font-weight: 700; }
 .status.approved { background: #ecfdf3; color: var(--ok); }
 .status.pending { background: #fff7e6; color: #9a6700; }
 .status.paid { background: #ecfdf3; color: var(--ok); }
+.status.not_required { background: #eff8ff; color: var(--blue); }
 .status.void { background: #fff4ed; color: var(--warn); }
 .status.posted { background: #ecfdf3; color: var(--ok); }
 .status.reversed { background: #fff4ed; color: var(--warn); }

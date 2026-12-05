@@ -197,3 +197,54 @@ def expense_duplicate_checks(expense_id, *, db):
         """,
         (expense_id,),
     ).fetchall()
+
+
+def expense_funding_soft_duplicates(expense_id, *, db):
+    """同工单 + 同金额 + 同费用类别 的未作废报销软提示（§5.8）。
+
+    公司卡场景常见"同一笔既被员工报了又被刷卡"。只提示不阻止提交；
+    不改现有 run_expense_duplicate_checks / expense_duplicate_checks 的
+    返回结构（模块契约测试逐字对比）。
+    """
+    expense = db().execute(
+        "select service_order_id, beneficiary_id, coalesce(beneficiary_id, created_by) as employee_id"
+        " from expenses where id = ?",
+        (expense_id,),
+    ).fetchone()
+    if not expense:
+        return []
+    items = db().execute(
+        """select expense_items.amount, coalesce(projects.name, expense_items.project) as category_name
+           from expense_items
+           left join projects on projects.id = expense_items.project_id
+           where expense_items.expense_id = ?""",
+        (expense_id,),
+    ).fetchall()
+    matches = []
+    for item in items:
+        amount = round(float(item["amount"] or 0), 2)
+        rows = db().execute(
+            """
+            select expenses.id, expenses.expense_number, expenses.status,
+                   expenses.expense_date, service_orders.order_number,
+                   coalesce(projects.name, expense_items.project) as category_name
+            from expense_items
+            join expenses on expenses.id = expense_items.expense_id
+            join service_orders on service_orders.id = expenses.service_order_id
+            left join projects on projects.id = expense_items.project_id
+            where expenses.service_order_id = ?
+              and expenses.status not in ('draft', 'cancelled')
+              and expenses.id != ?
+              and coalesce(expense_items.funding_source, 'employee') = 'employee'
+              and abs(expense_items.amount - ?) < 0.005
+              and coalesce(projects.name, expense_items.project) = ?
+            order by expenses.id desc
+            limit 5
+            """,
+            (expense["service_order_id"], expense_id, amount, item["category_name"]),
+        ).fetchall()
+        for row in rows:
+            key = (row["id"], row["category_name"])
+            if key not in {(m["id"], m["category_name"]) for m in matches}:
+                matches.append(dict(row))
+    return matches

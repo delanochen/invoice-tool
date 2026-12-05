@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+{% block title %}报销资金来源报表 - 发票工具{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='erp-ui.css', v=app_version) }}">{% endblock %}
+{% block content %}
+<div class="erp-app">
+  <header class="erp-toolbar no-print">
+    <div class="erp-toolbar-title">报销资金来源报表<small>成本合计 = 员工垫付 + 公司信用卡 + 公司直付（只读 approved 明细）</small></div>
+    <span class="erp-badge">{{ items|length }} 行</span>
+    <span class="erp-toolbar-spacer"></span>
+    <div class="erp-toolbar-group">
+      <a class="erp-btn" href="{{ url_for('expense_funding_report_csv', month=month, beneficiary_name=beneficiary_name, funding_source=funding_source) }}">导出 CSV</a>
+    </div>
+  </header>
+  <div class="erp-body">
+    <form class="erp-filter no-print" method="get" data-erp-filter>
+      <label class="erp-field">费用月份
+        <select name="month">
+          <option value="">全部月份</option>
+          {% for value in months %}<option value="{{ value }}" {% if month == value %}selected{% endif %}>{{ value }}</option>{% endfor %}
+        </select>
+      </label>
+      <label class="erp-field">归属员工
+        <select name="beneficiary_name">
+          <option value="">全部人员</option>
+          {% for name in beneficiary_names %}<option value="{{ name }}" {% if beneficiary_name == name %}selected{% endif %}>{{ name }}</option>{% endfor %}
+        </select>
+      </label>
+      <label class="erp-field">付款方式
+        <select name="funding_source">
+          <option value="">全部</option>
+          {% for value, label in funding_labels.items() %}
+            <option value="{{ value }}" {% if funding_source == value %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <p class="erp-filter-note">只统计已审核通过的明细行；工单成本口径包含全部资金来源。</p>
+    </form>
+
+    <section class="erp-panel active">
+      <div class="erp-grid-wrap">
+        <table class="list-table erp-grid" data-grid-height="100%">
+          <thead><tr>
+            <th>费用月份</th><th>报销单</th><th>工单</th><th>归属员工</th><th>费用类别</th>
+            <th>付款方式</th><th>公司卡 / 付款对象</th><th class="num">金额</th><th>凭证</th>
+          </tr></thead>
+          <tbody>
+            {% for item in items %}
+              <tr>
+                <td>{{ item.expense_date[:7] }}</td>
+                <td><a href="{{ url_for('expense_detail', expense_id=item.expense_id) }}">{{ item.expense_number }}</a></td>
+                <td>{{ item.order_number }}</td>
+                <td>{{ item.beneficiary_name or '—' }}</td>
+                <td>{{ item.category_name }}</td>
+                <td>{{ funding_labels.get(item.funding_source, item.funding_source) }}</td>
+                <td>
+                  {% if item.funding_source == 'company_card' %}{{ item.card_nickname or '' }}{% if item.card_nickname %} ••{{ item.card_last4 }}{% endif %}
+                  {% elif item.funding_source == 'company_direct' %}{{ item.external_payee }}
+                  {% else %}—{% endif %}
+                </td>
+                <td class="num">{{ '%.2f'|format(item.amount_decimal) }}</td>
+                <td>
+                  {% if item.receipt_overdue %}<span class="status returned">缺凭证·逾期</span>
+                  {% elif item.receipt_missing %}<span class="status pending">缺凭证</span>
+                  {% else %}<span class="status approved">已有</span>{% endif %}
+                </td>
+              </tr>
+            {% else %}
+              <tr><td colspan="9" class="empty">没有符合条件的记录。</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="erp-panel">
+      <div class="panel-title"><h2>凭证逾期（{{ overdue_days }} 天）</h2><span class="erp-badge">{{ overdue_items|length }} 行</span></div>
+      <p class="muted-line">公司卡/公司直付的行，审核通过日 起 {{ overdue_days }} 天仍缺凭证会出现在这里。仅告警：不阻止流程、不改变税务分类、不转工资。</p>
+      <div class="erp-grid-wrap">
+        <table class="list-table">
+          <thead><tr><th>报销单</th><th>费用类别</th><th>付款方式</th><th class="num">金额</th><th>审核时间</th></tr></thead>
+          <tbody>
+            {% for item in overdue_items %}
+              <tr>
+                <td>{{ item.expense_number }}</td>
+                <td>{{ item.category_name }}</td>
+                <td>{{ funding_labels.get(item.funding_source, item.funding_source) }}</td>
+                <td class="num">{{ '%.2f'|format(item.amount_decimal) }}</td>
+                <td>{{ item.reviewed_at }}</td>
+              </tr>
+            {% else %}
+              <tr><td colspan="5" class="empty">没有逾期缺凭证的记录。</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <footer class="erp-summary">
+    {{ summary_item('工单成本合计', '%.2f'|format(totals.cost_total), 'muted') }}
+    {{ summary_item('员工垫付', '%.2f'|format(totals.employee_payable), 'warn') }}
+    {{ summary_item('公司信用卡', '%.2f'|format(totals.company_card), 'muted') }}
+    {{ summary_item('公司直付', '%.2f'|format(totals.company_direct), 'muted') }}
+    {{ summary_item('缺凭证行', totals.receipt_missing_count, 'warn') }}
+  </footer>
+  <footer class="erp-status">
+    <span>月份 <b>{{ month or '不限' }}</b></span><span class="sep"></span>
+    <span>员工 <b>{{ beneficiary_name or '全部' }}</b></span><span class="sep"></span>
+    <span>付款方式 <b>{{ funding_labels.get(funding_source, '全部') if funding_source else '全部' }}</b></span>
+  </footer>
+</div>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='erp-report.js', v=app_version) }}"></script>{% endblock %}

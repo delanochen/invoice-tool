@@ -107,10 +107,10 @@
         {% set ai_assistant_endpoints = ["ai_assistant", "ai_assistant_chat"] %}
         {% set utility_endpoints = ["ai_daily_report_drafts_page", "ai_daily_report_draft_detail_page", "travel_tools_page", "knowledge_base", "preview_knowledge_document", "download_knowledge_document", "edit_knowledge_document", "upload_knowledge_document_version", "preview_knowledge_document_version", "download_knowledge_document_version", "delete_knowledge_document", "ai_assistant", "ai_assistant_chat", "database_console", "order_data_transfer", "airbnb_receipt_page"] %}
         {% set invoice_create_endpoints = ["new_invoice", "edit_invoice"] %}
-        {% set report_endpoints = ["invoices", "invoice_query", "buyer_query", "service_order_query", "service_report_query", "customer_reimbursement_query", "profitability_report", "expense_query", "audit_log_report", "user_certificate_query"] %}
+        {% set report_endpoints = ["invoices", "invoice_query", "buyer_query", "service_order_query", "service_report_query", "customer_reimbursement_query", "profitability_report", "expense_query", "expense_funding_report", "expense_funding_report_csv", "audit_log_report", "user_certificate_query"] %}
         {% set payroll_endpoints = ["labor_hours_report", "payroll_report", "payroll_detail_report", "payroll_calendar", "employee_grades", "payroll_subsidies", "employee_payments", "employee_payment_detail"] %}
         {% set payroll_parameter_endpoints = ["employee_grades", "payroll_subsidies"] %}
-        {% set finance_endpoints = ["finance_overview", "bank_accounts", "bank_transactions", "employee_advances", "employee_ledger", "payment_batches", "payment_batch_detail", "bank_reconciliation", "accounting_vouchers", "accounting_voucher_detail", "accounting_receipts", "accounting_prepayment_apply", "accounting_periods", "accounting_opening_balances", "accounting_trial_balance", "accounting_income_statement", "accounting_balance_sheet", "accounting_receivable_aging", "accounting_customer_statement", "accounting_sales_tax_liability", "accounting_account_ledger", "tax_review", "tax_review_component", "save_tax_review", "annual_tax_summary", "annual_tax_summary_components", "annual_tax_summary_export", "cpa_workpaper", "cpa_workpaper_export", "policy_decisions", "policy_decisions_export"] %}
+        {% set finance_endpoints = ["finance_overview", "bank_accounts", "bank_transactions", "employee_advances", "employee_ledger", "corporate_cards", "payment_batches", "payment_batch_detail", "bank_reconciliation", "accounting_vouchers", "accounting_voucher_detail", "accounting_receipts", "accounting_prepayment_apply", "accounting_periods", "accounting_opening_balances", "accounting_trial_balance", "accounting_income_statement", "accounting_balance_sheet", "accounting_receivable_aging", "accounting_customer_statement", "accounting_sales_tax_liability", "accounting_account_ledger", "tax_review", "tax_review_component", "save_tax_review", "annual_tax_summary", "annual_tax_summary_components", "annual_tax_summary_export", "cpa_workpaper", "cpa_workpaper_export", "policy_decisions", "policy_decisions_export"] %}
         {% set asset_endpoints = ["assets", "asset_detail"] %}
         {% set basic_data_endpoints = ["clients", "owners", "manufacturers", "buyers", "work_order_types", "projects", "countries", "company_info", "users", "new_user", "edit_user"] %}
         {% set system_config_endpoints = ["payment_terms", "edit_payment_term", "toggle_payment_term", "recalculate_payment_term_invoices", "system_settings", "menu_permissions", "release_notes"] %}
@@ -204,6 +204,7 @@
                 {% if has_menu_permission("buyer_query") %}{{ nav_link("buyer_query", "站点查询", icon="buyer") }}{% endif %}
                 {% if has_menu_permission("service_order_query") %}{{ nav_link("service_order_query", "工单查询", icon="order") }}{% endif %}
                 {% if has_menu_permission("expense_query") %}{{ nav_link("expense_query", "报销明细查询", icon="receipt") }}{% endif %}
+                {% if normalized_role() in ["admin", "manager", "finance"] %}{{ nav_link("expense_funding_report", "报销资金来源", icon="profit") }}{% endif %}
                 {% if has_menu_permission("audit_log_report") and can_view_audit_logs() %}
                   {{ nav_link("audit_log_report", "操作日志", icon="audit") }}
                 {% endif %}
@@ -249,6 +250,7 @@
             or (has_menu_permission("bank_transactions") and has_action_permission("bank_transactions", "view"))
             or (has_menu_permission("employee_advances") and has_action_permission("employee_advances", "view"))
             or (has_menu_permission("employee_ledger") and has_action_permission("employee_ledger", "view"))
+            or (has_menu_permission("corporate_cards") and has_action_permission("corporate_cards", "view"))
             or (has_menu_permission("payment_batches") and has_action_permission("employee_payments", "view"))
             or (has_menu_permission("bank_reconciliation") and has_action_permission("bank_reconciliation", "view"))
             or (has_menu_permission("accounting_vouchers") and has_action_permission("accounting_vouchers", "view"))
@@ -267,6 +269,7 @@
                 {% if has_menu_permission("bank_transactions") and has_action_permission("bank_transactions", "view") %}{{ nav_link("bank_transactions", "银行流水", icon="table") }}{% endif %}
                 {% if has_menu_permission("employee_advances") and has_action_permission("employee_advances", "view") %}{{ nav_link("employee_advances", "员工借款", icon="receipt") }}{% endif %}
                 {% if has_menu_permission("employee_ledger") and has_action_permission("employee_ledger", "view") %}{{ nav_link("employee_ledger", "员工往来账", icon="user") }}{% endif %}
+                {% if has_menu_permission("corporate_cards") and has_action_permission("corporate_cards", "view") %}{{ nav_link("corporate_cards", "公司卡", icon="company") }}{% endif %}
                 {# 付款批次沿用「员工付款单」的动作权限：它本身就是付款单的合并发放形态，
                    不新增权限资源（新增资源要动默认权限组的迁移）。 #}
                 {% if has_menu_permission("payment_batches") and has_action_permission("employee_payments", "view") %}{{ nav_link("payment_batches", "付款批次", endpoints=["payment_batches", "payment_batch_detail"], icon="receipt") }}{% endif %}

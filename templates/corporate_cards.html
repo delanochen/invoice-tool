@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+{% block title %}公司卡 - 发票工具{% endblock %}
+{% block content %}
+<div class="erp-app">
+  <header class="erp-toolbar no-print">
+    <div class="erp-toolbar-title">公司卡<small>财务管理 · 公司信用卡档案（仅存末四位，请勿输入完整卡号）</small></div>
+    <span class="erp-badge">{{ cards|length }} 张</span>
+    <span class="erp-toolbar-spacer"></span>
+    {% if has_action_permission('corporate_cards','create') %}
+    <div class="erp-toolbar-group"><button class="erp-btn primary" type="button" data-dialog-open="newCorporateCard">新增公司卡</button></div>
+    {% endif %}
+  </header>
+  <div class="erp-body">
+    <section class="erp-panel active" data-erp-panel="list">
+      <div class="erp-grid-wrap">
+        <table class="list-table erp-grid" data-grid-height="100%">
+          <thead><tr><th>昵称</th><th>发卡行</th><th>末四位</th><th>持卡人</th><th>账单日</th><th>还款日</th><th>状态</th><th>备注</th><th>操作</th></tr></thead>
+          <tbody>
+            {% for card in cards %}
+              <tr>
+                <td>{{ card.nickname }}</td>
+                <td>{{ card.issuer or '—' }}</td>
+                <td><strong>••{{ card.last4 }}</strong></td>
+                <td>{{ card.holder_name }}</td>
+                <td>{{ card.statement_day or '—' }}</td>
+                <td>{{ card.due_day or '—' }}</td>
+                <td><span class="status {{ 'approved' if card.is_active else 'cancelled' }}">{{ '有效' if card.is_active else '已停用' }}</span></td>
+                <td>{{ card.notes or '—' }}</td>
+                <td>
+                  <div class="row-actions">
+                    {% if has_action_permission('corporate_cards','edit') %}
+                      <button class="small" type="button" data-dialog-open="editCard{{ card.id }}">编辑</button>
+                      <form method="post" action="{{ url_for('toggle_corporate_card', card_id=card.id) }}">
+                        <input type="hidden" name="is_active" value="{{ '0' if card.is_active else '1' }}">
+                        <button class="{{ 'danger' if card.is_active else 'small' }}" type="submit">{{ '停用' if card.is_active else '启用' }}</button>
+                      </form>
+                    {% else %}
+                      <span class="muted-line">只读</span>
+                    {% endif %}
+                  </div>
+                </td>
+              </tr>
+            {% else %}
+              <tr><td colspan="9" class="empty">还没有公司卡档案，请点击「新增公司卡」建立第一张卡。</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+  <footer class="erp-summary">{{ summary_item('卡片数', cards|length, 'muted') }}{{ summary_item('有效卡', cards|selectattr('is_active')|list|length, 'pos') }}</footer>
+  <footer class="erp-status"><span>公司卡只在报销明细行引用；停用卡片不影响已有明细行的展示。系统不保存完整卡号或 CVV。</span></footer>
+</div>
+
+{% if has_action_permission('corporate_cards','create') %}
+<dialog id="newCorporateCard" class="modal-dialog">
+  <form method="post" action="{{ url_for('create_corporate_card') }}" class="form-stack">
+    <div class="dialog-header"><h2>新增公司卡</h2><button class="small" data-dialog-close type="button">关闭</button></div>
+    <div class="form-grid two-columns">
+      <label>卡片昵称 <input name="nickname" required maxlength="80"></label>
+      <label>发卡行 <input name="issuer" maxlength="80" placeholder="如 Chase / Amex"></label>
+      <label>末四位（4 位数字） <input name="last4" pattern="[0-9]{4}" maxlength="4" required></label>
+      <label>持卡人
+        <select name="holder_user_id" required>
+          <option value="">请选择持卡人</option>
+          {% for person in holders %}<option value="{{ person.id }}">{{ person.name }}</option>{% endfor %}
+        </select>
+      </label>
+      <label>账单日（1-31，可选） <input type="number" name="statement_day" min="1" max="31"></label>
+      <label>还款日（1-31，可选） <input type="number" name="due_day" min="1" max="31"></label>
+      <label class="full-span">备注 <input name="notes" maxlength="200"></label>
+    </div>
+    <p class="muted-line">请勿输入完整卡号或 CVV；系统只保存末四位用于对账标识。</p>
+    <div class="form-actions"><button class="primary">保存公司卡</button></div>
+  </form>
+</dialog>
+{% endif %}
+
+{% if has_action_permission('corporate_cards','edit') %}
+{% for card in cards %}
+<dialog id="editCard{{ card.id }}" class="modal-dialog">
+  <form method="post" action="{{ url_for('update_corporate_card', card_id=card.id) }}" class="form-stack">
+    <div class="dialog-header"><h2>编辑公司卡 · {{ card.nickname }}</h2><button class="small" data-dialog-close type="button">关闭</button></div>
+    <div class="form-grid two-columns">
+      <label>卡片昵称 <input name="nickname" value="{{ card.nickname }}" required maxlength="80"></label>
+      <label>发卡行 <input name="issuer" value="{{ card.issuer }}" maxlength="80"></label>
+      <label>末四位（4 位数字） <input name="last4" value="{{ card.last4 }}" pattern="[0-9]{4}" maxlength="4" required></label>
+      <label>持卡人
+        <select name="holder_user_id" required>
+          {% for person in holders %}<option value="{{ person.id }}" {% if person.id == card.holder_user_id %}selected{% endif %}>{{ person.name }}</option>{% endfor %}
+        </select>
+      </label>
+      <label>账单日（1-31，可选） <input type="number" name="statement_day" value="{{ card.statement_day or '' }}" min="1" max="31"></label>
+      <label>还款日（1-31，可选） <input type="number" name="due_day" value="{{ card.due_day or '' }}" min="1" max="31"></label>
+      <label class="full-span">备注 <input name="notes" value="{{ card.notes }}" maxlength="200"></label>
+    </div>
+    <p class="muted-line">请勿输入完整卡号或 CVV；系统只保存末四位用于对账标识。</p>
+    <div class="form-actions"><button class="primary">保存修改</button></div>
+  </form>
+</dialog>
+{% endfor %}
+{% endif %}
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='modal-forms.js', v=app_version) }}"></script><script src="{{ url_for('static', filename='erp-report.js', v=app_version) }}"></script>{% endblock %}

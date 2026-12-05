@@ -52,7 +52,7 @@
             <thead>
               <tr>
                 <th>报销编号</th><th>工单</th><th>日期</th><th>报销归属员工</th><th>提交人</th><th>金额</th>
-                <th>流程状态</th><th>付款状态</th><th>付款操作人</th><th>付款时间</th>
+                <th>员工应付</th><th>公司已付</th><th>流程状态</th><th>付款状态</th><th>付款操作人</th><th>付款时间</th>
               </tr>
             </thead>
             <tbody>
@@ -70,13 +70,15 @@
                   <td>{{ row.beneficiary_name or row.creator_name or "Unknown" }}</td>
                   <td>{{ row.creator_name or "Unknown" }}</td>
                   <td data-grid-currency="{{ row.currency }}">{{ row.amount|money(row.currency) }}</td>
+                  <td data-grid-currency="{{ row.currency }}">{{ (row.employee_amount if row.employee_amount is not none else row.amount)|money(row.currency) }}</td>
+                  <td data-grid-currency="{{ row.currency }}">{{ (row.company_amount or 0)|money(row.currency) }}</td>
                   <td><span class="status {{ row.status }}">{{ expense_labels[row.status] }}</span></td>
                   <td><span class="status {{ row.payout_status }}">{{ payout_labels[row.payout_status] }}</span></td>
                   <td>{{ row.reimbursed_by_name or "-" }}</td>
                   <td>{{ row.reimbursed_at|local_datetime if row.reimbursed_at else "-" }}</td>
                 </tr>
               {% else %}
-                <tr><td colspan="10" class="empty">没有符合条件的报销。</td></tr>
+                <tr><td colspan="12" class="empty">没有符合条件的报销。</td></tr>
               {% endfor %}
             </tbody>
           </table>

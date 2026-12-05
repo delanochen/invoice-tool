@@ -2,6 +2,9 @@
 import secrets
 from flask import abort, g, flash, redirect, render_template, request, url_for
 
+from invoice_tool.employee_expenses import funding
+from invoice_tool.employee_expenses.duplicates import expense_funding_soft_duplicates
+
 
 def register_expense_write_routes(app, *,
     resolve_EXPENSE_STATUS_LABELS,
@@ -27,6 +30,7 @@ def register_expense_write_routes(app, *,
     login_required,
     money,
     next_expense_number,
+    normalized_role,
     notify_role,
     now,
     posted_expense_beneficiary,
@@ -37,7 +41,12 @@ def register_expense_write_routes(app, *,
     save_expense_items,
     save_expense_uploads,
     sync_expense_attachments_to_settlement,
+    validate_expense_items_funding,
 ):
+    def _actor_can_override_card_holder():
+        # admin/finance 代提交时可代选任意持有人有效的卡（决策 D6）。
+        return normalized_role() in {"admin", "finance"}
+
     @login_required
     def new_expense(order_id):
         if not can_create_expense():
@@ -70,10 +79,20 @@ def register_expense_write_routes(app, *,
                 if submit_for_review and not business_purpose:
                     raise ValueError("请填写业务用途后再提交报销。")
                 beneficiary = posted_expense_beneficiary()
-                fixed_price_reason = employee_expense_block_reason(db(), order_id, beneficiary["id"])
-                if fixed_price_reason:
-                    raise ValueError(fixed_price_reason)
                 item_rows = expense_items_from_form()
+                # 资金来源校验先于金额拆分：卡/付款对象不合法直接拒绝保存。
+                validate_expense_items_funding(
+                    item_rows,
+                    beneficiary_id=beneficiary["id"],
+                    actor_can_override_holder=_actor_can_override_card_holder(),
+                )
+                funding_split = funding.split_amounts(item_rows)
+                # 一口价包干的是员工垫付：只拦含员工行的单；纯公司卡/直付行放行（决策 D9）。
+                if funding_split["employee"] > 0:
+                    fixed_price_reason = employee_expense_block_reason(db(), order_id, beneficiary["id"])
+                    if fixed_price_reason:
+                        raise ValueError(fixed_price_reason)
+                default_funding_source = funding.normalize_funding(request.form.get("default_funding_source"))
                 total_amount = sum(item["amount"] for item in item_rows)
                 project_names = ", ".join(dict.fromkeys(item["project"]["name"] for item in item_rows))
                 first_project = item_rows[0]["project"]
@@ -82,8 +101,9 @@ def register_expense_write_routes(app, *,
                     """
                     insert into expenses (
                         service_order_id, expense_number, project_id, project, expense_date, amount, currency,
-                        description, status, created_by, created_at, updated_at, beneficiary_id, business_purpose
-                    ) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        description, status, created_by, created_at, updated_at, beneficiary_id, business_purpose,
+                        default_funding_source, employee_amount, company_amount
+                    ) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
                         order_id,
@@ -100,6 +120,9 @@ def register_expense_write_routes(app, *,
                         now(),
                         beneficiary["id"],
                         business_purpose,
+                        default_funding_source,
+                        float(funding_split["employee"]),
+                        float(funding_split["company"]),
                     ),
                 )
                 expense_id = cursor.lastrowid
@@ -162,6 +185,8 @@ def register_expense_write_routes(app, *,
             beneficiaries=expense_beneficiary_options(),
             form_items=[],
             expense_projects=expense_projects,
+            corporate_cards=_active_corporate_cards(),
+            card_holder_override=_actor_can_override_card_holder(),
             is_edit=False,
             attachments=[],
             attachments_by_item={},
@@ -201,12 +226,21 @@ def register_expense_write_routes(app, *,
                 if submit_for_review and not business_purpose:
                     raise ValueError("请填写业务用途后再提交报销。")
                 beneficiary = posted_expense_beneficiary(expense)
-                fixed_price_reason = employee_expense_block_reason(
-                    db(), order["id"], beneficiary["id"]
-                )
-                if fixed_price_reason:
-                    raise ValueError(fixed_price_reason)
                 item_rows = expense_items_from_form(expense_id)
+                validate_expense_items_funding(
+                    item_rows,
+                    beneficiary_id=beneficiary["id"],
+                    actor_can_override_holder=_actor_can_override_card_holder(),
+                )
+                funding_split = funding.split_amounts(item_rows)
+                # 一口价包干的是员工垫付：只拦含员工行的单（决策 D9）。
+                if funding_split["employee"] > 0:
+                    fixed_price_reason = employee_expense_block_reason(
+                        db(), order["id"], beneficiary["id"]
+                    )
+                    if fixed_price_reason:
+                        raise ValueError(fixed_price_reason)
+                default_funding_source = funding.normalize_funding(request.form.get("default_funding_source"))
                 total_amount = sum(item["amount"] for item in item_rows)
                 project_names = ", ".join(dict.fromkeys(item["project"]["name"] for item in item_rows))
                 first_project = item_rows[0]["project"]
@@ -214,7 +248,8 @@ def register_expense_write_routes(app, *,
                     """
                     update expenses
                     set project_id = ?, project = ?, expense_date = ?, amount = ?, currency = ?, description = ?,
-                        status = ?, return_reason = null, updated_at = ?, beneficiary_id = ?, business_purpose = ?
+                        status = ?, return_reason = null, updated_at = ?, beneficiary_id = ?, business_purpose = ?,
+                        default_funding_source = ?, employee_amount = ?, company_amount = ?
                     where id = ?
                     """,
                     (
@@ -228,6 +263,9 @@ def register_expense_write_routes(app, *,
                         now(),
                         beneficiary["id"],
                         business_purpose,
+                        default_funding_source,
+                        float(funding_split["employee"]),
+                        float(funding_split["company"]),
                         expense_id,
                     ),
                 )
@@ -288,12 +326,22 @@ def register_expense_write_routes(app, *,
             beneficiaries=expense_beneficiary_options(expense),
             form_items=expense_items(expense_id),
             expense_projects=expense_projects,
+            corporate_cards=_active_corporate_cards(),
+            card_holder_override=_actor_can_override_card_holder(),
             is_edit=True,
             attachments=attachments,
             attachments_by_item=attachments_by_item,
             transfer_reimbursement=latest_customer_reimbursement(order["id"]),
             save_token=secrets.token_urlsafe(24),
         )
+
+
+    def _active_corporate_cards():
+        # 仅有效卡进表单选项；停用卡不影响已有行展示（决策见 §3.1）。
+        return db().execute(
+            "select id, nickname, last4, holder_user_id from corporate_cards"
+            " where is_active = true order by nickname"
+        ).fetchall()
 
 
     @login_required
@@ -331,11 +379,16 @@ def register_expense_write_routes(app, *,
                     attachment_ids,
                 ).fetchall()
             }
+        # 同工单 + 同金额 + 同费用类别 软提示（§5.8）：只提示不阻止，审核人可见。
+        funding_soft_duplicates = []
+        if expense["status"] in {"draft", "submitted", "returned"} or normalized_role() in {"admin", "manager", "finance"}:
+            funding_soft_duplicates = expense_funding_soft_duplicates(expense_id, db=db)
         return render_template(
             "expense_detail.html",
             order=order,
             expense=expense,
             items=expense_items(expense_id),
+            funding_soft_duplicates=funding_soft_duplicates,
             creator=creator,
             beneficiary=db().execute("select name from users where id = ?", (expense_beneficiary_id(expense),)).fetchone(),
             reviewer=reviewer,

@@ -41,6 +41,8 @@ from invoice_tool.employee_expenses.expense_cancel_routes import register_expens
 from invoice_tool.employee_expenses.expense_delete_routes import register_expense_delete_routes
 from invoice_tool.employee_expenses.expense_query_routes import register_expense_query_routes
 from invoice_tool.employee_expenses.expense_reset_routes import register_expense_reset_routes
+from invoice_tool.employee_expenses.corporate_cards import register_corporate_card_routes
+from invoice_tool.employee_expenses.expense_funding_report import register_expense_funding_report_routes
 from invoice_tool.invoices import forms as _invoice_forms
 from invoice_tool.invoices import tokens as _invoice_tokens
 from invoice_tool.invoices import numbering as _invoice_numbering
@@ -502,6 +504,13 @@ EXPENSE_STATUS_LABELS = _catalog_status_catalog.make_expense_status_labels()
 EXPENSE_PAYOUT_LABELS = {
     "pending": "待付款",
     "paid": "已付款",
+    "not_required": "无需付款",
+}
+
+FUNDING_SOURCE_LABELS = {
+    "employee": "员工垫付",
+    "company_card": "公司信用卡",
+    "company_direct": "公司直付",
 }
 
 CUSTOMER_REIMBURSEMENT_STATUS_LABELS = _catalog_status_catalog.make_customer_reimbursement_status_labels()
@@ -1183,6 +1192,7 @@ app.jinja_env.globals["is_lodging_project_name"] = is_lodging_project_name
 app.jinja_env.globals["lodging_reimbursement_limit"] = lodging_reimbursement_limit
 app.jinja_env.globals["expense_labels"] = EXPENSE_STATUS_LABELS
 app.jinja_env.globals["expense_payout_labels"] = EXPENSE_PAYOUT_LABELS
+app.jinja_env.globals["expense_funding_labels"] = FUNDING_SOURCE_LABELS
 app.jinja_env.globals["customer_reimbursement_labels"] = CUSTOMER_REIMBURSEMENT_STATUS_LABELS
 app.jinja_env.globals["project_type_labels"] = PROJECT_TYPE_LABELS
 app.jinja_env.globals["contract_type_labels"] = CONTRACT_TYPE_LABELS
@@ -3362,6 +3372,7 @@ _expense_query_views = register_expense_query_routes(
     db=lambda *args, **kwargs: db(*args, **kwargs),
     expense_access_filter=lambda *args, **kwargs: expense_access_filter(*args, **kwargs),
     is_internal_user=lambda *args, **kwargs: is_internal_user(*args, **kwargs),
+    is_lodging_project_name=lambda *args, **kwargs: is_lodging_project_name(*args, **kwargs),
     login_required=login_required,
 )
 expense_query = _expense_query_views['expense_query']
@@ -3874,6 +3885,10 @@ def expense_items_from_form(expense_id=None):
     return _expense_forms.expense_items_from_form(expense_id, db=db, is_fuel_project_name=is_fuel_project_name, re=re, request=request, secrets=secrets, to_float=to_float)
 
 
+def validate_expense_items_funding(item_rows, *, beneficiary_id, actor_can_override_holder=False):
+    return _expense_forms.validate_expense_items_funding(item_rows, db=db, beneficiary_id=beneficiary_id, actor_can_override_holder=actor_can_override_holder)
+
+
 def save_expense_items(expense_id, item_rows):
     return _expense_forms.save_expense_items(expense_id, item_rows, db=db, expense_attachment_path=expense_attachment_path, get_expense_attachments=get_expense_attachments, os=os)
 
@@ -3903,6 +3918,7 @@ _expense_write_views = register_expense_write_routes(
     login_required=login_required,
     money=lambda *args, **kwargs: money(*args, **kwargs),
     next_expense_number=lambda *args, **kwargs: next_expense_number(*args, **kwargs),
+    normalized_role=lambda *args, **kwargs: normalized_role(*args, **kwargs),
     notify_role=lambda *args, **kwargs: notify_role(*args, **kwargs),
     now=lambda *args, **kwargs: now(*args, **kwargs),
     posted_expense_beneficiary=lambda *args, **kwargs: posted_expense_beneficiary(*args, **kwargs),
@@ -3913,6 +3929,7 @@ _expense_write_views = register_expense_write_routes(
     save_expense_items=lambda *args, **kwargs: save_expense_items(*args, **kwargs),
     save_expense_uploads=lambda *args, **kwargs: save_expense_uploads(*args, **kwargs),
     sync_expense_attachments_to_settlement=lambda *args, **kwargs: sync_expense_attachments_to_settlement(*args, **kwargs),
+    validate_expense_items_funding=lambda *args, **kwargs: validate_expense_items_funding(*args, **kwargs),
 )
 new_expense = _expense_write_views['new_expense']
 edit_expense = _expense_write_views['edit_expense']
@@ -3955,6 +3972,24 @@ _expense_approval_views = register_expense_approval_routes(
 approve_expense = _expense_approval_views['approve_expense']
 
 
+_corporate_card_views = register_corporate_card_routes(
+    app,
+    db=lambda *args, **kwargs: db(*args, **kwargs),
+    login_required=login_required,
+    log_action=lambda *args, **kwargs: log_action(*args, **kwargs),
+    normalized_role=lambda *args, **kwargs: normalized_role(*args, **kwargs),
+    now=lambda *args, **kwargs: now(*args, **kwargs),
+)
+
+_expense_funding_report_views = register_expense_funding_report_routes(
+    app,
+    db=lambda *args, **kwargs: db(*args, **kwargs),
+    is_internal_user=lambda *args, **kwargs: is_internal_user(*args, **kwargs),
+    is_lodging_project_name=lambda *args, **kwargs: is_lodging_project_name(*args, **kwargs),
+    login_required=login_required,
+    log_action=lambda *args, **kwargs: log_action(*args, **kwargs),
+    now=lambda *args, **kwargs: now(*args, **kwargs),
+)
 
 
 _expense_cancel_views = register_expense_cancel_routes(

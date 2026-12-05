@@ -59,15 +59,23 @@
           </label>
           <label>报销编号 <input value="{{ expense.expense_number }}" readonly></label>
           <label>费用日期 <input type="date" name="expense_date" value="{{ expense.expense_date }}" required></label>
+          <label>默认付款方式
+            <select name="default_funding_source" aria-label="默认付款方式">
+              <option value="employee" {% if expense.default_funding_source != 'company_card' and expense.default_funding_source != 'company_direct' %}selected{% endif %}>员工垫付</option>
+              <option value="company_card" {% if expense.default_funding_source == 'company_card' %}selected{% endif %}>公司信用卡</option>
+              <option value="company_direct" {% if expense.default_funding_source == 'company_direct' %}selected{% endif %}>公司直付</option>
+            </select>
+          </label>
         </div>
         <h2>报销明细</h2>
         <div class="line-table-wrap">
         <table class="list-table line-entry-table">
-          <thead><tr><th>员工报销项目</th><th>金额（USD）</th><th>明细说明</th><th>附件</th><th>操作</th></tr></thead>
+          <thead><tr><th>员工报销项目</th><th>金额（USD）</th><th>付款方式</th><th>明细说明</th><th>附件</th><th>操作</th></tr></thead>
           <tbody id="expenseItems">
           {% set rows = form_items if form_items else [{}] %}
           {% for item in rows %}
             {% set line_key = item.line_key or ('line-' ~ save_token ~ '-' ~ loop.index) %}
+            {% set item_funding = item.funding_source or expense.default_funding_source or 'employee' %}
             <tr class="expense-item-row">
               <td>
                 <input type="hidden" name="item_line_key" value="{{ line_key }}">
@@ -90,6 +98,24 @@
                 <input type="number" step="0.01" min="0.01" name="item_amount" value="{{ item.amount or '' }}" placeholder="金额（USD）" aria-label="金额" required>
                 <small class="lodging-limit-warning" hidden></small>
               </td>
+              <td class="expense-funding-cell">
+                <select name="item_funding_source" aria-label="付款方式" class="expense-funding-select">
+                  <option value="employee" {% if item_funding == 'employee' %}selected{% endif %}>员工垫付</option>
+                  <option value="company_card" {% if item_funding == 'company_card' %}selected{% endif %}>公司信用卡</option>
+                  <option value="company_direct" {% if item_funding == 'company_direct' %}selected{% endif %}>公司直付</option>
+                </select>
+                <label class="expense-card-field" hidden>
+                  <span>公司卡 <em class="required-mark">*</em></span>
+                  <select name="item_card_id" aria-label="公司卡" class="expense-card-select">
+                    <option value="">选择公司卡</option>
+                  </select>
+                </label>
+                <label class="expense-payee-field" hidden>
+                  <span>付款对象 <em class="required-mark">*</em></span>
+                  <input name="item_external_payee" value="{{ item.external_payee or '' }}" placeholder="供应商/旅行社名称" aria-label="付款对象">
+                </label>
+                <small class="expense-receipt-warning muted-line" hidden></small>
+              </td>
               <td><input name="item_description" value="{{ item.description or '' }}" placeholder="明细说明" aria-label="明细说明"></td>
               <td class="expense-line-attachments-cell">
                 {{ attachment_cards(attachments_by_item.get(line_key, [])) }}
@@ -108,6 +134,11 @@
           <button type="button" class="ghost" id="addExpenseItem">添加员工报销项目</button>
           <strong>合计：<span id="expenseTotal">{{ expense.amount or 0 }}</span> USD</strong>
         </div>
+        <p class="muted-line" id="expenseFundingSplit">
+          员工垫付（待报销）：<b id="expenseEmployeeTotal">0.00</b> USD ·
+          公司信用卡：<b id="expenseCardTotal">0.00</b> USD ·
+          公司直付：<b id="expenseDirectTotal">0.00</b> USD
+        </p>
         <input type="hidden" name="currency" value="USD">
         <label>业务用途（Business Purpose） <textarea name="business_purpose" rows="3" placeholder="请说明该费用为何属于公司业务支出，例如对应的工单、现场任务或采购用途。">{{ expense.business_purpose or '' }}</textarea></label>
         <p class="muted-line">草稿可以稍后再填；提交审核前必须填写业务用途。报销单说明只是备注，不能替代业务用途。</p>
@@ -139,6 +170,12 @@
       {% endfor %}
     ];
     window.expenseLodgingLimit = {{ lodging_reimbursement_limit()|tojson }};
+    window.corporateCards = [
+      {% for card in corporate_cards %}
+        {id: "{{ card.id }}", nickname: {{ card.nickname|tojson }}, last4: "{{ card.last4 }}", holderUserId: "{{ card.holder_user_id }}"}{% if not loop.last %},{% endif %}
+      {% endfor %}
+    ];
+    window.expenseCardHolderOverride = {{ "true" if card_holder_override else "false" }};
   </script>
   <script src="{{ url_for('static', filename='expense-form.js', v=app_version) }}"></script>
   <script src="{{ url_for('static', filename='erp-report.js', v=app_version) }}"></script>
