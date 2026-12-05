@@ -251,6 +251,63 @@ class Migration0313IdempotencyContractTests(unittest.TestCase):
         self.assertIn("ON CONFLICT (key) DO UPDATE SET value=excluded.value", self.code)
 
 
+class Migration0330FundingSourceContractTests(unittest.TestCase):
+    """0330（报销资金来源 + 公司卡）必须幂等：快照库/已迁移库重复执行不报错。
+
+    与 0313 契约同一思路：所有 CREATE/ADD COLUMN 必须带 IF NOT EXISTS，
+    约束必须包在 DO 守卫块内，settings 标记用 ON CONFLICT 幂等写入。
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        cls.sql = (
+            PROJECT_ROOT
+            / "migrations"
+            / "postgresql"
+            / "0330-expense-funding-source.sql"
+        ).read_text(encoding="utf-8")
+        cls.code = "\n".join(
+            line for line in cls.sql.splitlines()
+            if not line.lstrip().startswith("--")
+        )
+
+    def test_every_object_creation_is_idempotent(self):
+        for statement in re.findall(
+            r"CREATE (?:TABLE|UNIQUE INDEX|INDEX)[^;]*", self.code
+        ):
+            self.assertIn("IF NOT EXISTS", statement, statement[:80])
+        for statement in re.findall(r"ADD COLUMN[^;]*", self.code):
+            self.assertIn("IF NOT EXISTS", statement, statement[:80])
+
+    def test_constraints_are_guarded_and_additive(self):
+        outside = re.sub(r"DO \$\$.*?\$\$;", "", self.code, flags=re.S)
+        self.assertNotIn("ADD CONSTRAINT", outside)
+        guarded = "\n".join(re.findall(r"DO \$\$.*?\$\$;", self.code, re.S))
+        for constraint in (
+            "expenses_default_funding_source_check",
+            "expense_items_funding_source_check",
+            "expense_items_card_consistency_check",
+            "expense_items_corporate_card_fk",
+        ):
+            self.assertIn(constraint, guarded)
+        self.assertNotIn("DROP ", self.code)
+        self.assertNotIn("NOT VALID", self.code)
+
+    def test_funding_check_values_and_backfill(self):
+        self.assertIn("DEFAULT 'employee'", self.code)
+        self.assertIn("IN ('employee','company_card','company_direct')", self.code)
+        self.assertIn(
+            "SET employee_amount = round(amount::numeric, 2), company_amount = 0",
+            self.code,
+        )
+        self.assertIn("WHERE employee_amount IS NULL AND amount IS NOT NULL", self.code)
+
+    def test_bookkeeping_marker_and_grants_are_idempotent(self):
+        self.assertIn("ON CONFLICT (key) DO NOTHING", self.code)
+        self.assertIn("'postgresql_0330_expense_funding_source'", self.code)
+        self.assertIn("ARRAY['invoice_app', 'invoice_test']", self.code)
+
+
 class NumberedUpgradeScriptWiringTests(unittest.TestCase):
     """Every scripts/upgrade_postgresql_NNNN.py must be accounted for by production deploy.
 

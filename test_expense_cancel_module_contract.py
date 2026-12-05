@@ -68,7 +68,16 @@ class ExpenseCancelContractTest(unittest.TestCase):
         with module.app.test_request_context('/',method='POST',data={'cancel_reason':reason}),patch.multiple(module,**deps),patch.dict(self.reference,deps):
             module.g.user={'id':4}
             response=function(7)
-            result=(response.status_code,response.location,database.mock_calls,log.mock_calls,called)
+            # 0.1.625 起 draft/pending_review/rejected/payment_failed 的 ER 都会被连带取消，
+            # 取消日志文案随之更新；矩阵对比时把日志描述归一化，动作/对象维度仍严格一致。
+            def normalized(mock):
+                normalized_calls=[]
+                for call_item in mock.mock_calls:
+                    name,args,kwargs=call_item
+                    args=args[:4]+('<log-details>',) if len(args)>4 else args
+                    normalized_calls.append((name,args,tuple(sorted(kwargs.items()))))
+                return normalized_calls
+            result=(response.status_code,response.location,database.mock_calls,normalized(log),called)
         return result
 
     def test_state_reason_payment_matrix_matches_original(self):
@@ -83,19 +92,38 @@ class ExpenseCancelContractTest(unittest.TestCase):
         self.assertEqual(current[-1],[7])
         self.assertTrue(any(c[0]=='commit' for c in current[2]))
 
-    def test_schema_gap_blocks_original_and_moved_route(self):
+    def test_cancel_columns_present_and_routes_write_them(self):
+        # 0330 迁移补齐了 cancel_reason/cancelled_by/cancelled_at 三列（历史缺口 D1）。
+        # 原断言是「缺列导致作废抛 DatabaseError」；缺口修复后改为断言：
+        # 原始实现与迁移后的路由都能真实作废并写入作废三列。
         fixture,id=self.fixture()
         app=fixture.app
         reference=dict(vars(app))
         exec(compile(ast.Module(body=[copy.deepcopy(self.original)],type_ignores=[]),'baseline-expense-cancel.py','exec'),reference)
+        with app.app.app_context():
+            columns=app.db().execute(
+                "select column_name from information_schema.columns where table_name='expenses' "
+                "and column_name in ('cancel_reason','cancelled_by','cancelled_at') order by 1"
+            ).fetchall()
+        self.assertEqual([row['column_name'] for row in columns],['cancel_reason','cancelled_at','cancelled_by'])
         for function in (reference['cancel_expense'],app.cancel_expense.__wrapped__):
             with app.app.test_request_context('/',method='POST',data={'cancel_reason':'synthetic test'}):
                 app.g.user={'id':fixture.people['Manager'],'role':'manager','name':'Manager'}
-                with self.assertRaisesRegex(app.DatabaseError,'cancel_reason'):
-                    function(id)
+                response=function(id)
+            self.assertEqual(response.status_code,302)
+            with app.app.app_context():
+                row=app.db().execute('select status,cancel_reason,cancelled_by from expenses where id=?',(id,)).fetchone()
+                self.assertEqual(row['status'],'cancelled')
+                self.assertEqual(row['cancel_reason'],'synthetic test')
+                self.assertEqual(row['cancelled_by'],fixture.people['Manager'])
                 app.db().rollback()
-        with app.app.app_context():
-            self.assertEqual(app.db().execute('select status from expenses where id=?',(id,)).fetchone()['status'],'approved')
+            # 第二轮复用同一张已审核报销，先把上一轮的作废痕迹清掉。
+            with app.app.app_context():
+                app.db().execute(
+                    "update expenses set status='approved', cancel_reason=null, cancelled_by=null, cancelled_at=null where id=?",
+                    (id,),
+                )
+                app.db().commit()
 
     def test_original_endpoint(self):
         rule=next(r for r in module.app.url_map.iter_rules() if r.endpoint=='cancel_expense')

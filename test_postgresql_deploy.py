@@ -108,5 +108,9 @@ python3() {
             trace.index('upgrade_postgresql_0327.py --database invoice'),
             trace.index('upgrade_postgresql_0328.py --database invoice'),
         )
+        self.assertLess(
+            trace.index('upgrade_postgresql_0328.py --database invoice'),
+            trace.index('upgrade_postgresql_0330.py --database invoice'),
+        )
         self.assertNotIn('upgrade_postgresql_0318.py', trace)
         self.assertNotIn('upgrade_postgresql_0319.py', trace)
