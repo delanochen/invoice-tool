@@ -8,9 +8,9 @@
 - `static/erp-buttons.css` is the only source of action-button height, padding, radius, font size and line height. Do not add page-local or inline geometry overrides, including mobile rules. Tabs, map/camera controls and grid widgets keep their own component styles.
 - Run `node --test tests/erp_buttons.test.cjs` before completing button/layout changes or releasing a new management page; verify desktop, mobile and landscape, including links, submit forms, disabled and file-picker controls.
 
-## Shared test server and database
+## Shared test database
 
-- A shared test environment is available on `192.168.7.202`.
+- PostgreSQL for development and integration tests is on `192.168.7.202`.
 - SSH was verified on 2026-09-27 with host name `debian`, port `22`, and user `root`.
 - On this Windows machine, agents may connect non-interactively with:
 

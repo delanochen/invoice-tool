@@ -1,3 +1,11 @@
+## [0.1.625] - 2026-12-05
+
+- 删除已撤掉的测试环境文件：`scripts/ensure_test_tunnel_network.sh`、`scripts/debian-test-deploy.sh`、`scripts/deploy_staging_split_release.py`、`scripts/sanitize_test_database.py`。
+- 删除 `deploy/docker-compose.test.yml`、`deploy/invoice-tool-test-deploy.service`、`deploy/invoice-tool-test-deploy.timer`。
+- 删除 `docs/staging-release-runbook.md`、`docs/staging-app-split-release.md`、`docs/test-data-sanitization.md`。
+- 去掉只覆盖这些文件的测试断言。生产自动部署、生产 compose 和应用行为不变。
+- 不涉及数据库迁移。
+
 ## [0.1.624] - 2026-12-05
 
 - 生产自动部署不再调用 `scripts/ensure_test_tunnel_network.sh`：无新提交、构建前、构建成功后健康检查前的三处调用已去掉。
