@@ -16,6 +16,8 @@ jobs:
   deploy:
     runs-on: [self-hosted, invoice-debian]
     timeout-minutes: 20
+    environment:
+      name: production
     steps:
       - name: Deploy main to production
         run: |
