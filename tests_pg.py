@@ -1,20 +1,13 @@
 """PostgreSQL-only test infrastructure.
 
-所有数据库测试统一连服务器 PG 上的专用测试库 invoice_test：
+没有共享测试库。集成测试使用本机或 CI 的一次性 PostgreSQL，连接串放在
+环境变量 INVOICE_TEST_DATABASE_URL。例如：
 
-- 角色 invoice_test 是该库 owner，有完整 DDL 权限；
-- 该角色对 invoice_production / invoice_production_restore_validation 无
-  CONNECT 权（生产库已 REVOKE PUBLIC CONNECT，实测连接被 PG 拒绝）——
-  即使连接串配错，PG 也会在协议层拒绝，测试碰不到生产数据；
-- PG 5432 不映射宿主机，本地访问必须走 SSH 隧道（本模块自动建立）；
-- schema 快照在 tests/schema_postgresql.sql（仅从已应用迁移的 invoice_test
-  执行 pg_dump --schema-only，再附加 invoice_schema_version 标记行）。迁移变化后：
-      ssh -i ~/.ssh/invoice_test_agent root@192.168.7.202 \
-        "docker exec invoice-tool-postgres pg_dump -U invoice_test \
-         -d invoice_test --schema-only --no-owner --no-privileges" \
-        > tests/schema_postgresql.sql
-  然后追加 invoice_schema_version 的 INSERT（文件尾部有样例）。禁止从生产库
-  生成或验证测试 fixture。
+    postgresql://USER:PASSWORD@127.0.0.1:5432/invoice_local
+
+守卫拒绝数据库名 invoice_production，也拒绝主机 192.168.7.202。
+库名不必是某个固定测试名。schema 快照在 tests/schema_postgresql.sql，
+只能从一次性测试库导出，禁止从生产库生成或验证测试 fixture。
 
 用法（app 级测试）：
     from tests_pg import tests_pg
@@ -29,12 +22,8 @@ tests_pg.truncate_all()（TRUNCATE RESTART IDENTITY CASCADE）。直接以
 unittest.main() 运行的单文件请自行调用 tests_pg.reset_for_class()。
 """
 import os
-import socket
-import subprocess
-import sys
-import tempfile
-import time
 from pathlib import Path
+from urllib.parse import urlparse
 
 PROJECT_ROOT = Path(__file__).resolve().parent  # tests_pg.py 位于仓库根
 
@@ -42,110 +31,67 @@ PROJECT_ROOT = Path(__file__).resolve().parent  # tests_pg.py 位于仓库根
 # 使用固定测试值以保持行形状一致，不关联任何生产快照。
 SCHEMA_MARKER_SHA256 = "7e7feb3901d075f3fb7a5a90cb73d6a133c1dd3e7915e0f90aa1790ba70ad283"
 
-TEST_DB_NAME = "invoice_test"
-LOCAL_TUNNEL_PORT = 15432
-# 服务器 PG 容器内网地址。容器重建会换 IP，activate() 会动态解析。
-TUNNEL_SSH_HOST = "root@192.168.7.202"
-TUNNEL_SSH_KEY = "~/.ssh/invoice_test_agent"
-TUNNEL_CONTAINER = "invoice-tool-postgres"
-
-#: 密码文件（勿提交到仓库）。服务器端副本 /root/invoice_test_credentials.txt。
-PASSWORD_FILE = Path.home() / ".workbuddy" / "invoice_test_pg.password"
-
-_tunnel_proc = None
+PRODUCTION_HOST = "192.168.7.202"
+PRODUCTION_DATABASE = "invoice_production"
 
 
 class TestDatabaseConfigError(RuntimeError):
     """测试库配置错误（含误指生产的硬性拒绝）。"""
 
 
-def _read_password():
-    if os.environ.get("INVOICE_TEST_DATABASE_URL"):
-        return None
-    if not PASSWORD_FILE.exists():
+def database_name(url):
+    return urlparse(url).path.lstrip("/").split("/", 1)[0]
+
+
+def _is_production_database(name):
+    return (name or "").strip().lower().startswith(PRODUCTION_DATABASE)
+
+
+def guard_test_url(url):
+    """拒绝生产库名和生产主机。本机或 CI 上的其他库名可以通过。"""
+    if not url or not str(url).strip():
         raise TestDatabaseConfigError(
-            f"找不到测试库密码文件 {PASSWORD_FILE}。"
-            "可改用环境变量 INVOICE_TEST_DATABASE_URL 直接连接串。"
+            "集成测试需要 INVOICE_TEST_DATABASE_URL，指向本机或 CI 的一次性 PostgreSQL。"
+            "禁止连接 192.168.7.202。"
         )
-    return PASSWORD_FILE.read_text(encoding="utf-8").strip()
-
-
-def _resolve_container_ip():
-    cmd = (
-        "ssh", "-i", os.path.expanduser(TUNNEL_SSH_KEY),
-        "-o", "BatchMode=yes", "-o", "ConnectTimeout=10",
-        TUNNEL_SSH_HOST,
-        "docker", "exec", TUNNEL_CONTAINER, "hostname", "-i",
-    )
-    result = subprocess.run(cmd, capture_output=True, text=True, timeout=30)
-    # hostname -i 输出形如 "172.22.0.2"，取第一个地址
-    ip = (result.stdout.split() or [""])[0]
-    if not ip or result.returncode != 0:
+    parsed = urlparse(url)
+    host = (parsed.hostname or "").lower()
+    if host == PRODUCTION_HOST or PRODUCTION_HOST in (parsed.netloc or ""):
         raise TestDatabaseConfigError(
-            f"无法解析 {TUNNEL_CONTAINER} 的容器 IP："
-            f"rc={result.returncode} stderr={result.stderr.strip()[:300]}"
+            "测试连接禁止指向生产主机 192.168.7.202。"
         )
-    return ip
+    name = database_name(url)
+    if not name:
+        raise TestDatabaseConfigError("测试连接串必须包含数据库名。")
+    if _is_production_database(name):
+        raise TestDatabaseConfigError(
+            f"测试连接禁止指向生产数据库 {name!r}。"
+        )
 
 
-def _port_open(host, port, timeout=1.0):
-    try:
-        with socket.create_connection((host, port), timeout=timeout):
-            return True
-    except OSError:
-        return False
-
-
-def _ensure_tunnel():
-    """确保本地 15432 → 服务器 PG 容器 5432 的 SSH 隧道可用。"""
-    global _tunnel_proc
-    if _port_open("127.0.0.1", LOCAL_TUNNEL_PORT):
-        return
-    container_ip = _resolve_container_ip()
-    _tunnel_proc = subprocess.Popen(
-        [
-            "ssh", "-i", os.path.expanduser(TUNNEL_SSH_KEY),
-            "-o", "BatchMode=yes", "-o", "ExitOnForwardFailure=yes",
-            "-o", "ServerAliveInterval=30",
-            "-N", "-L", f"{LOCAL_TUNNEL_PORT}:{container_ip}:5432",
-            TUNNEL_SSH_HOST,
-        ],
-        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-    )
-    deadline = time.time() + 15
-    while time.time() < deadline:
-        if _port_open("127.0.0.1", LOCAL_TUNNEL_PORT):
-            return
-        if _tunnel_proc.poll() is not None:
-            raise TestDatabaseConfigError("SSH 隧道进程意外退出")
-        time.sleep(0.3)
-    raise TestDatabaseConfigError("SSH 隧道建立超时")
+def assert_disposable_database(name):
+    """当前库名不得是生产库。已配置的连接串也不得指向生产主机。"""
+    if _is_production_database(name):
+        raise TestDatabaseConfigError(
+            f"refusing to run against {name!r}; tests must use a local disposable database"
+        )
+    for key in ("DATABASE_URL", "INVOICE_TEST_DATABASE_URL"):
+        url = os.environ.get(key)
+        if url:
+            guard_test_url(url)
 
 
 def database_url():
-    """返回指向 invoice_test 的连接串，带硬性防生产守卫。"""
-    override = os.environ.get("INVOICE_TEST_DATABASE_URL")
-    if override:
-        url = override
-    else:
-        password = _read_password()
-        _ensure_tunnel()
-        url = (
-            f"postgresql://invoice_test:{password}"
-            f"@127.0.0.1:{LOCAL_TUNNEL_PORT}/{TEST_DB_NAME}"
-        )
-    _guard_test_url(url)
-    return url
-
-
-def _guard_test_url(url):
-    """硬性守卫：测试只允许连 invoice_test，绝不许指向生产库。"""
-    marker = url.split("?", 1)[0].rstrip("/").rpartition("/")[2]
-    if marker != TEST_DB_NAME:
+    """返回一次性测试库连接串，并拒绝生产主机和生产库名。"""
+    url = os.environ.get("INVOICE_TEST_DATABASE_URL")
+    if not url:
         raise TestDatabaseConfigError(
-            f"测试连接串必须指向 {TEST_DB_NAME}，实际是 {marker!r}。"
-            "测试绝不操作生产数据库。"
+            "设置 INVOICE_TEST_DATABASE_URL 为本机或 CI 的一次性 PostgreSQL，"
+            "例如 postgresql://USER:PASSWORD@127.0.0.1:5432/invoice_local。"
+            "禁止连接 192.168.7.202 或数据库 invoice_production。"
         )
+    guard_test_url(url)
+    return url
 
 
 def activate():

@@ -1,4 +1,4 @@
-"""Report reading/export/attachment regression checks against invoice_test."""
+"""Report reading/export/attachment regression checks against a local disposable PostgreSQL database."""
 from pathlib import Path
 import unittest
 from unittest.mock import patch

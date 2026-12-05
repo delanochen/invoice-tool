@@ -2,9 +2,9 @@
 
 PostgreSQL-only test infrastructure:
 
-- 所有数据库测试统一连服务器 PG 上的 invoice_test 库（详见 tests_pg.py）；
-- 该库 schema 与生产一致（tests/schema_postgresql.sql 快照），零生产数据；
-- invoice_test 角色对生产库无 CONNECT 权限，即使连接串配错也碰不到生产；
+- 数据库测试使用 INVOICE_TEST_DATABASE_URL 指向的本机或 CI 一次性 PostgreSQL
+  （详见 tests_pg.py）；禁止连接 192.168.7.202 或数据库 invoice_production；
+- 该库 schema 与生产结构一致（tests/schema_postgresql.sql 快照），零生产数据；
 - 隔离模型保证「每个测试一个全新数据库状态」：
   * 类的 setUpClass 播种完成后拍一次库快照（含种子基线 + 类种子）；
   * 每个测试开始前把库恢复到该快照——类内测试看到同一份类种子，

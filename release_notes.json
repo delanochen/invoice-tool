@@ -8,7 +8,8 @@
       "删除 deploy/docker-compose.test.yml、deploy/invoice-tool-test-deploy.service、deploy/invoice-tool-test-deploy.timer。",
       "删除 docs/staging-release-runbook.md、docs/staging-app-split-release.md、docs/test-data-sanitization.md。",
       "去掉只检查这些文件的测试断言。生产自动部署脚本、生产 compose 和应用行为不变。不涉及数据库迁移。",
-      "代理说明改为只描述测试库 invoice_test 的连接与安全要求，不再把已撤掉的测试应用环境写成仍可用。"
+      "共享测试库 invoice_test 与角色已删除且不再重建。没有共享测试服务器。192.168.7.202 上只有生产库 invoice_production，不得查询、迁移、写入、重置或灌入。",
+      "集成测试改为使用本机或 CI 的一次性 PostgreSQL。连接守卫拒绝生产库名 invoice_production 和生产主机 192.168.7.202，不再要求固定测试库名。"
     ]
   },
   {

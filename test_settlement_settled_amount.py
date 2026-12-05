@@ -10,7 +10,7 @@
   - 整笔不计入必须走「未勾选 → 提交前提醒 → 确认（写 ignore + 原因）」流程，
     确认结果落库后利润表收入为 0；只靠「没勾选」不能推出客户不承担。
 
-连接 PostgreSQL invoice_test（见 tests_pg.py）。
+连接本机或 CI 的一次性 PostgreSQL（见 tests_pg.py）。
 """
 
 import importlib.util
@@ -53,8 +53,7 @@ class SettlementSettledAmountTest(unittest.TestCase):
         with cls.module.app.app_context():
             db = cls.module.db()
             name = db.execute("select current_database()").fetchone()[0]
-            if name != "invoice_test":
-                raise RuntimeError(f"refusing to run against {name!r}")
+            tests_pg.assert_disposable_database(name)
             cls._purge(db)
 
             cls.uid = db.execute(

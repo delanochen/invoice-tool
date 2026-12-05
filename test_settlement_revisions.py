@@ -10,7 +10,7 @@
   * 同一报销明细可出现在同一系列不同版本，禁止跨系列重复计费；
   * 已开票版本必须先处理发票与应收差额，才能创建修订版 / 确认替代。
 
-连接 PostgreSQL invoice_test（见 tests_pg.py）。
+连接本机或 CI 的一次性 PostgreSQL（见 tests_pg.py）。
 """
 
 import importlib.util
@@ -51,8 +51,7 @@ class SettlementRevisionTest(unittest.TestCase):
         with cls.module.app.app_context():
             db = cls.module.db()
             name = db.execute("select current_database()").fetchone()[0]
-            if name != "invoice_test":
-                raise RuntimeError(f"refusing to run against {name!r}")
+            tests_pg.assert_disposable_database(name)
             cls._purge(db)
             cls.uid = db.execute(
                 "insert into users (name, email, password_hash, role, created_at, "

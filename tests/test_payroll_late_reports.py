@@ -1,4 +1,4 @@
-"""Late report reconciliation against real PostgreSQL invoice_test only."""
+"""Late report reconciliation against a local disposable PostgreSQL database."""
 import unittest
 from datetime import date
 from decimal import Decimal

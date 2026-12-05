@@ -37,12 +37,13 @@ into a separate PostgreSQL validation database and running the same checks.
 
 ## Tests
 
-Database tests use only the dedicated PostgreSQL database `invoice_test` on the
-shared test server. `tests_pg.py` rejects every other database name before it
-connects. The `invoice_test` role is dedicated to that database; tests reset
-only its business tables and restore a PostgreSQL seed baseline between cases.
-Production databases must never be used for tests, fixtures, migration
-rehearsals, or restore validation.
+There is no shared test database. Database tests use a local disposable
+PostgreSQL, or a CI database service, via `INVOICE_TEST_DATABASE_URL`.
+`tests_pg.py` refuses database name `invoice_production` and host
+`192.168.7.202` before it connects. The database name does not have to be a
+fixed test name. Tests reset only that database's business tables and restore
+a PostgreSQL seed baseline between cases. Production databases must never be
+used for tests, fixtures, or migration rehearsals.
 
 ## Historical artifacts
 

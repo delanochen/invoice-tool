@@ -10,7 +10,7 @@ travel_hours / mileage 等条目是**明确填的 0**。旧逻辑用 ``rate <= 0
   - 明确维护成 0（版本条目为 0，或静态列填 0）是合法口径，**不算缺费率**；
   - 判定只看 rate_engine 返回的 ``source``，不再看数值大小。
 
-本测试连 PostgreSQL invoice_test（见 conftest.py / tests_pg.py）。
+本测试连本机或 CI 的一次性 PostgreSQL（见 conftest.py / tests_pg.py）。
 """
 
 import importlib.util
@@ -20,6 +20,7 @@ import unittest
 from pathlib import Path
 
 import profitability
+import tests_pg
 
 REPO_DIR = Path(__file__).resolve().parent
 ORDER_NUMBER = "SO-RATE-ZERO"
@@ -51,8 +52,7 @@ class ProfitabilityZeroRateTest(unittest.TestCase):
         with cls.module.app.app_context():
             db = cls.module.db()
             name = db.execute("select current_database()").fetchone()[0]
-            if name != "invoice_test":
-                raise RuntimeError(f"refusing to run against {name!r}")
+            tests_pg.assert_disposable_database(name)
 
             uid = db.execute(
                 "insert into users (name, email, password_hash, role, created_at, "

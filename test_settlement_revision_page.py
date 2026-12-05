@@ -1,4 +1,4 @@
-"""Approved settlement UI must render the registered revision actions (invoice_test only)."""
+"""Approved settlement UI must render the registered revision actions (local disposable PostgreSQL)."""
 import test_settlement_settled_amount as fixtures
 import settlement_revisions
 

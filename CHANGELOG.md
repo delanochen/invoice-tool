@@ -4,6 +4,8 @@
 - 删除 `deploy/docker-compose.test.yml`、`deploy/invoice-tool-test-deploy.service`、`deploy/invoice-tool-test-deploy.timer`。
 - 删除 `docs/staging-release-runbook.md`、`docs/staging-app-split-release.md`、`docs/test-data-sanitization.md`。
 - 去掉只覆盖这些文件的测试断言。生产自动部署、生产 compose 和应用行为不变。
+- 共享测试库 `invoice_test` 与角色已删除且不再重建。没有共享测试服务器；`192.168.7.202` 上只有生产库 `invoice_production`。
+- 集成测试改用本机或 CI 的一次性 PostgreSQL。连接守卫拒绝生产库名和生产主机，不再要求固定测试库名。
 - 不涉及数据库迁移。
 
 ## [0.1.624] - 2026-12-05
