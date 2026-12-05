@@ -439,16 +439,49 @@ class FieldWorkTest(unittest.TestCase):
             self.assertEqual(response.status_code, 200)
             self.assertIn('image/jpeg', response.headers['Content-Type'])
 
-    def test_photo_register_is_shared_between_authenticated_field_accounts(self):
+    def test_photo_register_scoped_by_service_order_access(self):
         photo_id = self.upload().json['id']
+        # 内部员工看全部工单照片。
         self.fixture.login('Beneficiary')
         self.assertEqual(len(self.http.get('/api/field/photos').json['rows']), 1)
         self.assertEqual(self.http.get(f'/field/photos/{photo_id}').status_code,200)
+        # 外部员工未指派工单时看不到照片，预览直链同样拒绝。
         self.fixture.login('External')
         self.assertEqual(self.http.get('/api/field/session').json['orders'],[])
-        self.assertEqual(len(self.http.get('/api/field/session').json['ledger_orders']), 1)
+        self.assertEqual(self.http.get('/api/field/session').json['ledger_orders'],[])
+        self.assertEqual(self.http.get('/api/field/photos').json['rows'],[])
+        self.assertEqual(self.http.get(f'/field/photos/{photo_id}').status_code,404)
+        # 指派工单后即可看到该工单照片。
+        with self.module.app.app_context():
+            db = self.module.db()
+            db.execute('insert into user_service_orders (user_id, service_order_id, assigned_by, assigned_at) values (?,?,?,?)',
+                       (self.fixture.people['External'], self.fixture.order, self.fixture.people['Manager'], self.module.now()))
+            db.commit()
+        self.fixture.login('External')
         self.assertEqual(len(self.http.get('/api/field/photos').json['rows']), 1)
         self.assertEqual(self.http.get(f'/field/photos/{photo_id}').status_code,200)
+        # 外部管理员只看本客户工单；客户不符或缺失时一律拒绝。
+        with self.module.app.app_context():
+            db = self.module.db()
+            db.execute("insert into clients (client_number,name,short_name,created_at) values ('C-1','Site','Site',?)",
+                       (self.module.now(),))
+            client_id = db.execute('select id from clients where client_number = ?', ('C-1',)).fetchone()['id']
+            db.execute("insert into users (name,email,password_hash,role,client_id,is_active,created_at) values ('Vendor','vendor@test.invalid','unused','external_manager',?,1,?)",
+                       (client_id, self.module.now()))
+            db.execute("insert into users (name,email,password_hash,role,client_id,is_active,created_at) values ('Other','other@test.invalid','unused','external_manager',null,1,?)",
+                       (self.module.now(),))
+            db.commit()
+            self.fixture.people['Vendor'] = db.execute('select id from users where name = ?', ('Vendor',)).fetchone()['id']
+            self.fixture.people['Other'] = db.execute('select id from users where name = ?', ('Other',)).fetchone()['id']
+            db.execute('update service_orders set client_id = ? where id = ?', (client_id, self.fixture.order))
+            db.commit()
+        self.fixture.login('Vendor')
+        self.assertEqual(len(self.http.get('/api/field/photos').json['rows']), 1)
+        self.assertEqual(self.http.get(f'/field/photos/{photo_id}').status_code,200)
+        self.fixture.login('Other')
+        self.assertEqual(self.http.get('/api/field/photos').json['rows'],[])
+        self.assertEqual(self.http.get(f'/field/photos/{photo_id}').status_code,404)
+        # 管理角色不受影响。
         self.fixture.login('Manager')
         listing = self.http.get('/api/field/photos')
         self.assertEqual(len(listing.json['rows']),1)

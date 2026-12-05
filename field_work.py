@@ -486,7 +486,7 @@ def _first_vision_config(api):
     """Any enabled vision-capable provider, used when a scene is not mapped yet."""
     try:
         row = api['db']().execute(
-            "select * from llm_configs where enabled = 1 and supports_vision = 1 "
+            "select * from llm_configs where enabled and supports_vision "
             "and coalesce(api_key, '') <> '' order by id limit 1"
         ).fetchone()
     except Exception:
@@ -1150,7 +1150,9 @@ def register_field_routes(app, api):
             where ''' + ' and '.join(clauses) + ' order by service_orders.id desc', params).fetchall()
 
     def photo_clauses():
-        return [], []
+        # 照片可见范围沿用工单访问范围：内部员工和管理角色看全部，
+        # 外部员工只看被指派工单，外部管理员只看本客户工单。
+        return api['service_order_access_filters']()
 
     def photo_rows():
         clauses, params = photo_clauses()
@@ -1201,10 +1203,12 @@ def register_field_routes(app, api):
             where ''' + (' and '.join(clauses) or '1=1') + ' order by p.captured_at desc, p.id desc limit 2001', params).fetchall()
 
     def photo_order_rows():
+        clauses, params = photo_clauses()
         return api['db']().execute('''
             select distinct service_orders.id, service_orders.order_number, service_orders.client_name
             from field_photos p join service_orders on service_orders.id = p.order_id
-            order by service_orders.order_number desc''').fetchall()
+            where ''' + (' and '.join(clauses) or '1=1') + '''
+            order by service_orders.order_number desc''', params).fetchall()
 
     def photo_file(row, thumb=False):
         root = api['shared_photos_root']()
@@ -1922,7 +1926,12 @@ def register_field_routes(app, api):
     @app.get('/field/photos/<int:photo_id>')
     @access
     def field_photo_preview(photo_id):
-        row = api['db']().execute('select * from field_photos where id = ?', (photo_id,)).fetchone()
+        # 预览直链按同一可见范围校验，知道照片 ID 也不能绕过工单访问范围。
+        clauses, params = photo_clauses()
+        row = api['db']().execute(
+            'select p.* from field_photos p join service_orders on service_orders.id = p.order_id '
+            'where p.id = ?' + (' and ' + ' and '.join(clauses) if clauses else ''),
+            (photo_id, *params)).fetchone()
         if not row:
             abort(404)
         use_thumb = request.args.get('thumb') == '1'
@@ -2510,7 +2519,7 @@ def register_field_routes(app, api):
                 if not mapped or not mapped.isdigit():
                     continue
                 row = db.execute(
-                    'select id from llm_configs where id = ? and enabled = 1 and supports_vision = 1',
+                    'select id from llm_configs where id = ? and enabled and supports_vision',
                     (int(mapped),),
                 ).fetchone()
                 if row:
@@ -2518,7 +2527,7 @@ def register_field_routes(app, api):
                     break
             if chosen is None:
                 row = db.execute(
-                    'select id from llm_configs where enabled = 1 and supports_vision = 1 order by id limit 1'
+                    'select id from llm_configs where enabled and supports_vision order by id limit 1'
                 ).fetchone()
                 chosen = row['id'] if row else None
             if chosen is None:
