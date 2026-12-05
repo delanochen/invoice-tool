@@ -13,7 +13,9 @@ test('notes and work content stay on the capture screen and uploads can request 
   assert.match(html, /id="photoNote"/);
   assert.match(html, /id="repairWork"/);
   assert.match(html, /id="repairFault"/);
-  assert.match(html, /备注 \/ 工作内容/);
+  // 照片备注折叠区已移除，备注输入框改为内嵌隐藏保留水印备注来源。
+  assert.doesNotMatch(html, /id="captureExtras"/);
+  assert.doesNotMatch(script, /\$\('captureExtras'\)\.addEventListener/);
   assert.match(script, /\$\('photoNote'\)\.value\.trim\(\)/);
   assert.match(script, /\$\('repairWork'\)\.value\.trim\(\)/);
   assert.match(script, /awaiting_watermark/);

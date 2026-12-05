@@ -706,6 +706,7 @@ class FieldWorkTest(unittest.TestCase):
                 edited.append({
                     'id': repair_a,
                     'fault': '保险丝已更换',
+                    'fault_handling': (repair.get('fault_handling') or ''),
                     'work_content': '已购买保险丝并完成更换。',
                     'result': '已更换',
                     'position_number': 'SHOULD-NOT-STICK',
@@ -944,6 +945,50 @@ class FieldWorkTest(unittest.TestCase):
         script = (fixture.ROOT / 'static' / 'service-report-repair-read.js').read_text(encoding='utf-8')
         self.assertIn('input[name="report_date"]', script)
         self.assertIn('?date=', script)
+
+
+class RepairWorkTextTest(unittest.TestCase):
+    """结案一次录入：整句优先、历史数据回退，纯函数不依赖数据库。"""
+
+    @staticmethod
+    def _row(**overrides):
+        row = dict(position_number='POS-A', equipment_number='BESB-1',
+                   fault='轴承异响', work_content='更换轴承', fault_handling='')
+        row.update(overrides)
+        return row
+
+    def test_closeout_sentence_is_printed_verbatim(self):
+        text = field_work.repair_work_text([self._row(
+            fault_handling='机组异响报警，检查发现轴承磨损，已更换轴承并复测正常')])
+        self.assertIn('①位置号： POS-A', text)
+        self.assertIn('机组编号：BESB-1', text)
+        self.assertIn('故障现象及处理：机组异响报警，检查发现轴承磨损，已更换轴承并复测正常', text)
+        # 整句已含现象与处理，不再重复拼维修前故障和工作内容
+        self.assertNotIn('轴承异响；更换轴承', text)
+
+    def test_historical_rows_still_join_fault_and_work_content(self):
+        text = field_work.repair_work_text([self._row()])
+        self.assertIn('故障现象及处理：轴承异响；更换轴承', text)
+
+    def test_blank_handling_falls_back_to_history(self):
+        text = field_work.repair_work_text([self._row(fault_handling='   ')])
+        self.assertIn('故障现象及处理：轴承异响；更换轴承', text)
+
+    def test_handling_whitespace_is_normalized(self):
+        text = field_work.repair_work_text([self._row(fault_handling='  已  更换  轴承  ')])
+        self.assertIn('故障现象及处理：已 更换 轴承', text)
+
+    def test_closeout_form_and_contract(self):
+        html = (fixture.ROOT / 'templates' / 'field_work.html').read_text(encoding='utf-8')
+        self.assertIn('故障现象及处理（结案时一次填写，日报自动读取）', html)
+        self.assertIn('id="repairWork"', html)
+        script = (fixture.ROOT / 'static' / 'field-work.js').read_text(encoding='utf-8')
+        self.assertIn("fault_handling:handling", script)
+        self.assertIn("action:'complete', fault_handling:handling", script)
+        backend = (fixture.ROOT / 'field_work.py').read_text(encoding='utf-8')
+        self.assertIn('FAULT_HANDLING_TEXT_LIMIT = 4000', backend)
+        migration = fixture.ROOT / 'migrations' / 'postgresql' / '0329-field-repair-fault-handling.sql'
+        self.assertIn('fault_handling', migration.read_text(encoding='utf-8'))
 
 
 if __name__ == '__main__':

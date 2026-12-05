@@ -1351,7 +1351,11 @@
     const formDeviceEntered = ['equipmentNumber','equipmentModel','positionNumber','containerNumber']
       .some(id => ($(id)?.value || '').trim());
     const devicePresent = Boolean(lockedDevice) || groupDeviceEntered || formDeviceEntered;
-    if (batch.type === 'equipment' && !devicePresent && !addingDevice()) { notice('请先选择或添加设备。', true); return; }
+    // 以界面上真正按下的照片类型为准（进场/离场/自检与设备无关），
+    // 避免 batch.type 与用户选择不同步时错误提示设备。
+    const selectedKind = document.querySelector('#photoTypeSeg button[aria-pressed="true"]')?.dataset.kind;
+    const wantsEquipment = selectedKind ? selectedKind === 'equipment' : batch.type === 'equipment';
+    if (wantsEquipment && !devicePresent && !addingDevice()) { notice('请先选择或添加设备。', true); return; }
     if (!useSystemTime && !timeAuthorized) { notice('请先验证水印时间调整密码。',true); return; }
     const selected = selectedOrder;
     if (!selected) { notice('请先在上方选择工单。',true); $('orderSelect').focus(); return; }
@@ -2152,7 +2156,7 @@
     $('confirmGroupSave').textContent = closingRepair ? '确认结案并上传' : '确认并保存';
     if (closingRepair) {
       const summary = document.createElement('div');
-      summary.append(textNode('p', '工作内容：' + $('repairWork').value),
+      summary.append(textNode('p', '故障现象及处理：' + $('repairWork').value),
         textNode('p', '复测结果或待处理事项：' + $('repairResult').value));
       for (const [phase, label] of [['', '设备信息照片'], ['before', '初始状态'], ['after', '处置结果']]) {
         const section = document.createElement('section');
@@ -2874,7 +2878,9 @@
     $('completeRepair').disabled = !repair;
     // 重新拍摄同一台设备的照片时不能清空已输入的工作内容；换记录时显示这条记录已保存的内容。
     const sameRepair = Boolean(repair && previousRepairId && repair.id === previousRepairId);
-    $('repairWork').value = sameRepair && typedWork ? typedWork : (repair?.work_content || '');
+    // 结案整句优先；老记录没有时用原工作内容回填，历史数据仍可读。
+    const storedHandling = repair?.fault_handling || repair?.work_content || '';
+    $('repairWork').value = sameRepair && typedWork ? typedWork : storedHandling;
     $('repairResult').value = sameRepair && typedResult ? typedResult : (repair?.result || '');
     if (repair) $('repairFault').value = repair.fault || '';
     updateRepairPhase();
@@ -2977,7 +2983,7 @@
       position_number:$('positionNumber').value.trim(), container_number:$('containerNumber').value.trim(),
       fault:$('repairFault').value.trim(), no_equipment_number:$('noEquipmentNumber').checked};
     if (!completeDeviceFields({...repair, equipment_number:repair.equipment_number || (repair.no_equipment_number ? '无编号' : '')})) { notice('请先填齐设备编号、型号、位置号和集装箱号。',true); return; }
-    if (!initialSetup && !repair.fault) { notice('请先记录故障现象。',true); return; }
+    // 故障现象可在结案时随「故障现象及处理」一次填写，初始状态不再强制。
     const button = $(initialSetup ? 'saveDevice' : 'startRepair');
     if (button.disabled) return; button.disabled = true;
     try {
@@ -3014,7 +3020,7 @@
   function saveRepairDraft() {
     if (!activeRepair || !profile) return;
     const draft = {batch, repair: {...activeRepair, fault:$('repairFault').value,
-      work_content:$('repairWork').value, result:$('repairResult').value}};
+      fault_handling:$('repairWork').value, work_content:$('repairWork').value, result:$('repairResult').value}};
     localStorage.setItem(repairDraftKey(activeRepair), JSON.stringify(draft));
   }
   for (const id of ['repairFault', 'repairWork', 'repairResult']) {
@@ -3043,13 +3049,13 @@
   async function closeRepairGroup() {
     const repair = activeRepair, order = chosenOrder(), button = $('completeRepair');
     if (!repair || !order || taking || processingFiles || syncing || button.disabled) return;
-    const work = $('repairWork').value.trim(), result = $('repairResult').value.trim();
+    const handling = $('repairWork').value.trim(), result = $('repairResult').value.trim();
     repairClosing = true;
     button.disabled = true;
     try {
       const photos = (await queued()).filter(photo => photo.order_id === order.id && photo.equipment_session === repair.id);
       if (!(await showGroupConfirm(photos, {closingRepair:true}))) return;
-      const fields = {...ensureGroupPending(), work_content:work};
+      const fields = {...ensureGroupPending(), fault_handling:handling, work_content:handling};
       await repairRequest(order, {...fields, id:repair.id, action:'update_device'});
       Object.assign(repair, {equipment_number:fields.equipment_number, equipment_model:fields.equipment_model,
         position_number:fields.position_number, container_number:fields.container_number, fault:fields.fault});
@@ -3059,7 +3065,7 @@
       // 结案是状态动作，不要求本组照片全部传完：先尝试上传本组草稿，未传成功的留在本机，
       // 稍后随普通上传通道（重试上传）补传，后端按会话挂回这条记录，结案不影响后续上传。
       await syncQueue(null, repair.id);
-      await repairRequest(order, {id:repair.id, action:'complete', work_content:work, result});
+      await repairRequest(order, {id:repair.id, action:'complete', fault_handling:handling, work_content:handling, result});
       localStorage.removeItem(repairDraftKey(repair));
       showRepair(null);
       batch = null;
@@ -3278,7 +3284,6 @@
     note.style.height = note.scrollHeight + border + 'px';
   }
   $('photoNote').addEventListener('input', resizePhotoNote);
-  $('captureExtras').addEventListener('toggle', resizePhotoNote);
   window.addEventListener('resize', resizePhotoNote);
   $('repairFault').addEventListener('compositionstart', () => { $('repairFault').dataset.composing = '1'; });
   $('repairFault').addEventListener('compositionend', () => { delete $('repairFault').dataset.composing; limitFaultField(); });

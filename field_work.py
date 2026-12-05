@@ -818,7 +818,7 @@ def _merge_repair_entry(target, source):
     for field in ('equipment_number', 'container_number'):
         if not (target[field] or '').strip() and (source[field] or '').strip():
             target[field] = source[field].strip()
-    for field in ('equipment_model', 'fault', 'work_content'):
+    for field in ('equipment_model', 'fault', 'fault_handling', 'work_content'):
         values = []
         for value in (target.get(field) or '', source.get(field) or ''):
             value = value.strip()
@@ -871,6 +871,7 @@ def group_repair_photos(photos):
         repair_phase = photo.get('repair_phase')
         session = (photo['equipment_session'] or '').strip()
         fault_value = (photo.get('fault') or photo.get('repair_fault') or '').strip()
+        handling_value = (photo.get('fault_handling') or photo.get('repair_fault_handling') or '').strip()
         work_value = (photo.get('work_content') or '').strip()
         result_value = (photo.get('result') or photo.get('repair_result') or '').strip()
         if session:
@@ -885,7 +886,7 @@ def group_repair_photos(photos):
         entry = grouped.setdefault(group_key, dict(
             order_number=photo['order_number'], date=photo['capture_date'], position_number=position_number,
             container_number=container_number, equipment_number=equipment_number,
-            equipment_model=photo.get('equipment_model') or '', work_content=work_value, pump_fuses=[],
+            equipment_model=photo.get('equipment_model') or '', work_content=work_value, fault_handling=handling_value, pump_fuses=[],
             notes=[], technicians=[], photo_count=0, photo_ids=[], order_id=photo['order_id'],
             repair_sources={}, note_sources=[],
         ))
@@ -894,6 +895,7 @@ def group_repair_photos(photos):
                              ('equipment_number', equipment_number),
                              ('equipment_model', photo.get('equipment_model') or ''),
                              ('fault', fault_value),
+                             ('fault_handling', handling_value),
                              ('work_content', work_value)):
             if not (entry.get(field) or '').strip() and value.strip():
                 entry[field] = value.strip()
@@ -902,6 +904,7 @@ def group_repair_photos(photos):
             source = entry['repair_sources'].get(repair_id)
             incoming = {
                 'id': repair_id, 'order_id': photo['order_id'], 'fault': fault_value,
+                'fault_handling': handling_value,
                 'work_content': work_value, 'result': result_value, 'equipment_number': equipment_number,
                 'position_number': position_number, 'container_number': container_number,
             }
@@ -948,6 +951,7 @@ def group_repair_photos(photos):
 _REPAIR_PHASE_LABELS = {'before': '维修前', 'after': '维修后'}
 REPAIR_WORK_TEXT_LIMIT = 2000
 REPAIR_RESULT_TEXT_LIMIT = 1000
+FAULT_HANDLING_TEXT_LIMIT = 4000
 PHOTO_NOTE_TEXT_LIMIT = 1000
 PHOTO_TAG_LABEL_LIMIT = 20
 PHOTO_TAG_MAX = 5
@@ -1011,6 +1015,7 @@ def repair_text_form(row):
             'id': source.get('id') or '',
             'label': ' · '.join(bits),
             'fault': source.get('fault') or '',
+            'fault_handling': source.get('fault_handling') or '',
             'work_content': source.get('work_content') or '',
             'result': source.get('result') or '',
         })
@@ -1055,8 +1060,13 @@ def repair_work_text(rows):
     for index, row in enumerate(rows, 1):
         position = ' '.join((row.get('position_number') or '').split())
         equipment = ' '.join((row.get('equipment_number') or '').split())
-        details = [' '.join((row.get(key) or '').split()) for key in ('fault', 'work_content')]
-        description = '；'.join(filter(None, details))
+        handling = ' '.join((row.get('fault_handling') or '').split())
+        if handling:
+            # 结案时一次录入的整句原样输出，不再拼维修前故障与工作内容。
+            description = handling
+        else:
+            details = [' '.join((row.get(key) or '').split()) for key in ('fault', 'work_content')]
+            description = '；'.join(filter(None, details))
         number = chr(0x245F + index) if index <= 20 else f'{index}. '
         blocks.append(
             f'{number}位置号： {position}\n'
@@ -1783,18 +1793,20 @@ def register_field_routes(app, api):
             return json_utf8({'ok': True, 'id': repair_id})
 
         if data.get('action') == 'save_work':
-            work = value('work_content', 2000)
+            work = value('work_content', REPAIR_WORK_TEXT_LIMIT)
+            handling = value('fault_handling', FAULT_HANDLING_TEXT_LIMIT)
             row = connection.execute(
-                """update field_repairs set work_content = ?
+                """update field_repairs set work_content = ?, fault_handling = ?
                    where id = ? and order_id = ? and completed_date is null returning id""",
-                (work, repair_id, order_id),
+                (work, handling, repair_id, order_id),
             ).fetchone()
             if not row:
                 return jsonify(error='维修记录不存在或已完成。'), 409
             return json_utf8({'ok': True, 'id': repair_id})
 
         if data.get('action') == 'complete':
-            work = value('work_content', 2000)
+            work = value('work_content', REPAIR_WORK_TEXT_LIMIT)
+            handling = value('fault_handling', FAULT_HANDLING_TEXT_LIMIT)
             photos = connection.execute(
                 """select repair_phase, max(capture_date) as capture_date from field_photos
                    where order_id = ? and equipment_session = ? and photo_type = 'equipment'
@@ -1806,9 +1818,9 @@ def register_field_routes(app, api):
             # 否则 completed_date 落空，记录会一直留在未结案维修列表里。
             completed_date = dates.get('after') or dates.get('before') or api['now']()[:10]
             row = connection.execute(
-                """update field_repairs set work_content = ?, result = ?, completed_date = ?
+                """update field_repairs set work_content = ?, fault_handling = ?, result = ?, completed_date = ?
                    where id = ? and order_id = ? and completed_date is null returning id""",
-                (work, value('result', 1000), completed_date, repair_id, order_id),
+                (work, handling, value('result', REPAIR_RESULT_TEXT_LIMIT), completed_date, repair_id, order_id),
             ).fetchone()
             if not row:
                 return jsonify(error='维修记录不存在或已完成。'), 409
@@ -2118,6 +2130,7 @@ def register_field_routes(app, api):
             fields = {}
             for key, limit, label in (
                 ('fault', FAULT_TEXT_LIMIT, '故障现象'),
+                ('fault_handling', FAULT_HANDLING_TEXT_LIMIT, '故障现象及处理'),
                 ('work_content', REPAIR_WORK_TEXT_LIMIT, '工作内容'),
                 ('result', REPAIR_RESULT_TEXT_LIMIT, '处理结果'),
             ):
@@ -2158,7 +2171,7 @@ def register_field_routes(app, api):
         loaded_repairs = []
         for repair_id, fields in parsed_repairs:
             row = db.execute(
-                '''select r.id, r.order_id, r.fault, r.work_content, r.result, r.position_number,
+                '''select r.id, r.order_id, r.fault, r.fault_handling, r.work_content, r.result, r.position_number,
                           r.container_number, r.equipment_number, r.completed_date, service_orders.order_number
                    from field_repairs r join service_orders on service_orders.id = r.order_id
                    where r.id = ?''',
@@ -2187,16 +2200,16 @@ def register_field_routes(app, api):
         changed = 0
         try:
             for row, fields in loaded_repairs:
-                previous = (row['fault'] or '', row['work_content'] or '', row['result'] or '')
-                updated = (fields['fault'], fields['work_content'], fields['result'])
+                previous = (row['fault'] or '', row['fault_handling'] or '', row['work_content'] or '', row['result'] or '')
+                updated = (fields['fault'], fields['fault_handling'], fields['work_content'], fields['result'])
                 if previous == updated:
                     continue
                 db.execute(
-                    'update field_repairs set fault = ?, work_content = ?, result = ? where id = ?',
+                    'update field_repairs set fault = ?, fault_handling = ?, work_content = ?, result = ? where id = ?',
                     (*updated, row['id']),
                 )
                 parts = []
-                for label, old, new in zip(('故障现象', '工作内容', '处理结果'), previous, updated):
+                for label, old, new in zip(('故障现象', '故障现象及处理', '工作内容', '处理结果'), previous, updated):
                     if old != new:
                         parts.append(f'{label}：「{_audit_clip(old)}」改为「{_audit_clip(new)}」')
                 api['log_action']('update', 'field_repair', row['id'], row['order_number'], '；'.join(parts))
@@ -2254,7 +2267,7 @@ def register_field_routes(app, api):
             where_day = ' and coalesce(cast(r.completed_date as text), p.capture_date) = ?'
             day_params = [report_date]
         sql = '''
-            select p.*, r.equipment_model, r.fault, r.work_content, r.completed_date, service_orders.order_number, users.name as employee_name
+            select p.*, r.equipment_model, r.fault, r.fault_handling, r.work_content, r.completed_date, service_orders.order_number, users.name as employee_name
             from field_photos p join service_orders on service_orders.id = p.order_id
             join users on users.id = p.user_id
             left join field_repairs r on r.id = p.equipment_session and r.order_id = p.order_id

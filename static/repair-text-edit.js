@@ -38,6 +38,7 @@
       section.append(
         heading,
         textarea('fault', index, '故障现象', repair.fault, 4000),
+        textarea('fault_handling', index, '故障现象及处理', repair.fault_handling, 4000),
         textarea('work_content', index, '工作内容', repair.work_content, 2000),
         textarea('result', index, '处理结果', repair.result, 1000),
       );
@@ -85,7 +86,7 @@
         headers: {'Content-Type': 'application/json', 'X-Field-Token': dialog.dataset.csrf},
         body: JSON.stringify({
           repairs: current.repairs.map(repair => ({
-            id: repair.id, fault: repair.fault, work_content: repair.work_content, result: repair.result,
+            id: repair.id, fault: repair.fault, fault_handling: repair.fault_handling || '', work_content: repair.work_content, result: repair.result,
           })),
           notes: current.notes.map(note => ({photo_ids: note.photo_ids, note: note.note})),
           fault_notes: current.fault_notes.map(note => ({photo_ids: note.photo_ids, fault_note: note.fault_note})),

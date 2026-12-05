@@ -293,9 +293,16 @@ body.camera-active .capture-actions{display:none!important}
 .camera-shutter{width:74px;height:74px;min-height:74px;padding:0;border-radius:50%;border:4px solid #fff;background:#fff;box-shadow:0 0 0 6px rgba(8,20,17,.45)}
 .camera-side>button,.camera-close{width:52px;height:52px;min-height:52px;padding:0;border:0;border-radius:14px;background:rgba(255,255,255,.16);color:#fff;font-size:28px;line-height:1}
 .camera-side svg{display:block}
-/* 相机内所有提示统一走快门栏上方的底部浮条：顶部标签条不被遮挡，浮条限高也避免盖住水印卡片底部。 */
-.camera-active #notice:not(:empty){top:auto;bottom:calc(174px + env(safe-area-inset-bottom));pointer-events:auto;max-height:10vh;overflow:hidden}
+/* 相机内提示改走画面顶部：水印卡片固定在左下角，底部浮条会遮挡水印内容。
+   顶部仅一行工单号，提示放在其下方，既不压水印也不挡标签条。 */
+.camera-active #notice:not(:empty){
+  top:calc(38px + env(safe-area-inset-top));bottom:auto;
+  left:12px;right:12px;width:auto;max-width:calc(100vw - 24px);
+  pointer-events:auto;max-height:12vh;overflow:hidden;
+}
 .camera-active #notice.distance-banner:not(:empty){cursor:pointer}
+/* 识别模式不显示水印预览，提示回到快门栏上方即可。 */
+.camera-active.recognition-mode #notice:not(:empty){top:auto;bottom:calc(158px + env(safe-area-inset-bottom))}
 .group-time{display:grid;gap:6px;margin:12px 0}
 .group-time input{min-height:44px}
 

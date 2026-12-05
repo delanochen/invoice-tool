@@ -85,7 +85,7 @@
             </details>
             <div id="repairOutcomeFields" hidden>
             <label>复测结果或待处理事项<textarea id="repairResult" rows="2" maxlength="1000"></textarea></label>
-            <label>工作内容<textarea id="repairWork" rows="2" maxlength="2000" placeholder="本次做了什么"></textarea></label>
+            <label>故障现象及处理（结案时一次填写，日报自动读取）<textarea id="repairWork" rows="3" maxlength="4000" lang="zh-CN" placeholder="例如：机组异响报警，检查发现轴承磨损，已更换轴承并复测正常"></textarea></label>
             </div>
             <div class="repair-action-row">
               <button id="saveWorkLog" class="repair-outline repair-wide" type="button" aria-label="暂存，稍后继续">暂存</button>
@@ -135,10 +135,7 @@
         </div>
       </div>
       <div id="draftCard" class="card" hidden><div class="section-heading"><h2>待上传照片 <span id="queueCount">0</span></h2><div class="draft-actions"><button id="retryUpload" type="button">重试上传</button><button id="reconcileDrafts" type="button" hidden>归并旧草稿</button><button id="deleteAllDrafts" type="button" class="danger">全部删除</button></div></div><div id="queueList"></div></div>
-      <details id="captureExtras" class="capture-extra">
-        <summary>照片备注</summary>
-        <div id="deviceNoteSlot"><label id="captureNote"><textarea id="photoNote" aria-label="备注" rows="4" maxlength="1000" placeholder="例如：设备铭牌、参数界面、更换部件"></textarea></label></div>
-      </details>
+      <div id="deviceNoteSlot" hidden><label id="captureNote"><textarea id="photoNote" aria-label="备注" rows="4" maxlength="1000" placeholder="例如：设备铭牌、参数界面、更换部件"></textarea></label></div>
       <button id="completeBatch" class="primary complete-batch" type="button" hidden disabled>请先拍照或选择照片</button>
     </section>
     <section data-panel="orders" hidden><div class="section-heading"><h1>我的工单</h1><button id="reloadOrders" type="button">刷新</button></div><p class="muted">按距当前位置的远近排列。同一站点可有多个工单，请确认编号。</p><input id="orderSearch" type="search" placeholder="搜索工单、站点或客户" aria-label="搜索工单"><div id="orderList"></div><div class="card"><h2>没有对应工单？</h2><a id="createOrder" class="primary button" href="/service-orders/new" hidden>新建工单</a><button id="requestOrder" type="button">申请新建工单</button><p class="muted">联网后新建或申请；确认工单后再拍照归档。</p></div></section>
