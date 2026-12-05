@@ -38,6 +38,11 @@ build_current_version() {
   export APP_VERSION
   compose up -d --build
 }
+# Dangling images only, plus build cache older than 72h. Never prune volumes.
+prune_docker_artifacts() {
+  docker image prune -f || log "WARN docker image prune failed"
+  docker builder prune -f --filter until=72h || log "WARN docker builder prune failed"
+}
 ensure_tunnel_network() {
   sh "$APP_DIR/scripts/ensure_test_tunnel_network.sh" || log "WARN test tunnel network ensure failed"
 }
@@ -71,6 +76,7 @@ if upgrade_schema && build_current_version; then
   i=0
   while [ "$i" -lt 30 ]; do
     if curl -fsS --max-time 5 "$HEALTH_URL" >/dev/null && verify_runtime; then
+      prune_docker_artifacts
       log "test deployment healthy: $NEW_COMMIT"
       exit 0
     fi

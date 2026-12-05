@@ -7,6 +7,11 @@ services:
     image: invoice-tool-test:${APP_VERSION:-latest}
     container_name: invoice-tool-test
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "50m"
+        max-file: "3"
     env_file:
       - ${TEST_APP_ENV_FILE:-/srv/invoice-tool-test/app.env}
     environment:
