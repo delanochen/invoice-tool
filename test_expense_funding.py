@@ -241,14 +241,31 @@ class ExpenseFundingTest(fixtures.ExpenseOnBehalfTest):
 
     # ---- D6：持有人规则 ------------------------------------------------------
     def test_employee_cannot_use_foreign_card_but_manager_and_finance_can(self):
-        rows = [{'project': self.meal_project, 'amount': '10',
-                 'funding': 'company_card', 'card': str(self.foreign_card)}]
-        self.create_funding_expense_expect_error(rows, '持有人')
+        self.create_funding_expense_expect_error(
+            [{'project': self.meal_project, 'amount': '10',
+              'funding': 'company_card', 'card': str(self.foreign_card)}],
+            '持有人',
+        )
         for delegate in ('Manager', 'Financer'):
             with self.subTest(delegate=delegate):
                 self.login(delegate)
+                with self.app.app.app_context():
+                    before = self.app.db().execute('select count(*) from expenses').fetchone()[0]
+                rows = [{'project': self.meal_project, 'amount': '10',
+                         'description': f'D6 delegate {delegate}',
+                         'funding': 'company_card', 'card': str(self.foreign_card)}]
                 expense = self.create_funding_expense(rows)
+                with self.app.app.app_context():
+                    after = self.app.db().execute('select count(*) from expenses').fetchone()[0]
+                self.assertEqual(after, before + 1, f'{delegate} 的提交应真实新增报销单')
                 self.assertEqual(expense['status'], 'submitted')
+                self.assertEqual(expense['beneficiary_id'], self.people['Beneficiary'])
+                with self.app.app.app_context():
+                    item = self.app.db().execute(
+                        'select description from expense_items where expense_id = ?',
+                        (expense['id'],),
+                    ).fetchone()
+                self.assertEqual(item['description'], f'D6 delegate {delegate}')
 
     # ---- D8：个人车油费 ------------------------------------------------------
     def test_personal_fuel_rejects_company_card(self):
