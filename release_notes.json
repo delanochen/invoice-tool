@@ -1,5 +1,16 @@
 [
   {
+    "version": "0.1.623",
+    "date": "2026-12-05",
+    "reason": "生产自动部署在 0326 之后被 0252 基线校验拒绝，代码回滚到 v0.1.582，后续版本无法上线。",
+    "changes": [
+      "部署前的 schema 校验接受 0326 之后的形态：service_report_workers 的 flight_rental_hours、flight_rental_miles，以及 employee_payment_orders 用来源键部分唯一索引 employee_payment_orders_source_key_active_idx（排除已取消、已驳回）替代原来的全表 UNIQUE(source_key)。",
+      "校验按迁移文件累计这两张受监控表的新增列。数据库停在 0326，或以后的迁移再加列，都不再被当成未知 schema 拒绝部署。尚未执行到的前序形态仍然放行，升级链可以继续跑。",
+      "0326 在租车两列和部分唯一索引都已存在、旧唯一约束已删除时直接跳过。对已经升到 0326 的库重跑整条升级链保持幂等。",
+      "回归测试用最新 schema 快照核对校验器，并要求每条迁移对 workers 列和 source_key 约束/索引的改动都落在已知形态里。"
+    ]
+  },
+  {
     "version": "0.1.622",
     "date": "2026-12-03",
     "reason": "台账页移动端扁平化；登录后界面语言跟随用户主要语言。",

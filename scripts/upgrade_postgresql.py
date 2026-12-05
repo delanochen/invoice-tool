@@ -12,7 +12,10 @@ Fail-closed contract (mirrors the cutover tooling):
   * Refuses to run unless the live schema version marker is exactly the
     reviewed '0252-compat-v2' baseline.
   * Classifies the live schema (baseline / upgraded / unexpected) from actual
-    catalog state, never from assumptions; unexpected states abort.
+    catalog state, never from assumptions; unexpected states abort. Upgraded
+    includes every ADD COLUMN prefix shipped after 0274 (0326 flight rental
+    columns included) and the employee_payment_orders source_key shapes
+    absent / full UNIQUE / 0326 partial unique index.
   * Applies migrations/postgresql/0274-report-workers-trip.sql as the
     migration (owner) role in ONE psql single-transaction with ON_ERROR_STOP;
     any failure leaves the database at the verified baseline.
@@ -28,6 +31,7 @@ Idempotent: an already-upgraded database exits 0 without executing DDL.
 """
 import argparse
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -43,18 +47,96 @@ BASELINE_WORKER_COLUMNS = [
     "id", "report_id", "user_id", "driving_miles", "travel_mode", "travel_hours",
     "public_transport_hours", "work_description",
 ]
-# v0.1.274 增量：出发地 + 行程类型。
-UPGRADE_WORKER_COLUMNS = BASELINE_WORKER_COLUMNS + ["origin_address", "trip_type"]
-# v0.1.581/0326 增量：落地后租车时长与里程。生产已执行 0326，测试库可能仍停在上一形态，
-# 两种 upgraded 形态都视为已就绪，不再当作未知 schema 拒绝部署。
-FLIGHT_RENTAL_WORKER_COLUMNS = UPGRADE_WORKER_COLUMNS + ["flight_rental_hours", "flight_rental_miles"]
-UPGRADED_WORKER_COLUMN_SETS = (UPGRADE_WORKER_COLUMNS, FLIGHT_RENTAL_WORKER_COLUMNS)
+# Created by 0274. Later ALTER TABLE ... ADD COLUMN statements extend this list.
 EVIDENCE_COLUMNS = [
     "id", "report_id", "worker_user_id", "route_fingerprint", "origin_address",
     "destination_address", "trip_type", "distance_meters", "duration_seconds",
     "one_way_miles", "reported_miles", "attachment_id", "status", "generated_by",
     "generated_at",
 ]
+# employee_payment_orders.source_key uniqueness, as left by the migration chain:
+#   absent         table not created yet (pre-0285)
+#   full_unique    UNIQUE(source_key) constraint employee_payment_orders_source_key_key
+#   partial_active 0326 partial unique index, cancelled/rejected excluded, old constraint gone
+KNOWN_PAYMENT_SOURCE_KEY_SHAPES = ("absent", "full_unique", "partial_active")
+PAYMENT_SOURCE_KEY_SQL = (
+    "select case "
+    "when to_regclass('public.employee_payment_orders') is null then 'absent' "
+    "when exists (select 1 from pg_constraint "
+    "where conrelid = to_regclass('public.employee_payment_orders') "
+    "and conname = 'employee_payment_orders_source_key_key') "
+    "and not exists (select 1 from pg_indexes where schemaname = 'public' "
+    "and indexname = 'employee_payment_orders_source_key_active_idx') "
+    "then 'full_unique' "
+    "when exists (select 1 from pg_indexes where schemaname = 'public' "
+    "and indexname = 'employee_payment_orders_source_key_active_idx' "
+    "and indexdef ilike '%cancelled%' and indexdef ilike '%rejected%') "
+    "and not exists (select 1 from pg_constraint "
+    "where conrelid = to_regclass('public.employee_payment_orders') "
+    "and conname = 'employee_payment_orders_source_key_key') "
+    "then 'partial_active' "
+    "else 'unexpected' end"
+)
+_ADD_COLUMN = re.compile(
+    r"ADD COLUMN(?:\s+IF NOT EXISTS)?\s+([A-Za-z_][\w]*)",
+    re.IGNORECASE,
+)
+
+
+def _sql_without_line_comments(text):
+    return "\n".join(
+        line for line in text.splitlines() if not line.lstrip().startswith("--")
+    )
+
+
+def additive_columns(sql, table):
+    """Column names added to ``table`` by ALTER TABLE ... ADD COLUMN statements."""
+    added = []
+    pattern = re.compile(
+        rf"ALTER TABLE\s+(?:ONLY\s+)?(?:public\.)?{re.escape(table)}\b(.*?);",
+        re.IGNORECASE | re.DOTALL,
+    )
+    for match in pattern.finditer(_sql_without_line_comments(sql)):
+        added.extend(_ADD_COLUMN.findall(match.group(1)))
+    return added
+
+
+def _migration_scripts():
+    directory = ROOT / "migrations" / "postgresql"
+    for path in sorted(directory.glob("*.sql")):
+        if path.name.startswith("0252"):
+            continue
+        yield path.name, _sql_without_line_comments(path.read_text(encoding="utf-8"))
+
+
+def _accepted_column_sets(table, base, include_base):
+    """Every prefix of ``base`` plus later ADD COLUMN statements, in file order.
+
+    A database stopped between migrations still matches an earlier prefix, so
+    the deploy gate does not refuse it before the remaining migrations run.
+    The latest prefix is the shape after every shipped migration.
+    """
+    columns = list(base)
+    sets = [tuple(columns)] if include_base else []
+    for _name, sql in _migration_scripts():
+        added = additive_columns(sql, table)
+        if not added:
+            continue
+        columns.extend(added)
+        sets.append(tuple(columns))
+    return tuple(sets)
+
+
+# 0274 is the first prefix. Later files (0326 flight_rental_hours /
+# flight_rental_miles, and any newer ADD COLUMN) append further prefixes.
+ACCEPTED_WORKER_COLUMN_SETS = _accepted_column_sets(
+    "service_report_workers", BASELINE_WORKER_COLUMNS, include_base=False,
+)
+ACCEPTED_EVIDENCE_COLUMN_SETS = _accepted_column_sets(
+    "service_report_mileage_evidence", EVIDENCE_COLUMNS, include_base=True,
+)
+UPGRADE_WORKER_COLUMNS = list(ACCEPTED_WORKER_COLUMN_SETS[0])
+LATEST_WORKER_COLUMNS = list(ACCEPTED_WORKER_COLUMN_SETS[-1])
 
 
 def log(message):
@@ -89,7 +171,7 @@ def psql(container, database, sql=None, stdin_file=None, single_transaction=Fals
 
 
 def read_schema_state(container, database):
-    """Return {'version': str, 'workers': [...], 'evidence': [...]} or raise."""
+    """Return version, watched columns, and source_key uniqueness, or raise."""
     code, version = psql(
         container, database,
         "select coalesce((select version from invoice_schema_version where singleton=1), '')",
@@ -105,18 +187,39 @@ def read_schema_state(container, database):
     )
     if code:
         raise RuntimeError("无法读取 information_schema.columns。")
+    code, payment = psql(container, database, PAYMENT_SOURCE_KEY_SQL)
+    if code:
+        raise RuntimeError("无法读取 employee_payment_orders source_key 约束形态。")
     workers, evidence = [], []
     for line in filter(None, rows.splitlines()):
         table, column = line.split("|", 1)
         (evidence if table == "service_report_mileage_evidence" else workers).append(column)
-    return {"version": version, "workers": workers, "evidence": evidence}
+    return {
+        "version": version,
+        "workers": workers,
+        "evidence": evidence,
+        "payment_source_key": payment,
+    }
 
 
 def classify(state):
-    """Map live catalog state to 'baseline' / 'upgraded' / None (unexpected)."""
-    if state["workers"] == BASELINE_WORKER_COLUMNS and not state["evidence"]:
+    """Map live catalog state to 'baseline' / 'upgraded' / None (unexpected).
+
+    Upgraded means 0274 has been applied. Every later ADD COLUMN on the watched
+    tables is its own accepted prefix, so a database already at 0326 (flight
+    rental columns, full UNIQUE(source_key) replaced by the partial index
+    employee_payment_orders_source_key_active_idx) is upgraded rather than an
+    unknown schema. Pre-0326 shapes stay upgraded too, so this gate still lets
+    the rest of the chain run.
+    """
+    payment = state.get("payment_source_key", "absent")
+    if payment not in KNOWN_PAYMENT_SOURCE_KEY_SHAPES:
+        return None
+    workers = tuple(state["workers"])
+    evidence = tuple(state["evidence"])
+    if workers == tuple(BASELINE_WORKER_COLUMNS) and not evidence:
         return "baseline"
-    if state["evidence"] == EVIDENCE_COLUMNS and state["workers"] in UPGRADED_WORKER_COLUMN_SETS:
+    if workers in ACCEPTED_WORKER_COLUMN_SETS and evidence in ACCEPTED_EVIDENCE_COLUMN_SETS:
         return "upgraded"
     return None
 
@@ -147,8 +250,13 @@ def main():
 
     shape = classify(state)
     if shape == "upgraded":
-        print(json.dumps({"status": "already_upgraded", "schema": state["version"]}))
-        log("schema 已包含 v0.1.274 增量对象，无需变更。")
+        print(json.dumps({
+            "status": "already_upgraded",
+            "schema": state["version"],
+            "payment_source_key": state.get("payment_source_key"),
+            "worker_columns": len(state["workers"]),
+        }))
+        log("schema 已是已知升级形态（含 0326 落地租车列与来源键部分唯一索引，或尚未到该步的前序形态），无需重复执行 0274。")
         return 0
     if shape != "baseline":
         log("error: 实际 schema 与审查过的 0252 基线/升级形态均不符，拒绝执行。\n"
