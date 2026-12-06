@@ -36,10 +36,10 @@ def register_catalog_routes(
             try:
                 db().execute(
                     """
-                    insert into work_order_types (code, name, description, is_active, created_at)
-                    values (?, ?, ?, 1, ?)
+                    insert into work_order_types (code, name, name_en, description, is_active, created_at)
+                    values (?, ?, ?, ?, 1, ?)
                     """,
-                    (code, name, request.form.get("description", "").strip(), now()),
+                    (code, name, request.form.get("name_en", "").strip(), request.form.get("description", "").strip(), now()),
                 )
                 db().commit()
                 flash("工单类型已创建。", "success")
@@ -60,12 +60,13 @@ def register_catalog_routes(
                 db().execute(
                     """
                     update work_order_types
-                    set code = ?, name = ?, description = ?, is_active = ?
+                    set code = ?, name = ?, name_en = ?, description = ?, is_active = ?
                     where id = ?
                     """,
                     (
                         request.form.get("code", "").strip().upper(),
                         request.form.get("name", "").strip(),
+                        request.form.get("name_en", "").strip(),
                         request.form.get("description", "").strip(),
                         1 if request.form.get("is_active", "1") == "1" else 0,
                         type_id,

@@ -13,7 +13,7 @@
   <header class="erp-toolbar no-print">
     <div class="erp-toolbar-title">
       编辑客户
-      <small data-i18n-skip translate="no">{{ client.client_number }} · {{ client.name }}</small>
+      <small data-master-name data-i18n-skip translate="no">{{ client.client_number }} · {{ master_name(client) }}</small>
     </div>
     <span class="erp-toolbar-spacer"></span>
     <div class="erp-toolbar-group">
@@ -28,6 +28,7 @@
       <form method="post" class="panel form-stack narrow-form" id="clientForm">
         <label>客户编号 <input name="client_number" value="{{ client.client_number }}" pattern="[0-9]{5}" required></label>
         <label>客户公司名称 <input name="name" value="{{ client.name }}" required></label>
+        <label>英文名称 <input name="name_en" value="{{ client.name_en or '' }}" placeholder="English name (optional)"></label>
         <label>客户简称 <input name="short_name" value="{{ client.short_name }}" required></label>
         <label>联系人 <input name="contact_name" value="{{ client.contact_name or '' }}"></label>
         <label>邮箱 <input type="email" name="email" value="{{ client.email or '' }}"></label>

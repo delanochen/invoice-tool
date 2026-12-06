@@ -23,7 +23,7 @@ def test_option_text_uses_exact_translation():
 def test_explicit_master_data_boundaries_are_never_translated():
     """动态主数据边界同时保护首屏扫描、属性和 MutationObserver。"""
     source = (ROOT / "static" / "ui-i18n.js").read_text(encoding="utf-8")
-    assert 'const dataSelector = "[data-i18n-skip], [translate=\'no\'], .notranslate"' in source
+    assert "const dataSelector = \"[data-i18n-skip], [translate='no'], .notranslate" in source
     assert source.count("closest(dataSelector)") >= 6
 
 
@@ -37,7 +37,7 @@ def test_daily_report_people_and_master_data_headers_are_marked_as_data():
 
 def test_other_master_data_detail_headers_are_marked_as_data():
     expected = {
-        "client_form.html": "{{ client.client_number }} · {{ client.name }}",
+        "client_form.html": "{{ client.client_number }} · {{ master_name(client) }}",
         "user_form.html": "{{ user.name }} · {{ user.email }}",
         "worker_tax_status.html": "{{ worker.name }}",
         "contract_detail.html": "{{ contract.title }} · {{ client.name }}",

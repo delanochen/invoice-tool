@@ -3022,7 +3022,8 @@
     "折扣金额": ["Discount Amount", "Kortingsbedrag", "Rabattbetrag", "Importe de descuento"],
     "州（State）": ["State", "Staat", "Bundesstaat", "Estado"],
     "州": ["State", "State", "Bundesstaat", "Estado"],
-    "从地址自动解析，可手动修改": ["Parsed automatically from the address; can be edited manually", "Automatisch uit het adres afgeleid; handmatig aanpasbaar", "Automatisch aus der Adresse abgeleitet; manuell änderbar", "Se deduce automáticamente de la dirección; se puede editar manualmente"]
+    "从地址自动解析，可手动修改": ["Parsed automatically from the address; can be edited manually", "Automatisch uit het adres afgeleid; handmatig aanpasbaar", "Automatisch aus der Adresse abgeleitet; manuell änderbar", "Se deduce automáticamente de la dirección; se puede editar manualmente"],
+    "英文名称": ["English name", "Engelse naam", "Englischer Name", "Nombre en inglés"]
   };
   [en, nl, de, es].forEach((dictionary, index) => {
     Object.entries(registrationTranslations).forEach(([key, values]) => { dictionary[key] = values[index]; });
@@ -4791,8 +4792,17 @@
   const translationEntries = Object.entries(translations).sort(
     ([left], [right]) => right.length - left.length
   );
+  // 主数据名称是业务事实，不是界面文案：服务端把本页出现的客户/业主/厂家/
+  // 站点/工单类型/员工姓名注入 window.masterDataNames，翻译器一律跳过，
+  // 避免名称恰好等于字典词（如“客户”“中国”）时被整词或子串替换破坏。
+  const masterDataNames = new Set(
+    typeof window !== "undefined" && Array.isArray(window.masterDataNames)
+      ? window.masterDataNames
+      : []
+  );
   const translate = (value, allowPartial = false) => {
     const trimmed = value.trim();
+    if (masterDataNames.has(trimmed)) return null;
     if (translations[trimmed]) return translations[trimmed];
     if (!allowPartial) return null;
     let result = value;
@@ -4821,7 +4831,7 @@
   // 主数据是业务事实，不是界面文案。人名、公司名、站点名等即使恰好包含
   // 字典词（例如“高阳”中的“高”），也必须原样显示。模板可用此属性给动态
   // 数据划定边界；option 和表格数据仍保留下面的自动保护。
-  const dataSelector = "[data-i18n-skip], [translate='no'], .notranslate";
+  const dataSelector = "[data-i18n-skip], [translate='no'], .notranslate, [data-master-name]";
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   const nodes = [];
   while (walker.nextNode()) nodes.push(walker.currentNode);

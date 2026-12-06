@@ -237,6 +237,8 @@ from invoice_tool.whatsapp import WhatsAppService, register_whatsapp_routes
 from invoice_tool.catalog import (
     MRO_CANONICAL_PROJECT_NAME,
     build_catalog_services,
+    build_master_name,
+    page_master_data_names,
     is_mro_alias_project_name,
     is_mro_project_name,
     normalized_project_name,
@@ -1159,6 +1161,7 @@ app.jinja_env.filters["hours"] = hours
 app.jinja_env.filters["role_label"] = role_label
 app.jinja_env.filters["payment_label"] = payment_label
 app.jinja_env.filters["local_datetime"] = local_datetime
+app.jinja_env.globals["master_name"] = build_master_name(current_language)
 app.jinja_env.globals["state_label"] = state_label
 app.jinja_env.globals["can_view_invoices"] = can_view_invoices
 app.jinja_env.globals["can_create_invoice"] = can_create_invoice
@@ -2212,7 +2215,9 @@ def unread_message_count():
 
 @app.context_processor
 def inject_globals():
-    return _split_residual_hooks.inject_globals(APP_VERSION=APP_VERSION, SUPPORTED_LANGUAGES=SUPPORTED_LANGUAGES, app=app, can_manage_company_info=can_manage_company_info, current_language=current_language, unread_message_count=unread_message_count)
+    injected = _split_residual_hooks.inject_globals(APP_VERSION=APP_VERSION, SUPPORTED_LANGUAGES=SUPPORTED_LANGUAGES, app=app, can_manage_company_info=can_manage_company_info, current_language=current_language, unread_message_count=unread_message_count)
+    injected["master_data_names"] = page_master_data_names()
+    return injected
 
 
 _views_authentication = _split_authentication.register_authentication_routes(

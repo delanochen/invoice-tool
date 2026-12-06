@@ -13,7 +13,7 @@
   <header class="erp-toolbar no-print">
     <div class="erp-toolbar-title">
       编辑站点
-      <small>{{ buyer.buyer_number }} · {{ buyer.name }}</small>
+      <small data-master-name data-i18n-skip translate="no">{{ buyer.buyer_number }} · {{ master_name(buyer) }}</small>
     </div>
     <span class="erp-toolbar-spacer"></span>
     <div class="erp-toolbar-group">
@@ -31,7 +31,7 @@
             <select name="client_id">
               <option value="">未指定</option>
               {% for client in clients %}
-                <option value="{{ client.id }}" {% if buyer.client_id == client.id %}selected{% endif %}>{{ client.client_number }} · {{ client.name }}</option>
+                <option data-master-name value="{{ client.id }}" {% if buyer.client_id == client.id %}selected{% endif %}>{{ client.client_number }} · {{ master_name(client) }}</option>
               {% endfor %}
             </select>
           </label>
@@ -45,10 +45,11 @@
           </select>
         </label>
         <label>站点名称 <input name="name" value="{{ buyer.name }}" required></label>
+        <label>英文名称 <input name="name_en" value="{{ buyer.name_en or '' }}" placeholder="English name (optional)"></label>
         <label>业主
           <select name="owner_id">
             {% for owner in owners %}
-              <option value="{{ owner.id }}" {% if buyer.owner_id == owner.id %}selected{% endif %}>{{ owner.owner_number }} · {{ owner.name }}</option>
+              <option data-master-name value="{{ owner.id }}" {% if buyer.owner_id == owner.id %}selected{% endif %}>{{ owner.owner_number }} · {{ master_name(owner) }}</option>
             {% endfor %}
           </select>
         </label>
@@ -72,7 +73,7 @@
           <select name="manufacturer_id">
             <option value="">未指定</option>
             {% for manufacturer in manufacturers %}
-              <option value="{{ manufacturer.id }}" {% if buyer.manufacturer_id == manufacturer.id %}selected{% endif %}>{{ manufacturer.manufacturer_number }} · {{ manufacturer.name }}</option>
+              <option data-master-name value="{{ manufacturer.id }}" {% if buyer.manufacturer_id == manufacturer.id %}selected{% endif %}>{{ manufacturer.manufacturer_number }} · {{ master_name(manufacturer) }}</option>
             {% endfor %}
           </select>
         </label>
