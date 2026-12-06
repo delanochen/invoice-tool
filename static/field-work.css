@@ -75,8 +75,12 @@ body[data-panel="camera"] .no-number-option{flex-shrink:0;min-height:44px;gap:4p
 .upload-mode-card[aria-pressed=true]::after{content:"✓";position:absolute;right:10px;top:10px;width:20px;height:20px;border-radius:50%;background:var(--green);color:#fff;font-size:12px;display:grid;place-items:center}
 .upload-type-label{font-size:14px;font-weight:600;margin:14px 0 8px}.required-mark{color:#a33624}
 .upload-type-seg{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:4px;background:#eef3f1;border-radius:12px}
-.upload-type-seg button{min-height:38px;border:0;border-radius:9px;background:transparent;color:var(--muted);font-weight:700;padding:6px}
+.upload-type-seg button{display:flex;align-items:center;justify-content:center;gap:4px;min-height:38px;border:0;border-radius:9px;background:transparent;color:var(--muted);font-weight:700;padding:6px}
+.upload-type-seg .seg-icon{flex:0 0 auto;opacity:.75}
 .upload-type-seg button[aria-pressed=true]{background:#fff;color:var(--green);box-shadow:0 1px 3px #0002}
+.upload-type-seg button[aria-pressed=true] .seg-icon{opacity:1}
+/* 非中文界面词更长，去掉图标避免四等分被挤破 */
+html:not([lang^="zh"]) .upload-type-seg .seg-icon{display:none}
 .upload-type-hint{margin:6px 0 0}.upload-type-hint.warn{color:#b45309}
 .wm-panel{margin-top:12px;border-top:1px solid var(--line);padding-top:12px}
 .wm-heading{display:flex;align-items:center;gap:8px;margin-bottom:10px}.wm-heading .text-button{margin-left:auto;min-height:32px}
