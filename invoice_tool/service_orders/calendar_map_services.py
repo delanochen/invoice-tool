@@ -190,7 +190,7 @@ def service_order_calendar_participants(year, month, *, db, date, timedelta):
         join users on users.id = service_report_workers.user_id
         where coalesce(service_reports.actual_work_date, service_reports.report_date) is not null
           and date(coalesce(service_reports.actual_work_date, service_reports.report_date)) between ? and ?
-          and users.role not in ('admin', 'external_manager', 'external')
+          and coalesce(users.role, '') not in ('admin', 'external_manager', 'external')
         order by users.name, users.id
         """,
         (grid_start.isoformat(), grid_end.isoformat()),

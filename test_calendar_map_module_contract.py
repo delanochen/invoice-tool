@@ -59,6 +59,60 @@ class CalendarMapModuleContractTest(unittest.TestCase):
             g.user = dict(g.user, client_id=None)
             self.assertEqual(self.module.service_order_calendar_rows(date(2026,10,1), date(2026,10,31)), [])
 
+    def test_calendar_role_visibility_uses_report_workers(self):
+        with self.module.app.app_context():
+            connection = self.module.db()
+
+            def make_user(name, role, client_id=None):
+                return connection.execute(
+                    "insert into users (name,email,password_hash,role,client_id,is_active,created_at) values (?,?,?,?,?,1,?)",
+                    (name, f"{name}@example.test", "unused", role, client_id, self.module.now()),
+                ).lastrowid
+
+            employee_id = make_user("calendar-employee", "employee")
+            external_employee_id = make_user("calendar-external-employee", "external_employee")
+            external_manager_id = make_user("calendar-external-manager", "external_manager", self.fixture.client_id)
+            manager_id = make_user("calendar-manager", "manager")
+            admin_id = make_user("calendar-admin", "admin")
+            finance_id = make_user("calendar-finance", "finance")
+            other_client = connection.execute(
+                "insert into clients (client_number, name, short_name, created_at) values ('CLI-CAL-OTHER','Other client','Other',?)",
+                (self.module.now(),),
+            ).lastrowid
+            other_manager_id = make_user("calendar-other-manager", "external_manager", other_client)
+            first_report = connection.execute(
+                "insert into service_reports (service_order_id, report_date, actual_work_date, created_by, created_at, updated_at) values (?,?,?,?,?,?)",
+                (self.fixture.order_id, "2026-10-05", "2026-10-05", employee_id, self.module.now(), self.module.now()),
+            ).lastrowid
+            second_report = connection.execute(
+                "insert into service_reports (service_order_id, report_date, actual_work_date, created_by, created_at, updated_at) values (?,?,?,?,?,?)",
+                (self.fixture.order_id, "2026-10-06", "2026-10-06", external_employee_id, self.module.now(), self.module.now()),
+            ).lastrowid
+            for report_id, user_id in ((first_report, employee_id), (first_report, external_employee_id), (second_report, external_employee_id)):
+                connection.execute(
+                    "insert into service_report_workers (report_id, user_id) values (?,?)",
+                    (report_id, user_id),
+                )
+            connection.commit()
+
+        def dates_for(role, user_id, client_id=None):
+            with self.module.app.test_request_context():
+                from flask import g
+                g.user = {"id": user_id, "role": role, "client_id": client_id}
+                rows = self.module.service_order_calendar_rows(
+                    date(2026, 10, 1),
+                    date(2026, 10, 31),
+                    scope={"role": role, "user_id": user_id},
+                )
+                return sorted({row["calendar_date"] for row in rows})
+
+        self.assertEqual(dates_for("employee", employee_id), ["2026-10-05"])
+        self.assertEqual(dates_for("external_employee", external_employee_id), ["2026-10-05", "2026-10-06"])
+        for role, user_id in (("manager", manager_id), ("admin", admin_id), ("finance", finance_id)):
+            self.assertEqual(dates_for(role, user_id), ["2026-10-05", "2026-10-06"])
+        self.assertEqual(dates_for("external_manager", external_manager_id, self.fixture.client_id), ["2026-10-05", "2026-10-06"])
+        self.assertEqual(dates_for("external_manager", other_manager_id, other_client), [])
+
     def test_calendar_participant_is_validated_and_forwarded(self):
         with patch.object(self.module, 'service_order_calendar_participants', return_value=[{'id': 55, 'name': 'Ann', 'role': 'employee'}]):
             with patch.object(self.module, 'service_order_calendar_weeks', return_value=[]) as weeks:

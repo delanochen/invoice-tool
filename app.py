@@ -3320,8 +3320,8 @@ def service_order_access_filters(table_alias="service_orders"):
     return _calendar_map_services.service_order_access_filters(table_alias, g=g, is_external_employee=is_external_employee, is_external_manager=is_external_manager)
 
 
-def service_order_calendar_rows(date_from, date_to):
-    return _calendar_map_services.service_order_calendar_rows(date_from, date_to, db=db, service_order_access_filters=service_order_access_filters)
+def service_order_calendar_rows(date_from, date_to, scope=None):
+    return _calendar_map_services.service_order_calendar_rows(date_from, date_to, db=db, service_order_access_filters=service_order_access_filters, scope=scope)
 
 
 def assign_service_order_calendar_lanes(week):
@@ -3335,7 +3335,7 @@ def service_order_calendar_participants(year, month):
 def service_order_calendar_weeks(year, month, participant=None):
     user = getattr(g, "user", None) or {}
     role = normalized_role() if user else ""
-    return _calendar_map_services.service_order_calendar_weeks(year, month, scope={"role": role, "user_id": user.get("id"), "participant": participant}, STATUS_LABELS=STATUS_LABELS, assign_service_order_calendar_lanes=assign_service_order_calendar_lanes, app_today=app_today, client_order_number_warning=client_order_number_warning, date=date, parsed_iso_date=parsed_iso_date, service_order_calendar_rows=service_order_calendar_rows, timedelta=timedelta, url_for=url_for)
+    return _calendar_map_services.service_order_calendar_weeks(year, month, scope={"role": role, "user_id": user["id"] if user else None, "participant": participant}, STATUS_LABELS=STATUS_LABELS, assign_service_order_calendar_lanes=assign_service_order_calendar_lanes, app_today=app_today, client_order_number_warning=client_order_number_warning, date=date, parsed_iso_date=parsed_iso_date, service_order_calendar_rows=service_order_calendar_rows, timedelta=timedelta, url_for=url_for)
 
 
 def xlsx_column_name(index):
