@@ -1,6 +1,13 @@
 """Work-order calendar and map queries and presentation helpers."""
 from invoice_tool.invoices import order_links as _invoice_order_links
 
+SERVICE_ORDER_STATUS_TEXT = {
+    "not_started": "未开始",
+    "open": "进行中",
+    "settling": "结算中",
+    "closed": "已关闭",
+}
+
 def service_order_access_filters(table_alias="service_orders", *, g, is_external_employee, is_external_manager):
     clauses = []
     params = []
@@ -218,6 +225,7 @@ def service_order_calendar_weeks(year, month, *, STATUS_LABELS, assign_service_o
                 "owner": row["buyer_owner"],
                 "status": row["status"],
                 "status_label": STATUS_LABELS.get(row["status"], row["status"]),
+                "status_text": SERVICE_ORDER_STATUS_TEXT.get(row["status"], row["status"]),
                 "billing_state": billing_state,
                 "work_order_type": row["work_order_type_name"],
                 "start_date": row["start_date"],
@@ -229,6 +237,8 @@ def service_order_calendar_weeks(year, month, *, STATUS_LABELS, assign_service_o
     for event_date, events in events_by_day.items():
         for event in events:
             order_dates = dates_by_order.get(event["order_id"], set())
+            event["day_index"] = sorted(order_dates).index(event_date) + 1 if event_date in order_dates else 1
+            event["total_days"] = len(order_dates) or 1
             continues_from_previous = (event_date - timedelta(days=1)) in order_dates and event_date.weekday() != 0
             continues_to_next = (event_date + timedelta(days=1)) in order_dates and event_date.weekday() != 6
             if continues_from_previous and continues_to_next:

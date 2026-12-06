@@ -919,6 +919,116 @@ body.service-order-calendar-page .service-order-calendar-panel {
   color: #d92d20;
   font-size: 0.95em;
 }
+/* 个人工作日历：窄屏紧凑态 + 宽屏泳道双态，当天明细在网格下方就地展开。 */
+.work-calendar {
+  display: grid;
+  gap: 16px;
+}
+.work-calendar-month-title {
+  margin: 0 0 6px;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 700;
+}
+.work-calendar-sentinel {
+  height: 1px;
+}
+.calendar-dots {
+  display: none;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 6px;
+}
+.calendar-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #98a2b3;
+}
+.calendar-dot.status-not_started { background: #98a2b3; }
+.calendar-dot.status-open { background: #0f766e; }
+.calendar-dot.status-settling { background: #d97706; }
+.calendar-dot.status-closed { background: #475467; }
+.calendar-dot-more {
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1;
+}
+.calendar-date.is-today {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #101828;
+  color: #fff;
+}
+.calendar-day-detail-host {
+  margin-top: 14px;
+  padding: 12px;
+  border: 1px solid #d0d5dd;
+  border-radius: 8px;
+  background: #fff;
+}
+.calendar-day-detail-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+.calendar-day-list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.calendar-day-item a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-left: 4px solid #98a2b3;
+  border-radius: 6px;
+  background: #f9fafb;
+  color: var(--ink);
+  text-decoration: none;
+}
+.calendar-day-item.status-not_started a { border-left-color: #98a2b3; }
+.calendar-day-item.status-open a { border-left-color: #0f766e; }
+.calendar-day-item.status-settling a { border-left-color: #d97706; }
+.calendar-day-item.status-closed a { border-left-color: #475467; }
+.calendar-day-item-site { font-weight: 700; }
+.calendar-day-item-number { color: var(--muted); font-size: 12px; }
+.calendar-day-item-status { margin-left: auto; color: var(--muted); font-size: 12px; }
+.calendar-day-item-days { color: var(--muted); font-size: 12px; }
+.calendar-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-top: 10px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.calendar-legend-item { display: inline-flex; align-items: center; gap: 5px; }
+.calendar-participant-label { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
+@media (max-width: 767.98px) {
+  .work-order-calendar {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+  }
+  .work-order-calendar-day {
+    min-height: 62px;
+    padding: 4px 3px;
+  }
+  .work-order-calendar-events {
+    display: none;
+  }
+  .calendar-dots {
+    display: flex;
+  }
+}
 .payroll-batch-dialog {
   width: min(1180px, calc(100vw - 40px));
   max-height: calc(100vh - 48px);

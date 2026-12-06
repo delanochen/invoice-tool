@@ -1,0 +1,50 @@
+{# 单个月份的网格 + 当天明细（明细默认隐藏，由 work-calendar.js 就地展开）。 #}
+{% set month_events = [] %}
+{% for week in weeks %}{% for day in week %}{% for event in day.events %}{% set _ = month_events.append(event) %}{% endfor %}{% endfor %}{% endfor %}
+<section class="work-calendar-month" data-calendar-month data-year="{{ month_label.year }}" data-month="{{ month_label.month }}" data-event-count="{{ month_events|length }}">
+  <h2 class="work-calendar-month-title">{{ month_label.strftime("%Y-%m") }}</h2>
+  <div class="work-order-calendar">
+    {% for day_name in ["一", "二", "三", "四", "五", "六", "日"] %}
+      <div class="work-order-calendar-head">{{ day_name }}</div>
+    {% endfor %}
+    {% for week in weeks %}
+      {% for day in week %}
+        <div class="work-order-calendar-day {{ '' if day.in_month else 'muted-day' }} {{ 'today' if day.is_today else '' }}" data-calendar-day="{{ day.date.isoformat() }}" role="button" tabindex="0">
+          <span class="calendar-date {{ 'is-today' if day.is_today else '' }}">{{ day.date.day }}</span>
+          <div class="calendar-dots" aria-hidden="true">
+            {% for event in day.events[:3] %}<span class="calendar-dot status-{{ event.status }}"></span>{% endfor %}
+            {% if day.events|length > 3 %}<span class="calendar-dot-more">+{{ day.events|length - 3 }}</span>{% endif %}
+          </div>
+          <div class="work-order-calendar-events"{% if day.lane_count %} style="grid-template-rows: repeat({{ day.lane_count }}, 44px);"{% endif %}>
+            {% for event in day.events %}
+              <a class="work-order-calendar-event{% if event.billing_state %} {{ event.billing_state }}{% endif %} continues-{{ event.continuation }}" style="grid-row: {{ event.lane + 1 }};" href="{{ event.detail_url }}" title="{{ event.site_name }} · {{ event.order_number }} · {{ event.status_text }}{% if event.work_order_type %} · {{ event.work_order_type }}{% endif %}{% if event.client_order_number_warning %} · {{ event.client_order_number_warning }}{% endif %}">
+                <span>{{ event.site_name }}</span>
+                <small{% if event.client_order_number_warning %} class="client-order-number-warning"{% endif %}>
+                  {{ event.client_order_number or "未填写服务订单号码" }}{% if event.client_order_number_warning %} <span class="client-order-warning-icon" aria-hidden="true">⚠</span>{% endif %}
+                </small>
+              </a>
+            {% endfor %}
+          </div>
+        </div>
+      {% endfor %}
+    {% endfor %}
+  </div>
+  <div class="calendar-day-details" hidden>
+    {% for week in weeks %}{% for day in week %}{% if day.events %}
+      <div data-day-detail="{{ day.date.isoformat() }}">
+        <ul class="calendar-day-list">
+          {% for event in day.events %}
+            <li class="calendar-day-item status-{{ event.status }}">
+              <a href="{{ event.detail_url }}">
+                <span class="calendar-day-item-site">{{ event.site_name }}</span>
+                <span class="calendar-day-item-number{% if event.client_order_number_warning %} client-order-number-warning{% endif %}">{{ event.client_order_number or "未填写服务订单号码" }}{% if event.client_order_number_warning %} <span class="client-order-warning-icon" aria-hidden="true">⚠</span>{% endif %}</span>
+                <span class="calendar-day-item-status">{{ event.status_text }}</span>
+                {% if event.total_days > 1 %}<span class="calendar-day-item-days" data-days="{{ event.day_index }}/{{ event.total_days }}"></span>{% endif %}
+              </a>
+            </li>
+          {% endfor %}
+        </ul>
+      </div>
+    {% endif %}{% endfor %}{% endfor %}
+  </div>
+</section>

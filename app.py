@@ -3483,6 +3483,7 @@ _calendar_map_views = register_calendar_map_routes(
     service_order_calendar_weeks=lambda *args, **kwargs: service_order_calendar_weeks(*args, **kwargs),
 )
 service_order_calendar = _calendar_map_views['service_order_calendar']
+service_order_calendar_month = _calendar_map_views['service_order_calendar_month']
 service_order_map = _calendar_map_views['service_order_map']
 service_order_map_static_image = _calendar_map_views['service_order_map_static_image']
 geocode_next_service_order = _calendar_map_views['geocode_next_service_order']

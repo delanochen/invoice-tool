@@ -32,19 +32,16 @@ def register_calendar_map_routes(app, *,
     service_order_calendar_participants,
     service_order_calendar_weeks,
 ):
-    @login_required
-    def service_order_calendar():
-        if not has_action_permission("service_order_calendar", "view"):
-            abort(403)
+    def _calendar_visible_month():
         today = resolve_app_today()()
         try:
             year = int(request.args.get("year", today.year))
             month = int(request.args.get("month", today.month))
-            visible_month = resolve_date()(year, month, 1)
+            return resolve_date()(year, month, 1)
         except ValueError:
-            visible_month = resolve_date()(today.year, today.month, 1)
-        previous_month = resolve_date()(visible_month.year - 1, 12, 1) if visible_month.month == 1 else resolve_date()(visible_month.year, visible_month.month - 1, 1)
-        next_month = resolve_date()(visible_month.year + 1, 1, 1) if visible_month.month == 12 else resolve_date()(visible_month.year, visible_month.month + 1, 1)
+            return resolve_date()(today.year, today.month, 1)
+
+    def _calendar_month_context(visible_month):
         show_participant_filter = normalized_role() in {"manager", "admin", "finance"}
         participants = (
             service_order_calendar_participants(visible_month.year, visible_month.month)
@@ -56,15 +53,37 @@ def register_calendar_map_routes(app, *,
         if participant not in {row["id"] for row in participants}:
             # 非数字、越权或已不在可见范围时忽略，按原范围显示。
             participant = None
+        return {
+            "weeks": service_order_calendar_weeks(visible_month.year, visible_month.month, participant=participant),
+            "participants": participants,
+            "show_participant_filter": show_participant_filter,
+            "participant": participant,
+        }
+
+    @login_required
+    def service_order_calendar():
+        if not has_action_permission("service_order_calendar", "view"):
+            abort(403)
+        visible_month = _calendar_visible_month()
+        previous_month = resolve_date()(visible_month.year - 1, 12, 1) if visible_month.month == 1 else resolve_date()(visible_month.year, visible_month.month - 1, 1)
+        next_month = resolve_date()(visible_month.year + 1, 1, 1) if visible_month.month == 12 else resolve_date()(visible_month.year, visible_month.month + 1, 1)
         return render_template(
             "service_order_calendar.html",
             visible_month=visible_month,
             previous_month=previous_month,
             next_month=next_month,
-            weeks=service_order_calendar_weeks(visible_month.year, visible_month.month, participant=participant),
-            participants=participants,
-            show_participant_filter=show_participant_filter,
-            participant=participant,
+            **_calendar_month_context(visible_month),
+        )
+
+    @login_required
+    def service_order_calendar_month():
+        if not has_action_permission("service_order_calendar", "view"):
+            abort(403)
+        visible_month = _calendar_visible_month()
+        return render_template(
+            "_service_order_calendar_month.html",
+            month_label=visible_month,
+            **_calendar_month_context(visible_month),
         )
 
 
@@ -282,8 +301,9 @@ def register_calendar_map_routes(app, *,
 
 
     app.add_url_rule('/service-orders/calendar', endpoint='service_order_calendar', view_func=service_order_calendar, methods=['GET'])
+    app.add_url_rule('/service-orders/calendar/month', endpoint='service_order_calendar_month', view_func=service_order_calendar_month, methods=['GET'])
     app.add_url_rule('/service-orders/map', endpoint='service_order_map', view_func=service_order_map, methods=['GET'])
     app.add_url_rule('/service-orders/map/static-image', endpoint='service_order_map_static_image', view_func=service_order_map_static_image, methods=['POST'])
     app.add_url_rule('/service-orders/map/geocode-next', endpoint='geocode_next_service_order', view_func=geocode_next_service_order, methods=['POST'])
     app.add_url_rule('/service-orders/map/retry-failed', endpoint='retry_failed_service_order_geocodes', view_func=retry_failed_service_order_geocodes, methods=['POST'])
-    return {'service_order_calendar': service_order_calendar, 'service_order_map': service_order_map, 'service_order_map_static_image': service_order_map_static_image, 'geocode_next_service_order': geocode_next_service_order, 'retry_failed_service_order_geocodes': retry_failed_service_order_geocodes}
+    return {'service_order_calendar': service_order_calendar, 'service_order_calendar_month': service_order_calendar_month, 'service_order_map': service_order_map, 'service_order_map_static_image': service_order_map_static_image, 'geocode_next_service_order': geocode_next_service_order, 'retry_failed_service_order_geocodes': retry_failed_service_order_geocodes}
