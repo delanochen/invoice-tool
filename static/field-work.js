@@ -967,15 +967,36 @@
     finally { if (preview) URL.revokeObjectURL(preview); ocrBusy = false; button.disabled = false; }
   }
 
+  // iOS 会在页面进入后台或数据库版本变化时关闭连接。句柄一旦失效就作废缓存，
+  // 下次访问自动重连；这里只清缓存，不主动关闭仍在使用的事务。
+  function invalidateDB() { database = null; }
+  function isStaleDatabaseError(error) {
+    return !!error && (error.name === 'InvalidStateError' || error.name === 'NotFoundError');
+  }
   function openDB() {
     if (database) return database;
-    database = new Promise((resolve, reject) => {
+    const opening = new Promise((resolve, reject) => {
       const request = indexedDB.open('prasinos-field-photos', 1);
       request.onupgradeneeded = () => request.result.createObjectStore('photos', {keyPath:'client_id'});
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => { database = null; reject(request.error); };
+      request.onsuccess = () => {
+        const db = request.result;
+        db.onclose = () => { if (database === opening) database = null; };
+        db.onversionchange = () => { db.close(); if (database === opening) database = null; };
+        resolve(db);
+      };
+      request.onerror = () => { if (database === opening) database = null; reject(request.error); };
     });
-    return database;
+    database = opening;
+    return opening;
+  }
+  async function withDB(operation) {
+    // 连接已被浏览器关闭时（InvalidStateError / NotFoundError）作废缓存、重连并重试一次。
+    try { return await operation(await openDB()); }
+    catch (error) {
+      if (!isStaleDatabaseError(error)) throw error;
+      invalidateDB();
+      return operation(await openDB());
+    }
   }
   async function storePhoto(photo, remove = false) {
     // ArrayBuffer is structured-cloned into IDB instead of retaining an iOS File handle.
@@ -991,20 +1012,18 @@
       }
       catch (error) { if (!photo.error) throw error; }
     }
-    const db = await openDB();
-    return new Promise((resolve, reject) => {
+    return withDB(db => new Promise((resolve, reject) => {
       const tx = db.transaction('photos', 'readwrite');
       const store = tx.objectStore('photos');
       if (remove) store.delete(photo.client_id); else store.put(saved);
       tx.oncomplete = resolve;
       tx.onerror = () => reject(tx.error);
       tx.onabort = () => reject(tx.error || new Error('手机存储写入失败'));
-    });
+    }));
   }
   async function queued(batchId = null) {
     if (!profile || !identityReady) return [];
-    const db = await openDB();
-    return new Promise((resolve, reject) => {
+    return withDB(db => new Promise((resolve, reject) => {
       const request = db.transaction('photos').objectStore('photos').getAll();
       request.onsuccess = () => resolve(request.result.filter(item => item.user_id === profile.user.id && (!batchId || item.batch_id === batchId)).sort((a,b) => a.captured_at.localeCompare(b.captured_at)).map(item => {
         const photo = item.blob instanceof ArrayBuffer ? {...item, blob:new Blob([item.blob], {type:item.blob_type || item.content_type || 'image/jpeg'})} : {...item};
@@ -1012,7 +1031,7 @@
         return photo;
       }));
       request.onerror = () => reject(request.error);
-    });
+    }));
   }
   function panel(name) {
     document.body.dataset.panel = name;
@@ -3299,18 +3318,19 @@
     if (!snapshot || deletingDrafts || syncing || taking || processingFiles || !identityReady || profile?.user.id !== snapshot.userId) return;
     deletingDrafts = true; $('confirmDeleteAllDrafts').disabled = true;
     try {
-      const db = await openDB();
-      if (!identityReady || profile?.user.id !== snapshot.userId) throw new Error('账号已改变，请重试。');
-      await new Promise((resolve, reject) => {
-        const tx = db.transaction('photos','readwrite'), storage = tx.objectStore('photos');
-        const request = storage.openCursor();
-        request.onsuccess = () => {
-          const cursor = request.result;
-          if (!cursor) return;
-          if (cursor.value.user_id === snapshot.userId && snapshot.ids.has(cursor.value.client_id)) cursor.delete();
-          cursor.continue();
-        };
-        tx.oncomplete = resolve; tx.onerror = () => reject(tx.error); tx.onabort = () => reject(tx.error || new Error('删除失败'));
+      await withDB(async db => {
+        if (!identityReady || profile?.user.id !== snapshot.userId) throw new Error('账号已改变，请重试。');
+        await new Promise((resolve, reject) => {
+          const tx = db.transaction('photos','readwrite'), storage = tx.objectStore('photos');
+          const request = storage.openCursor();
+          request.onsuccess = () => {
+            const cursor = request.result;
+            if (!cursor) return;
+            if (cursor.value.user_id === snapshot.userId && snapshot.ids.has(cursor.value.client_id)) cursor.delete();
+            cursor.continue();
+          };
+          tx.oncomplete = resolve; tx.onerror = () => reject(tx.error); tx.onabort = () => reject(tx.error || new Error('删除失败'));
+        });
       });
       deleteDraftSnapshot = null; $('deleteAllDraftsDialog').close();
       if (draftSelection && snapshot.ids.has(draftSelection.client_id)) { draftSelection = null; $('draftDialog').close(); clearPreview(); }
@@ -3398,9 +3418,11 @@
   document.querySelectorAll('[data-tab]').forEach(button => button.addEventListener('click', () => panel(button.dataset.tab)));
   $('fieldLogout').addEventListener('click', () => { localStorage.removeItem(SESSION_KEY); identityReady = false; stopCamera(); });
   window.addEventListener('storage', event => { if (event.key === SESSION_KEY && event.newValue === null) lock('账号已退出，请重新登录。'); });
-  document.addEventListener('visibilitychange', () => { if (document.hidden) stopCamera(); else if (!taking) bootstrap(); });
+  // 页面重新可见或从缓存恢复时，缓存的 IDB 句柄可能已被系统关闭：只作废缓存，下次访问自动重连。
+  document.addEventListener('visibilitychange', () => { if (document.hidden) stopCamera(); else { invalidateDB(); if (!taking) bootstrap(); } });
   window.addEventListener('online',bootstrap); window.addEventListener('offline', () => { setFieldText('networkStatus', '离线暂存'); });
   window.addEventListener('pagehide',stopCamera);
+  window.addEventListener('pageshow',() => { invalidateDB(); });
   window.addEventListener('beforeinstallprompt', event => { event.preventDefault(); installPrompt = event; $('installApp').hidden = false; });
   $('installApp').addEventListener('click', async () => { await installPrompt?.prompt(); installPrompt = null; $('installApp').hidden = true; });
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('/field/sw.js').catch(() => notice('离线界面尚未准备好，请联网重新打开一次。',true));
