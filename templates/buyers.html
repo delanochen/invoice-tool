@@ -46,6 +46,7 @@
                 {{ sortable_th("buyer_number", "编号") }}
                 {{ sortable_th("country_name", "国家") }}
                 {{ sortable_th("name", "站点名称") }}
+                {{ sortable_th("name_en", "英文名称") }}
                 {{ sortable_th("state_code", "州") }}
                 {{ sortable_th("owner_name", "业主") }}
                 {{ sortable_th("contact_name", "联系人") }}
@@ -62,14 +63,15 @@
                   {% if can_edit or can_delete %}
                     tabindex="0"
                     data-row-id="{{ buyer.id }}"
-                    data-row-label="{{ buyer.buyer_number }} · {{ buyer.name }}"
+                    data-row-label="{{ buyer.buyer_number }} · {{ master_name(buyer) }}"
                   {% endif %}
                   {% if can_edit %}data-edit-target="editBuyer{{ buyer.id }}"{% endif %}
                   {% if can_delete %}data-delete-url="{{ url_for('delete_buyer', buyer_id=buyer.id) }}"{% endif %}
                 >
                   <td>{{ buyer.buyer_number }}</td>
                   <td>{{ buyer.country_name or buyer.country_code or buyer.country or "-" }}</td>
-                  <td>{{ buyer.name }}</td>
+                  <td data-i18n-skip translate="no">{{ buyer.name }}</td>
+                  <td data-i18n-skip translate="no">{{ buyer.name_en or "-" }}</td>
                   <td>{{ state_label(buyer.state_code) or "-" }}</td>
                   <td>{{ buyer.owner_name or "-" }}</td>
                   <td>{{ buyer.contact_name or "-" }}</td>
@@ -80,7 +82,7 @@
                   <td>{{ buyer.detailed_address or "-" }}</td>
                 </tr>
               {% else %}
-                <tr><td colspan="11" class="empty">还没有站点资料。</td></tr>
+                <tr><td colspan="12" class="empty">还没有站点资料。</td></tr>
               {% endfor %}
             </tbody>
           </table>
@@ -106,7 +108,7 @@
         <label>所属客户
           <select name="client_id">
             <option value="">未指定</option>
-            {% for client in clients %}<option value="{{ client.id }}">{{ client.client_number }} · {{ client.name }}</option>{% endfor %}
+            {% for client in clients %}<option data-master-name value="{{ client.id }}">{{ client.client_number }} · {{ master_name(client) }}</option>{% endfor %}
           </select>
         </label>
       {% endif %}
@@ -153,7 +155,7 @@
           <label>所属客户
             <select name="client_id">
               <option value="">未指定</option>
-              {% for client in clients %}<option value="{{ client.id }}">{{ client.client_number }} · {{ client.name }}</option>{% endfor %}
+              {% for client in clients %}<option data-master-name value="{{ client.id }}">{{ client.client_number }} · {{ master_name(client) }}</option>{% endfor %}
             </select>
           </label>
         {% endif %}
@@ -171,10 +173,11 @@
           </select>
         </label>
         <label>站点名称 <input name="name" required></label>
+        <label>英文名称 <input name="name_en" placeholder="English name (optional)"></label>
         <label>业主
           <select name="owner_id">
             {% for owner in owners %}
-              <option value="{{ owner.id }}">{{ owner.owner_number }} · {{ owner.name }}</option>
+              <option data-master-name value="{{ owner.id }}">{{ owner.owner_number }} · {{ master_name(owner) }}</option>
             {% endfor %}
           </select>
         </label>
@@ -186,7 +189,7 @@
           <select name="manufacturer_id">
             <option value="">未指定</option>
             {% for manufacturer in manufacturers %}
-              <option value="{{ manufacturer.id }}">{{ manufacturer.manufacturer_number }} · {{ manufacturer.name }}</option>
+              <option data-master-name value="{{ manufacturer.id }}">{{ manufacturer.manufacturer_number }} · {{ master_name(manufacturer) }}</option>
             {% endfor %}
           </select>
         </label>
@@ -218,10 +221,11 @@
             </select>
           </label>
           <label>站点名称 <input name="name" value="{{ buyer.name }}" required></label>
+          <label>英文名称 <input name="name_en" value="{{ buyer.name_en or '' }}" placeholder="English name (optional)"></label>
           <label>业主
             <select name="owner_id">
               {% for owner in owners %}
-                <option value="{{ owner.id }}" {% if buyer.owner_id == owner.id %}selected{% endif %}>{{ owner.owner_number }} · {{ owner.name }}</option>
+                <option data-master-name value="{{ owner.id }}" {% if buyer.owner_id == owner.id %}selected{% endif %}>{{ owner.owner_number }} · {{ master_name(owner) }}</option>
               {% endfor %}
             </select>
           </label>
@@ -233,7 +237,7 @@
             <select name="manufacturer_id">
               <option value="">未指定</option>
               {% for manufacturer in manufacturers %}
-                <option value="{{ manufacturer.id }}" {% if buyer.manufacturer_id == manufacturer.id %}selected{% endif %}>{{ manufacturer.manufacturer_number }} · {{ manufacturer.name }}</option>
+                <option data-master-name value="{{ manufacturer.id }}" {% if buyer.manufacturer_id == manufacturer.id %}selected{% endif %}>{{ manufacturer.manufacturer_number }} · {{ master_name(manufacturer) }}</option>
               {% endfor %}
             </select>
           </label>

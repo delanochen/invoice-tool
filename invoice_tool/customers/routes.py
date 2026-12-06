@@ -56,13 +56,14 @@ def register_customer_routes(
                 db().execute(
                     """
                     insert into clients (
-                        client_number, name, short_name, contact_name, email, address,
+                        client_number, name, name_en, short_name, contact_name, email, address,
                         country, payment_term_id, created_at
-                    ) values (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    ) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
                         next_client_number(),
                         request.form.get("name", "").strip(),
+                        request.form.get("name_en", "").strip(),
                         request.form.get("short_name", "").strip() or request.form.get("name", "").strip(),
                         request.form.get("contact_name", "").strip(),
                         request.form.get("email", "").strip(),
@@ -131,13 +132,14 @@ def register_customer_routes(
                 db().execute(
                     """
                     update clients
-                    set client_number = ?, name = ?, short_name = ?, contact_name = ?, email = ?,
+                    set client_number = ?, name = ?, name_en = ?, short_name = ?, contact_name = ?, email = ?,
                         address = ?, country = ?, payment_term_id = ?
                     where id = ?
                     """,
                     (
                         client_number,
                         request.form.get("name", "").strip(),
+                        request.form.get("name_en", "").strip(),
                         request.form.get("short_name", "").strip() or request.form.get("name", "").strip(),
                         request.form.get("contact_name", "").strip(),
                         request.form.get("email", "").strip(),
@@ -192,8 +194,8 @@ def register_customer_routes(
                 return redirect(url_for("owners"))
             try:
                 db().execute(
-                    "insert into owners (owner_number, name, created_at) values (?, ?, ?)",
-                    (next_owner_number(), name, now()),
+                    "insert into owners (owner_number, name, name_en, created_at) values (?, ?, ?, ?)",
+                    (next_owner_number(), name, request.form.get("name_en", "").strip(), now()),
                 )
                 db().commit()
                 flash("业主已创建。", "success")
@@ -233,8 +235,8 @@ def register_customer_routes(
             return redirect(url_for("owners"))
         try:
             db().execute(
-                "update owners set owner_number = ?, name = ? where id = ?",
-                (owner_number, name, owner_id),
+                "update owners set owner_number = ?, name = ?, name_en = ? where id = ?",
+                (owner_number, name, request.form.get("name_en", "").strip(), owner_id),
             )
             db().execute(
                 "update buyers set owner = ? where owner_id = ?",
@@ -281,8 +283,8 @@ def register_customer_routes(
                 return redirect(url_for("manufacturers"))
             try:
                 db().execute(
-                    "insert into manufacturers (manufacturer_number, name, created_at) values (?, ?, ?)",
-                    (next_manufacturer_number(), name, now()),
+                    "insert into manufacturers (manufacturer_number, name, name_en, created_at) values (?, ?, ?, ?)",
+                    (next_manufacturer_number(), name, request.form.get("name_en", "").strip(), now()),
                 )
                 db().commit()
                 flash("厂家已创建。", "success")
@@ -322,8 +324,8 @@ def register_customer_routes(
             return redirect(url_for("manufacturers"))
         try:
             db().execute(
-                "update manufacturers set manufacturer_number = ?, name = ? where id = ?",
-                (manufacturer_number, name, manufacturer_id),
+                "update manufacturers set manufacturer_number = ?, name = ?, name_en = ? where id = ?",
+                (manufacturer_number, name, request.form.get("name_en", "").strip(), manufacturer_id),
             )
             db().execute(
                 "update buyers set equipment_manufacturer = ? where manufacturer_id = ?",
@@ -406,10 +408,10 @@ def register_customer_routes(
                 db().execute(
                     """
                     insert into buyers (
-                        buyer_number, client_id, country, country_code, name, owner_id, owner, manufacturer_id, contact_name, contact_details,
+                        buyer_number, client_id, country, country_code, name, name_en, owner_id, owner, manufacturer_id, contact_name, contact_details,
                         email, site_size, detailed_address, equipment_manufacturer, state_code, latitude, longitude, geocode_address,
                         geocode_status, geocode_attempted_at, geocode_version, manual_coordinates, created_at
-                    ) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    ) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
                         next_buyer_number(),
@@ -417,6 +419,7 @@ def register_customer_routes(
                         country["code"],
                         country["code"],
                         name,
+                        request.form.get("name_en", "").strip(),
                         owner_id,
                         owner["name"] if owner else "",
                         manufacturer["id"] if manufacturer else None,
@@ -451,6 +454,7 @@ def register_customer_routes(
             "buyer_number": "buyers.buyer_number",
             "country_name": "coalesce(country_local.name, country_zh.name, country_en.name, buyers.country, buyers.country_code)",
             "name": "buyers.name",
+            "name_en": "buyers.name_en",
             "owner_name": "coalesce(owners.name, buyers.owner)",
             "contact_name": "buyers.contact_name",
             "contact_details": "buyers.contact_details",
@@ -595,7 +599,7 @@ def register_customer_routes(
                 db().execute(
                     """
                     update buyers
-                    set buyer_number = ?, client_id = ?, country = ?, country_code = ?, name = ?, owner_id = ?, owner = ?, contact_name = ?,
+                    set buyer_number = ?, client_id = ?, country = ?, country_code = ?, name = ?, name_en = ?, owner_id = ?, owner = ?, contact_name = ?,
                         manufacturer_id = ?, contact_details = ?, email = ?, site_size = ?, detailed_address = ?, equipment_manufacturer = ?,
                         state_code = ?
                     where id = ?
@@ -608,6 +612,7 @@ def register_customer_routes(
                         country["code"],
                         country["code"],
                         name,
+                        request.form.get("name_en", "").strip(),
                         owner_id,
                         owner["name"] if owner else "",
                         request.form.get("contact_name", "").strip(),

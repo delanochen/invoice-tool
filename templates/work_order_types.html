@@ -25,7 +25,7 @@
           <table class="list-table erp-grid selectable-list-table" data-selectable-table data-grid-height="100%">
             <thead>
               <tr>
-                <th>编码</th><th>名称</th><th>说明</th><th>状态</th>
+                <th>编码</th><th>名称</th><th>英文名称</th><th>说明</th><th>状态</th>
               </tr>
             </thead>
             <tbody>
@@ -34,12 +34,13 @@
                   data-edit-target="editWorkOrderType{{ item.id }}"
                   data-delete-url="{{ url_for('delete_work_order_type', type_id=item.id) }}">
                   <td>{{ item.code }}</td>
-                  <td>{{ item.name }}</td>
+                  <td data-i18n-skip translate="no">{{ item.name }}</td>
+                  <td data-i18n-skip translate="no">{{ item.name_en or "-" }}</td>
                   <td>{{ item.description or "-" }}</td>
                   <td>{{ "启用" if item.is_active else "停用" }}</td>
                 </tr>
               {% else %}
-                <tr><td colspan="4" class="empty">还没有工单类型。</td></tr>
+                <tr><td colspan="5" class="empty">还没有工单类型。</td></tr>
               {% endfor %}
             </tbody>
           </table>
@@ -64,6 +65,7 @@
       <div class="form-grid two-columns">
         <label>编码 <input name="code" required></label>
         <label>名称 <input name="name" required></label>
+        <label>英文名称 <input name="name_en" placeholder="English name (optional)"></label>
         <label class="full-span">说明 <textarea name="description" rows="4"></textarea></label>
       </div>
       <div class="form-actions"><button class="primary" type="submit">保存工单类型</button></div>
@@ -80,6 +82,7 @@
         <div class="form-grid two-columns">
           <label>编码 <input name="code" value="{{ item.code }}" required></label>
           <label>名称 <input name="name" value="{{ item.name }}" required></label>
+          <label>英文名称 <input name="name_en" value="{{ item.name_en or '' }}" placeholder="English name (optional)"></label>
           <label>状态
             <select name="is_active">
               <option value="1" {% if item.is_active %}selected{% endif %}>启用</option>

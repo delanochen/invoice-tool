@@ -13,7 +13,7 @@
   <header class="erp-toolbar no-print">
     <div class="erp-toolbar-title">
       编辑工单类型
-      <small>{{ work_order_type.code }} · {{ work_order_type.name }}</small>
+      <small data-master-name data-i18n-skip translate="no">{{ work_order_type.code }} · {{ master_name(work_order_type) }}</small>
     </div>
     <span class="erp-toolbar-spacer"></span>
     <div class="erp-toolbar-group">
@@ -28,6 +28,7 @@
       <form method="post" class="panel form-stack narrow-form" id="workOrderTypeForm">
         <label>编码 <input name="code" value="{{ work_order_type.code }}" required></label>
         <label>名称 <input name="name" value="{{ work_order_type.name }}" required></label>
+        <label>英文名称 <input name="name_en" value="{{ work_order_type.name_en or '' }}" placeholder="English name (optional)"></label>
         <label>说明 <textarea name="description" rows="6">{{ work_order_type.description or '' }}</textarea></label>
         <label>状态
           <select name="is_active">

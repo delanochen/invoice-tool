@@ -31,6 +31,7 @@
               <tr>
                 <th>厂家编号</th>
                 <th>厂家名称</th>
+                <th>英文名称</th>
 
               </tr>
             </thead>
@@ -40,11 +41,12 @@
                   {% if can_edit %}data-edit-target="editManufacturer{{ manufacturer.id }}"{% endif %}
                   {% if can_delete %}data-delete-url="{{ url_for('delete_manufacturer', manufacturer_id=manufacturer.id) }}"{% endif %}>
                   <td>{{ manufacturer.manufacturer_number }}</td>
-                  <td>{{ manufacturer.name }}</td>
+                  <td data-i18n-skip translate="no">{{ manufacturer.name }}</td>
+                  <td data-i18n-skip translate="no">{{ manufacturer.name_en or "-" }}</td>
 
                 </tr>
               {% else %}
-                <tr><td colspan="2" class="empty">还没有厂家资料。</td></tr>
+                <tr><td colspan="3" class="empty">还没有厂家资料。</td></tr>
               {% endfor %}
             </tbody>
           </table>
@@ -69,6 +71,7 @@
       <div class="form-grid two-columns">
         <label>厂家编号 <input value="自动生成" disabled></label>
         <label>厂家名称 <input name="name" required></label>
+        <label>英文名称 <input name="name_en" placeholder="English name (optional)"></label>
       </div>
       <div class="form-actions"><button class="primary" type="submit">保存厂家</button></div>
     </form>
@@ -84,6 +87,7 @@
         <div class="form-grid two-columns">
           <label>厂家编号 <input name="manufacturer_number" value="{{ manufacturer.manufacturer_number }}" required></label>
           <label>厂家名称 <input name="name" value="{{ manufacturer.name }}" required></label>
+          <label>英文名称 <input name="name_en" value="{{ manufacturer.name_en or '' }}" placeholder="English name (optional)"></label>
         </div>
         <div class="form-actions"><button class="primary" type="submit">保存厂家</button></div>
       </form>

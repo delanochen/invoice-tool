@@ -981,7 +981,8 @@ CREATE TABLE public.buyers (
     country_code text DEFAULT 'US'::text NOT NULL,
     manufacturer_id bigint,
     manual_coordinates bigint DEFAULT 0 NOT NULL,
-    state_code text DEFAULT ''::text NOT NULL
+    state_code text DEFAULT ''::text NOT NULL,
+    name_en text DEFAULT ''::text NOT NULL
 );
 
 
@@ -1013,7 +1014,8 @@ CREATE TABLE public.clients (
     address text,
     country text DEFAULT 'China'::text NOT NULL,
     created_at text NOT NULL,
-    payment_term_id bigint
+    payment_term_id bigint,
+    name_en text DEFAULT ''::text NOT NULL
 );
 
 
@@ -2851,7 +2853,8 @@ CREATE TABLE public.manufacturers (
     id bigint NOT NULL,
     manufacturer_number text NOT NULL,
     name text NOT NULL,
-    created_at text NOT NULL
+    created_at text NOT NULL,
+    name_en text DEFAULT ''::text NOT NULL
 );
 
 
@@ -2906,7 +2909,8 @@ CREATE TABLE public.owners (
     id bigint NOT NULL,
     owner_number text NOT NULL,
     name text NOT NULL,
-    created_at text NOT NULL
+    created_at text NOT NULL,
+    name_en text DEFAULT ''::text NOT NULL
 );
 
 
@@ -4389,7 +4393,8 @@ CREATE TABLE public.work_order_types (
     name text NOT NULL,
     description text,
     is_active bigint DEFAULT 1 NOT NULL,
-    created_at text NOT NULL
+    created_at text NOT NULL,
+    name_en text DEFAULT ''::text NOT NULL
 );
 
 
