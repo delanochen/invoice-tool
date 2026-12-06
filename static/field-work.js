@@ -69,7 +69,7 @@
     const remainder = total % 11;
     return token[10] === (remainder === 10 ? '0' : String(remainder));
   }
-  let photoRoleResolve = null, groupConfirmResolve = null;
+  let groupConfirmResolve = null;
   function limitFaultField() {
     const field = $('repairFault');
     // Rewriting value while an IME is composing cancels the Chinese character.
@@ -1832,24 +1832,9 @@
     photo.capture_session = session.session_id;
     photo.batch_id = session.session_id + ':' + photo.photo_type;
     session.type = photo.photo_type;
-    // 拍完再选类型时，界面也跟着切换：非设备类型隐藏设备信息区。
+    // 类型在拍照前由顶部分段按钮决定，这里只负责同步界面：非设备类型隐藏设备信息区。
     $('deviceSession').hidden = session.type !== 'equipment';
     setKindChoiceActive(session.type);
-  }
-  function highlightLastRole() {
-    const last = localStorage.getItem('field-last-photo-role') || '';
-    document.querySelectorAll('#photoRoleDialog [data-role]').forEach(button => button.classList.toggle('role-default', button.dataset.role === last));
-  }
-  function askPhotoRole() {
-    highlightLastRole();
-    return new Promise(resolve => { photoRoleResolve = resolve; $('photoRoleDialog').showModal(); });
-  }
-  function finishPhotoRole(role) {
-    if (role) localStorage.setItem('field-last-photo-role', role);
-    $('photoRoleDialog').close();
-    const resolve = photoRoleResolve;
-    photoRoleResolve = null;
-    resolve?.(role);
   }
 
   let tagDialogResolve = null, tagSelected = new Set(), tagPhoto = null;
@@ -3111,20 +3096,6 @@
     if (nameplateBlob) recognizeNameplateFile(nameplateBlob);
   });
   $('retryAlbumFile').addEventListener('change', () => { const [file] = chosenFiles($('retryAlbumFile')); $('recognitionDialog').close(); if (file) recognizeNameplateFile(file); });
-  async function reclassifyPhoto(photo) {
-    const role = await askPhotoRole();
-    if (!role) return;
-    applyPhotoRole(photo, role);
-    if (!RECOGNIZE_ROLES.has(photo.photo_role) || !navigator.onLine) {
-      photo.recognition_status = RECOGNIZE_ROLES.has(photo.photo_role) ? 'offline' : 'skipped';
-      await storePhoto(photo);
-      if (photo.recognition_status === 'offline') notice('已记下照片类型，联网后会自动识别。');
-      await renderQueue();
-      return;
-    }
-    await runRoleRecognition(photo);
-    await renderQueue();
-  }
   let albumDestination = '';
   function chooseAlbumWatermark(destination) {
     if (taking || ocrBusy || syncing || !identityReady || !profile?.can_capture) return;
@@ -3153,10 +3124,6 @@
       else if (destination === 'general' || (destination === 'repair' && activeRepair)) saveAlbumLikeCamera(files, addWatermark);
     });
   }
-  for (const [id, role] of [['roleArrival','arrival'],['roleDeparture','departure'],['roleSafety','safety'],['roleNameplate','nameplate'],['roleContainer','container'],['rolePosition','position'],['roleController','controller'],['roleOther','other']]) {
-    $(id).addEventListener('click', () => finishPhotoRole(role));
-  }
-  $('photoRoleDialog').addEventListener('cancel', event => { event.preventDefault(); finishPhotoRole('other'); });
   $('tagCancel').addEventListener('click', () => closeTagDialog(false));
   $('tagConfirm').addEventListener('click', () => closeTagDialog(true));
   $('manageTagAdd').addEventListener('click', addManagedTag);

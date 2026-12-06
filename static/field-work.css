@@ -82,7 +82,7 @@ body[data-panel="camera"] .no-number-option{flex-shrink:0;min-height:44px;gap:4p
 /* 图标雪碧图容器，不占布局 */
 .icon-sprite{position:absolute;width:0;height:0;overflow:hidden}
 /* 非中文界面词更长，去掉图标避免四等分被挤破 */
-html:not([lang^="zh"]) .upload-type-seg .seg-icon,html:not([lang^="zh"]) .role-grid .seg-icon{display:none}
+html:not([lang^="zh"]) .upload-type-seg .seg-icon{display:none}
 .field-label{display:inline-flex;align-items:center;gap:6px}
 .field-label .seg-icon{flex:0 0 auto;color:var(--muted);opacity:.85}
 .upload-type-hint{margin:6px 0 0}.upload-type-hint.warn{color:#b45309}
@@ -240,11 +240,6 @@ body[data-panel="camera"] { --green:#17634a; --ink:#15372b; --line:#c8d9d0; back
 .shutter-row{display:flex;gap:10px;align-items:stretch}
 .shutter-launch{flex:1.4}
 .shutter-launch>button{width:100%;min-height:76px;border-radius:38px;font-size:22px;font-weight:800}
-.role-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.role-grid button{min-height:52px;gap:6px;padding:8px 10px;font-size:14px;line-height:1.25}
-.role-grid button .seg-icon{flex:0 0 auto;opacity:.8}
-.role-grid button[aria-pressed=true] .seg-icon,.role-grid button.role-default .seg-icon{opacity:1}
-.role-default{box-shadow:inset 0 0 0 3px #0f766e}
 .role-badge{display:block;margin-top:4px;font-size:12px;font-weight:700;color:#0f766e}
 body[data-panel="camera"] #timeSettings.repair-watermark { margin:4px 0; padding:2px 8px; border:0; border-radius:6px; background:#eef4ef; }
 
