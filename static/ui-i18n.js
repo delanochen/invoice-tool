@@ -3061,6 +3061,17 @@
   [en, nl, de, es].forEach((dictionary, index) => {
     Object.entries(reviewedTerms).forEach(([key, values]) => { dictionary[key] = values[index]; });
   });
+  // 个人工作日历（工单日历改造）：紧凑态、展开态与翻月文案。
+  const workCalendarTerms = {
+    "今天": ["Today", "Vandaag", "Heute", "Hoy"],
+    "收起": ["Collapse", "Inklappen", "Einklappen", "Contraer"],
+    "第 {n}/{m} 天": ["Day {n}/{m}", "Dag {n}/{m}", "Tag {n}/{m}", "Día {n}/{m}"],
+    "工作日历": ["Work calendar", "Werkkalender", "Arbeitskalender", "Calendario de trabajo"],
+    "我的工作日历": ["My work calendar", "Mijn werkkalender", "Mein Arbeitskalender", "Mi calendario de trabajo"]
+  };
+  [en, nl, de, es].forEach((dictionary, index) => {
+    Object.entries(workCalendarTerms).forEach(([key, values]) => { dictionary[key] = values[index]; });
+  });
   Object.assign(en, {
     "资产负债平衡": "Assets and liabilities balanced", "不平衡": "Out of balance",
     "已撤销": "Reversed", "已过账": "Posted", "系统": "System", "借": "Debit", "贷": "Credit",
