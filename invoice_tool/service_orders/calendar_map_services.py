@@ -18,10 +18,39 @@ def service_order_access_filters(table_alias="service_orders", *, g, is_external
     return clauses, params
 
 
-def service_order_calendar_rows(date_from, date_to, *, db, service_order_access_filters):
-    clauses, params = service_order_access_filters("service_orders")
+def service_order_calendar_rows(date_from, date_to, *, db, service_order_access_filters, scope=None):
+    """Calendar rows for the current month grid.
+
+    ``scope`` carries the personal-calendar rules (role, user id, optional
+    participant). Participation is always read from
+    ``service_reports`` ⋈ ``service_report_workers`` and never from
+    ``user_service_orders``.
+    """
+    scope = scope or {}
+    role = scope.get("role")
+    if role in {"employee", "external_employee"}:
+        # 员工只看本人在日报里报过工的日期；参与关系只认报工表，
+        # 所以不再用 user_service_orders 限制工单范围。
+        clauses, params = [], []
+    else:
+        clauses, params = service_order_access_filters("service_orders")
     clauses.append("service_orders.calendar_date between ? and ?")
     params.extend([date_from.isoformat(), date_to.isoformat()])
+    if role in {"employee", "external_employee"}:
+        clauses.append(
+            "exists (select 1 from report_workers rw where rw.service_order_id = service_orders.id"
+            " and rw.calendar_date = service_orders.calendar_date and rw.user_id = ?)"
+        )
+        params.append(scope.get("user_id"))
+    elif role == "external_manager":
+        clauses.append("service_orders.has_report = 1")
+    participant = scope.get("participant")
+    if participant is not None:
+        clauses.append(
+            "exists (select 1 from report_workers rw where rw.service_order_id = service_orders.id"
+            " and rw.calendar_date = service_orders.calendar_date and rw.user_id = ?)"
+        )
+        params.append(participant)
     invoice_cond = _invoice_order_links.invoice_order_sql(db(), 'invoices', 'service_orders.id')
     return db().execute(
         f"""
@@ -37,6 +66,17 @@ def service_order_calendar_rows(date_from, date_to, *, db, service_order_access_
             select service_order_id, count(*) as report_count
             from service_reports
             group by service_order_id
+        ),
+        report_workers as (
+            select service_reports.service_order_id,
+                   date(coalesce(service_reports.actual_work_date, service_reports.report_date)) as calendar_date,
+                   service_report_workers.user_id
+            from service_reports
+            join service_report_workers on service_report_workers.report_id = service_reports.id
+            where coalesce(service_reports.actual_work_date, service_reports.report_date) is not null
+            group by service_reports.service_order_id,
+                     date(coalesce(service_reports.actual_work_date, service_reports.report_date)),
+                     service_report_workers.user_id
         ),
         calendar_orders as (
             select service_orders.*,
@@ -119,14 +159,42 @@ def assign_service_order_calendar_lanes(week):
     return week
 
 
-def service_order_calendar_weeks(year, month, *, STATUS_LABELS, assign_service_order_calendar_lanes, app_today, client_order_number_warning, date, parsed_iso_date, service_order_calendar_rows, timedelta, url_for):
+def service_order_calendar_grid(year, month, *, date, timedelta):
+    """First and last day of the 7-column grid that contains the month."""
     month_start = date(year, month, 1)
     month_end = (date(year + 1, 1, 1) if month == 12 else date(year, month + 1, 1)) - timedelta(days=1)
     grid_start = month_start - timedelta(days=month_start.weekday())
     grid_end = month_end + timedelta(days=6 - month_end.weekday())
+    return grid_start, grid_end
+
+
+def service_order_calendar_participants(year, month, *, db, date, timedelta):
+    """People with report records in the visible grid, deduplicated.
+
+    Derived only from service_reports ⋈ service_report_workers; admins and
+    external managers are excluded from the filter list.
+    """
+    grid_start, grid_end = service_order_calendar_grid(year, month, date=date, timedelta=timedelta)
+    return db().execute(
+        """
+        select distinct users.id, users.name, users.role
+        from service_reports
+        join service_report_workers on service_report_workers.report_id = service_reports.id
+        join users on users.id = service_report_workers.user_id
+        where coalesce(service_reports.actual_work_date, service_reports.report_date) is not null
+          and date(coalesce(service_reports.actual_work_date, service_reports.report_date)) between ? and ?
+          and users.role not in ('admin', 'external_manager', 'external')
+        order by users.name, users.id
+        """,
+        (grid_start.isoformat(), grid_end.isoformat()),
+    ).fetchall()
+
+
+def service_order_calendar_weeks(year, month, *, STATUS_LABELS, assign_service_order_calendar_lanes, app_today, client_order_number_warning, date, parsed_iso_date, service_order_calendar_rows, timedelta, url_for, scope=None):
+    grid_start, grid_end = service_order_calendar_grid(year, month, date=date, timedelta=timedelta)
     events_by_day = {}
     dates_by_order = {}
-    for row in service_order_calendar_rows(grid_start, grid_end):
+    for row in service_order_calendar_rows(grid_start, grid_end, scope=scope):
         event_date = parsed_iso_date(row["calendar_date"])
         if not event_date:
             continue
