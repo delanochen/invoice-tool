@@ -59,6 +59,7 @@ def service_order_calendar_rows(date_from, date_to, *, db, service_order_access_
         )
         params.append(participant)
     invoice_cond = _invoice_order_links.invoice_order_sql(db(), 'invoices', 'service_orders.id')
+    params = [date_from.isoformat(), date_to.isoformat()] + params
     return db().execute(
         f"""
         with report_dates as (
@@ -81,6 +82,7 @@ def service_order_calendar_rows(date_from, date_to, *, db, service_order_access_
             from service_reports
             join service_report_workers on service_report_workers.report_id = service_reports.id
             where coalesce(service_reports.actual_work_date, service_reports.report_date) is not null
+              and date(coalesce(service_reports.actual_work_date, service_reports.report_date)) between ? and ?
             group by service_reports.service_order_id,
                      date(coalesce(service_reports.actual_work_date, service_reports.report_date)),
                      service_report_workers.user_id

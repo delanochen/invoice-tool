@@ -71,7 +71,7 @@ class CalendarScopeSqlTest(unittest.TestCase):
         connection, _ = self.rows_for({"role": "external_manager", "user_id": 5})
         self.assertIn("service_orders.client_id = ?", connection.sql)
         self.assertIn("service_orders.has_report = 1", connection.sql)
-        self.assertEqual(connection.params[0], 7)
+        self.assertIn(7, connection.params)
 
     def test_participant_adds_server_side_report_worker_filter(self):
         connection, _ = self.rows_for({"role": "manager", "user_id": 5, "participant": 9})
