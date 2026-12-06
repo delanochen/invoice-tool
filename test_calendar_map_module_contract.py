@@ -44,7 +44,7 @@ class CalendarMapModuleContractTest(unittest.TestCase):
             response = self.http.get('/service-orders/calendar?year=bad&month=99')
         self.assertEqual(response.status_code, 200)
         today = self.module.app_today()
-        weeks.assert_called_once_with(today.year, today.month)
+        weeks.assert_called_once_with(today.year, today.month, participant=None)
 
     def test_calendar_query_preserves_external_client_scope(self):
         with self.module.app.app_context():

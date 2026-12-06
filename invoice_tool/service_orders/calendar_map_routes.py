@@ -27,7 +27,9 @@ def register_calendar_map_routes(app, *,
     is_external_manager,
     is_internal_user,
     login_required,
+    normalized_role,
     request_country_code,
+    service_order_calendar_participants,
     service_order_calendar_weeks,
 ):
     @login_required
@@ -43,12 +45,26 @@ def register_calendar_map_routes(app, *,
             visible_month = resolve_date()(today.year, today.month, 1)
         previous_month = resolve_date()(visible_month.year - 1, 12, 1) if visible_month.month == 1 else resolve_date()(visible_month.year, visible_month.month - 1, 1)
         next_month = resolve_date()(visible_month.year + 1, 1, 1) if visible_month.month == 12 else resolve_date()(visible_month.year, visible_month.month + 1, 1)
+        show_participant_filter = normalized_role() in {"manager", "admin", "finance"}
+        participants = (
+            service_order_calendar_participants(visible_month.year, visible_month.month)
+            if show_participant_filter
+            else []
+        )
+        raw_participant = (request.args.get("participant") or "").strip()
+        participant = int(raw_participant) if raw_participant.isdigit() else None
+        if participant not in {row["id"] for row in participants}:
+            # 非数字、越权或已不在可见范围时忽略，按原范围显示。
+            participant = None
         return render_template(
             "service_order_calendar.html",
             visible_month=visible_month,
             previous_month=previous_month,
             next_month=next_month,
-            weeks=service_order_calendar_weeks(visible_month.year, visible_month.month),
+            weeks=service_order_calendar_weeks(visible_month.year, visible_month.month, participant=participant),
+            participants=participants,
+            show_participant_filter=show_participant_filter,
+            participant=participant,
         )
 
 

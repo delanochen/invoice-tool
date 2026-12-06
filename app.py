@@ -3328,8 +3328,14 @@ def assign_service_order_calendar_lanes(week):
     return _calendar_map_services.assign_service_order_calendar_lanes(week)
 
 
-def service_order_calendar_weeks(year, month):
-    return _calendar_map_services.service_order_calendar_weeks(year, month, STATUS_LABELS=STATUS_LABELS, assign_service_order_calendar_lanes=assign_service_order_calendar_lanes, app_today=app_today, client_order_number_warning=client_order_number_warning, date=date, parsed_iso_date=parsed_iso_date, service_order_calendar_rows=service_order_calendar_rows, timedelta=timedelta, url_for=url_for)
+def service_order_calendar_participants(year, month):
+    return _calendar_map_services.service_order_calendar_participants(year, month, db=db, date=date, timedelta=timedelta)
+
+
+def service_order_calendar_weeks(year, month, participant=None):
+    user = getattr(g, "user", None) or {}
+    role = normalized_role() if user else ""
+    return _calendar_map_services.service_order_calendar_weeks(year, month, scope={"role": role, "user_id": user.get("id"), "participant": participant}, STATUS_LABELS=STATUS_LABELS, assign_service_order_calendar_lanes=assign_service_order_calendar_lanes, app_today=app_today, client_order_number_warning=client_order_number_warning, date=date, parsed_iso_date=parsed_iso_date, service_order_calendar_rows=service_order_calendar_rows, timedelta=timedelta, url_for=url_for)
 
 
 def xlsx_column_name(index):
@@ -3471,7 +3477,9 @@ _calendar_map_views = register_calendar_map_routes(
     is_external_manager=lambda *args, **kwargs: is_external_manager(*args, **kwargs),
     is_internal_user=lambda *args, **kwargs: is_internal_user(*args, **kwargs),
     login_required=login_required,
+    normalized_role=lambda *args, **kwargs: normalized_role(*args, **kwargs),
     request_country_code=lambda *args, **kwargs: request_country_code(*args, **kwargs),
+    service_order_calendar_participants=lambda *args, **kwargs: service_order_calendar_participants(*args, **kwargs),
     service_order_calendar_weeks=lambda *args, **kwargs: service_order_calendar_weeks(*args, **kwargs),
 )
 service_order_calendar = _calendar_map_views['service_order_calendar']
