@@ -1,0 +1,32 @@
+name: Deploy Production
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: [self-hosted, invoice-debian]
+    timeout-minutes: 20
+    steps:
+      - name: Deploy main to production
+        run: |
+          set -u
+          echo "triggered by commit: $GITHUB_SHA"
+          systemctl start invoice-tool-deploy.service
+          result=$(systemctl show -p Result --value invoice-tool-deploy.service)
+          echo "deploy result: $result"
+          journalctl -u invoice-tool-deploy.service --no-pager --since "-10 min" \
+            | grep -Ev "already_upgraded|NOTICE:|Consumed|Deactivated successfully" | tail -40 || true
+          test "$result" = "success"
+          code=$(curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:8088/)
+          echo "site check: HTTP $code"
+          test "$code" -lt 400

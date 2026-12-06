@@ -7,7 +7,7 @@
   4. 工单号支持模糊输入（只记得后几位也能定位），但命中多条时**必须报错列候选、不能猜**
      —— 猜错工单会把日报/报销搬到别的工单去。
 
-本测试连 PostgreSQL invoice_test（见 conftest.py / tests_pg.py）。磁盘相关的
+本测试连本机或 CI 的一次性 PostgreSQL（见 conftest.py / tests_pg.py）。磁盘相关的
 DATA / shared-photos 根目录指向临时目录（通过环境变量在 import app 之前切换）。
 """
 
@@ -19,6 +19,7 @@ import unittest
 from pathlib import Path
 
 import order_data_transfer
+import tests_pg
 
 REPO_DIR = Path(__file__).resolve().parent
 SOURCE_NUMBER = "SO-TRANSFER-A"
@@ -52,8 +53,7 @@ class OrderDataTransferTest(unittest.TestCase):
         with cls.module.app.app_context():
             db = cls.module.db()
             name = db.execute("select current_database()").fetchone()[0]
-            if name != "invoice_test":
-                raise RuntimeError(f"refusing to run against {name!r}")
+            tests_pg.assert_disposable_database(name)
             cls.report_attachments_dir = cls.module.REPORT_ATTACHMENTS_DIR
             cls.shared_photos_dir = cls.module.SHARED_PHOTOS_DIR
 

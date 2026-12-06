@@ -11,7 +11,7 @@ payment_type 只有 salary（工资）和 expense（员工报销），但两类�
     员工报销 -> ER-<YYMM>-<NNNN>
 各自独立流水池，YYMM 取单据自己的 created_at 月份。
 
-本测试直接连测试库 invoice_test，跑真实的 0289 迁移 SQL，验证：
+本测试连本机或 CI 的一次性 PostgreSQL，跑真实的 0289 迁移 SQL，验证：
   1. 生成器按类型选前缀（源码契约 + 真跑 _next_number）；
   2. 存量任意三种旧格式都能被重新编号成 SL-/ER- 且类型一致；
   3. 同前缀同月份内流水号从 0001 起连续、无重复；

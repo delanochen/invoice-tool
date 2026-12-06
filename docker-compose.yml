@@ -7,6 +7,11 @@ services:
     image: invoice-tool:latest
     container_name: invoice-tool
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "50m"
+        max-file: "3"
     env_file:
       - ${POSTGRES_APP_ENV_FILE:?Set an absolute private app env file containing DATABASE_URL}
     ports:
@@ -31,6 +36,11 @@ services:
     image: cloudflare/cloudflared:2026.10.7
     container_name: invoice-tool-cloudflared
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "50m"
+        max-file: "3"
     command: tunnel --no-autoupdate run
     environment:
       TUNNEL_TOKEN: "${CLOUDFLARE_TUNNEL_TOKEN:?Set CLOUDFLARE_TUNNEL_TOKEN in .env}"
@@ -43,6 +53,11 @@ services:
     image: cloudflare/cloudflared:2026.10.7
     container_name: invoice-tool-cloudflared-2
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "50m"
+        max-file: "3"
     command: tunnel --no-autoupdate run
     environment:
       TUNNEL_TOKEN: "${CLOUDFLARE_TUNNEL_TOKEN:?Set CLOUDFLARE_TUNNEL_TOKEN in .env}"
@@ -57,6 +72,11 @@ services:
     image: invoice-tool:latest
     container_name: invoice-tool-photo-worker
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "50m"
+        max-file: "3"
     env_file:
       - ${POSTGRES_APP_ENV_FILE:?Set an absolute private app env file containing DATABASE_URL}
     command: python photo_worker.py
@@ -74,6 +94,11 @@ services:
     image: invoice-tool:latest
     container_name: invoice-tool-ai-interpret
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "50m"
+        max-file: "3"
     env_file:
       - ${POSTGRES_APP_ENV_FILE:?Set an absolute private app env file containing DATABASE_URL}
     command: python ai_interpret_worker.py
@@ -91,6 +116,11 @@ services:
     image: invoice-tool:latest
     container_name: invoice-tool-ai-review
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "50m"
+        max-file: "3"
     env_file:
       - ${POSTGRES_APP_ENV_FILE:?Set an absolute private app env file containing DATABASE_URL}
     command: python ai_review_worker.py

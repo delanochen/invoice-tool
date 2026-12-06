@@ -191,6 +191,48 @@ build_current_version() {
   # 且会丢掉测试网络挂接。用 --no-deps 把隧道容器排除在发版之外。
   compose up -d --build --no-deps invoice-tool photo-worker
 }
+# Dangling images only, plus build cache older than 72h.
+# Do not pass --all. Never prune volumes or run system prune.
+prune_docker_artifacts() {
+  docker image prune -f || log "WARN docker image prune failed"
+  docker builder prune -f --filter until=72h || log "WARN docker builder prune failed"
+}
+disk_preflight() {
+  DISK_ACTION=ok
+  report="$(python3 "$APP_DIR/scripts/disk_preflight.py" || true)"
+  parsed="$(printf '%s\n' "$report" | sed -n 's/^action=//p' | tail -n 1)"
+  case "$parsed" in
+    ok|prune|skip) DISK_ACTION="$parsed" ;;
+    *)
+      log "WARN disk preflight returned no action; continuing"
+      DISK_ACTION=ok
+      ;;
+  esac
+}
+export_offsite_settings() {
+  if [ -z "${OFFSITE_RCLONE_REMOTE:-}" ]; then
+    OFFSITE_RCLONE_REMOTE="$(env_value OFFSITE_RCLONE_REMOTE)"
+  fi
+  if [ -z "${OFFSITE_FOLDER:-}" ]; then
+    OFFSITE_FOLDER="$(env_value OFFSITE_FOLDER)"
+  fi
+  if [ -z "${OFFSITE_RETENTION_DAYS:-}" ]; then
+    OFFSITE_RETENTION_DAYS="$(env_value OFFSITE_RETENTION_DAYS)"
+  fi
+  : "${OFFSITE_RCLONE_REMOTE:=gdrive-backup}"
+  : "${OFFSITE_FOLDER:=Prasinos-DB-Backups}"
+  : "${OFFSITE_RETENTION_DAYS:=365}"
+  export OFFSITE_RCLONE_REMOTE OFFSITE_FOLDER OFFSITE_RETENTION_DAYS
+}
+retain_local_backups() {
+  python3 "$APP_DIR/scripts/prune_local_backups.py" --backup-dir "$BACKUP_DIR" \
+    || log "WARN local backup retention failed; deploy continues"
+}
+copy_offsite_backup() {
+  export_offsite_settings
+  python3 "$APP_DIR/scripts/offsite_backup_rclone.py" --backup-dir "$BACKUP_DIR" \
+    || log "WARN offsite backup failed; deploy continues"
+}
 trap cleanup EXIT INT TERM
 
 if ! mkdir "$LOCK_DIR" 2>/dev/null; then
@@ -199,28 +241,49 @@ if ! mkdir "$LOCK_DIR" 2>/dev/null; then
 fi
 
 cd "$APP_DIR"
+mkdir -p "$BACKUP_DIR"
+# Non-root free space on / and the Docker data directory. Below 5 GiB, prune
+# dangling images and builder cache older than 72h. Below 1 GiB after that,
+# skip backup, build, and deploy so the running app stays up.
+disk_preflight
+if [ "$DISK_ACTION" = "prune" ] || [ "$DISK_ACTION" = "skip" ]; then
+  if [ "$DISK_ACTION" = "skip" ]; then
+    log "ERROR DISK SPACE: free space is below 1 GiB; running safe docker prune before deciding whether deploy can continue (dangling images and builder cache older than 72h; volumes are not pruned)"
+  else
+    log "WARNING DISK SPACE: free space is below 5 GiB; running safe docker prune (dangling images and builder cache older than 72h; volumes are not pruned)"
+  fi
+  prune_docker_artifacts
+  python3 "$APP_DIR/scripts/prune_local_backups.py" --backup-dir "$BACKUP_DIR" --force \
+    || log "WARN local backup retention failed; deploy continues"
+  if [ "$DISK_ACTION" = "skip" ]; then
+    disk_preflight
+    if [ "$DISK_ACTION" = "skip" ]; then
+      log "ERROR DISK SPACE: free space is still below 1 GiB after safe prune; skipping backup, build, and deploy. The running application is left unchanged."
+      exit 0
+    fi
+    log "disk space is back above 1 GiB after safe prune; continuing"
+  fi
+fi
 configure_database_backend || exit 1
 OLD_COMMIT="$(git rev-parse HEAD)"
-STAMP="$(date +%Y%m%d-%H%M%S)"
+# Stamp backups in America/Chicago so retention and the daily Drive copy
+# read the same calendar day that the filename shows.
+STAMP="$(TZ=America/Chicago date +%Y%m%d-%H%M%S)"
 prepare_database_for_deploy || exit 1
 mkdir -p "$BACKUP_DIR"
 backup_database "$STAMP" || exit 1
+retain_local_backups
+copy_offsite_backup
 
 git fetch --quiet origin main
 NEW_COMMIT="$(git rev-parse origin/main)"
 if [ "$OLD_COMMIT" = "$NEW_COMMIT" ]; then
   upgrade_postgresql_schema || exit 1
-  # 无新提交也会重建容器，挂接同样可能丢；这里补一次（幂等）。
-  sh "$APP_DIR/scripts/ensure_test_tunnel_network.sh" || log "WARN test tunnel network ensure failed"
   log "already current: $OLD_COMMIT"
   exit 0
 fi
 
 log "deploying $NEW_COMMIT"
-# 隧道挂接必须在任何 git reset 之前跑：reset 会改写正在执行的脚本，sh 按字节偏移续读，
-# reset 之后的分支不保证执行（0.1.472 就是这么被静默跳过的）。
-# 生产 compose 重建 cloudflared 会丢掉测试网络挂接，所以重建前后各确保一次。
-sh "$APP_DIR/scripts/ensure_test_tunnel_network.sh" || log "WARN test tunnel network ensure (pre-build) failed"
 git reset --hard "$NEW_COMMIT"
 if ! upgrade_postgresql_schema; then
   log "schema upgrade failed; restoring application checkout to $OLD_COMMIT"
@@ -228,7 +291,6 @@ if ! upgrade_postgresql_schema; then
   exit 1
 fi
 if build_current_version && wait_ok=0; then
-  sh "$APP_DIR/scripts/ensure_test_tunnel_network.sh" || log "WARN test tunnel network ensure failed"
   i=0
   while [ "$i" -lt 30 ]; do
     if curl -fsS --max-time 5 "$HEALTH_URL" >/dev/null; then
@@ -238,7 +300,11 @@ if build_current_version && wait_ok=0; then
     fi
     i=$((i + 1)); sleep 2
   done
-  [ "$wait_ok" -eq 1 ] && { log "deployment healthy"; exit 0; }
+  [ "$wait_ok" -eq 1 ] && {
+    prune_docker_artifacts
+    log "deployment healthy"
+    exit 0
+  }
 fi
 
 log "deployment failed; rolling back to $OLD_COMMIT"

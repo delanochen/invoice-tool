@@ -84,8 +84,10 @@ line-range inventory at the end of this document gives a non-overlapping view.
 - External modules: `database.PostgreSQLConnection`, schema verifier and writer
   lock.
 - Important behavior: importing `app` executes data-directory verification,
-  schema verification, and admin bootstrap. Tests therefore must activate the
-  `invoice_test` URL before importing the module.
+  schema verification, and admin bootstrap. Tests therefore must set
+  `INVOICE_TEST_DATABASE_URL` to a local disposable PostgreSQL and activate it
+  before importing the module. That URL must not point at `192.168.7.202` or
+  `invoice_production`.
 - Risk: an application factory cannot be introduced safely until import-time
   startup and module registration are separated without changing startup
   failure semantics.
@@ -503,8 +505,8 @@ commit.
 
 Every phase preserves URL paths, endpoint names, schema, SQL semantics,
 permissions, templates and responses. Each phase is a standalone commit and can
-be rolled back independently. All database tests use only PostgreSQL
-`invoice_test`.
+be rolled back independently. Database tests use a local disposable PostgreSQL
+and must not connect to `192.168.7.202` or `invoice_production`.
 
 ### Phase 1 — Knowledge base pilot
 

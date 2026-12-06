@@ -15,7 +15,7 @@ report_writing_fee），但利润表以前只认 6 类工时 × 等级费率，�
 
 两者都不向甲方收费（工单结算单没有对应行），收入恒为 0。
 
-本测试连 PostgreSQL invoice_test（见 conftest.py / tests_pg.py）。
+本测试连本机或 CI 的一次性 PostgreSQL（见 conftest.py / tests_pg.py）。
 """
 
 import importlib.util
@@ -25,6 +25,7 @@ import unittest
 from pathlib import Path
 
 import profitability
+import tests_pg
 
 REPO_DIR = Path(__file__).resolve().parent
 ORDER_NUMBER = "SO-PROFIT-SUB"
@@ -56,8 +57,7 @@ class ProfitabilitySubsidyCostTest(unittest.TestCase):
         with cls.module.app.app_context():
             db = cls.module.db()
             name = db.execute("select current_database()").fetchone()[0]
-            if name != "invoice_test":
-                raise RuntimeError(f"refusing to run against {name!r}")
+            tests_pg.assert_disposable_database(name)
 
             uid = db.execute(
                 "insert into users (name, email, password_hash, role, created_at, "

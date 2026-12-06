@@ -120,6 +120,6 @@ PostgreSQL 是生产、预发布、开发和测试的唯一数据库后端。数
 python -m pytest -q
 ```
 
-数据库测试只允许连接专用 PostgreSQL `invoice_test`，测试守卫会拒绝其他数据库名。测试覆盖权限、审批、工单、报销、结算、工资、照片上传、离线元数据、归档和自动部署安全检查。PWA 相机、定位和主屏幕安装仍需在 iPhone/Android 真机上验证。
+数据库测试使用本机或 CI 的一次性 PostgreSQL（`INVOICE_TEST_DATABASE_URL`）。测试守卫拒绝数据库名 `invoice_production`，也拒绝主机 `192.168.7.202`。测试覆盖权限、审批、工单、报销、结算、工资、照片上传、离线元数据、归档和自动部署安全检查。PWA 相机、定位和主屏幕安装仍需在 iPhone/Android 真机上验证。
 
 现场工作实现细节见 [`FIELD_WORK.md`](FIELD_WORK.md)。

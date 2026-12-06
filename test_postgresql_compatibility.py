@@ -27,7 +27,16 @@ class SQLTranslationTests(unittest.TestCase):
         self.assertEqual(dict(row),{'id':1,'name':'test'})
 
 
-@unittest.skipUnless('/invoice_test' in os.environ.get('DATABASE_URL','').split('?', 1)[0], 'dedicated PostgreSQL test database required')
+def _local_disposable_database_configured():
+    url = os.environ.get('DATABASE_URL', '')
+    if not url:
+        return False
+    from tests_pg import guard_test_url
+    guard_test_url(url)
+    return True
+
+
+@unittest.skipUnless(_local_disposable_database_configured(), 'local disposable PostgreSQL required')
 class PostgreSQLIntegrationTests(unittest.TestCase):
     def setUp(self):
         self.c=PostgreSQLConnection()

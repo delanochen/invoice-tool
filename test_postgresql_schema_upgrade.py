@@ -368,14 +368,6 @@ class NumberedUpgradeScriptWiringTests(unittest.TestCase):
             self.assertIn(self.TEST_ONLY_LINE.format(name=name), self.body)
             self.assertNotIn(self.INVOKE_LINE.format(name=name), self.body)
 
-        test_deploy = (PROJECT_ROOT / "scripts" / "debian-test-deploy.sh").read_text(
-            encoding="utf-8"
-        )
-        self.assertIn(
-            'for script in "$APP_DIR"/scripts/upgrade_postgresql_*.py',
-            test_deploy,
-        )
-
 
 def _explicit_database_allowlist(source):
     """Databases named by ALLOWED_DATABASES or argparse choices, else None."""

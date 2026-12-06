@@ -1,4 +1,4 @@
-"""Verify structural equivalence and run contract tests only against invoice_test."""
+"""Verify structural equivalence. Contract tests use a local disposable database."""
 import ast
 import builtins
 import copy
