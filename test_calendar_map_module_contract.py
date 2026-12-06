@@ -1,7 +1,7 @@
 """Calendar/map behavior at extracted module boundaries; no external API calls."""
 from datetime import date
 import unittest
-from unittest.mock import patch
+from unittest.mock import ANY, patch
 
 from flask import url_for
 import test_service_order_manufacturer as fixtures
@@ -58,6 +58,31 @@ class CalendarMapModuleContractTest(unittest.TestCase):
             self.assertEqual([row['id'] for row in rows], [self.fixture.order_id])
             g.user = dict(g.user, client_id=None)
             self.assertEqual(self.module.service_order_calendar_rows(date(2026,10,1), date(2026,10,31)), [])
+
+    def test_calendar_participant_is_validated_and_forwarded(self):
+        with patch.object(self.module, 'service_order_calendar_participants', return_value=[{'id': 55, 'name': 'Ann', 'role': 'employee'}]):
+            with patch.object(self.module, 'service_order_calendar_weeks', return_value=[]) as weeks:
+                self.assertEqual(self.http.get('/service-orders/calendar?participant=55').status_code, 200)
+                weeks.assert_called_once_with(ANY, ANY, participant=55)
+                weeks.reset_mock()
+                self.http.get('/service-orders/calendar?participant=99')
+                weeks.assert_called_once_with(ANY, ANY, participant=None)
+
+    def test_calendar_participant_is_ignored_for_employee_roles(self):
+        with self.module.app.app_context():
+            connection = self.module.db()
+            user_id = connection.execute(
+                "insert into users (name,email,password_hash,role,is_active,created_at) values ('Employee','employee-calendar@example.test','unused','employee',1,?)",
+                (self.module.now(),),
+            ).lastrowid
+            connection.commit()
+        with self.http.session_transaction() as session:
+            session['user_id'] = user_id
+        with patch.object(self.module, 'service_order_calendar_participants') as participants:
+            with patch.object(self.module, 'service_order_calendar_weeks', return_value=[]) as weeks:
+                self.http.get('/service-orders/calendar?participant=55')
+        participants.assert_not_called()
+        weeks.assert_called_once_with(ANY, ANY, participant=None)
 
     def test_disabled_geocoding_uses_current_flag_without_calling_provider(self):
         with patch.object(self.module, 'GEOCODING_ENABLED', False):
