@@ -51,13 +51,17 @@ def register_calendar_map_routes(app, *,
         raw_participant = (request.args.get("participant") or "").strip()
         participant = int(raw_participant) if raw_participant.isdigit() else None
         if participant not in {row["id"] for row in participants}:
-            # 非数字、越权或已不在可见范围时忽略，按原范围显示。
+            # 非数字、越权或近 12 个月都没有报工记录时忽略，按原范围显示。
             participant = None
+        weeks = service_order_calendar_weeks(visible_month.year, visible_month.month, participant=participant)
+        event_total = sum(len(day["events"]) for week in weeks for day in week)
         return {
-            "weeks": service_order_calendar_weeks(visible_month.year, visible_month.month, participant=participant),
+            "weeks": weeks,
             "participants": participants,
             "show_participant_filter": show_participant_filter,
             "participant": participant,
+            # 选中的人近 12 个月有报工记录，但本月没有 —— 保留筛选并给出空状态提示。
+            "participant_empty": bool(participant) and event_total == 0,
         }
 
     @login_required

@@ -1,13 +1,6 @@
 """Work-order calendar and map queries and presentation helpers."""
 from invoice_tool.invoices import order_links as _invoice_order_links
 
-SERVICE_ORDER_STATUS_TEXT = {
-    "not_started": "未开始",
-    "open": "进行中",
-    "settling": "结算中",
-    "closed": "已关闭",
-}
-
 def service_order_access_filters(table_alias="service_orders", *, g, is_external_employee, is_external_manager):
     clauses = []
     params = []
@@ -178,12 +171,17 @@ def service_order_calendar_grid(year, month, *, date, timedelta):
 
 
 def service_order_calendar_participants(year, month, *, db, date, timedelta):
-    """People with report records in the visible grid, deduplicated.
+    """People with report records in the last 12 months up to the visible month.
 
-    Derived only from service_reports ⋈ service_report_workers; admins and
-    external managers are excluded from the filter list.
+    The window is anchored on the visible month (not on the current month) so
+    that flipping months keeps the same dropdown list; a single month without
+    reports no longer drops the person and silently resets the filter. Derived
+    only from service_reports ⋈ service_report_workers; admins and external
+    managers are excluded from the filter list.
     """
-    grid_start, grid_end = service_order_calendar_grid(year, month, date=date, timedelta=timedelta)
+    month_end = (date(year + 1, 1, 1) if month == 12 else date(year, month + 1, 1)) - timedelta(days=1)
+    window_index = year * 12 + (month - 1) - 11
+    window_start = date(window_index // 12, window_index % 12 + 1, 1)
     return db().execute(
         """
         select distinct users.id, users.name, users.role
@@ -195,7 +193,7 @@ def service_order_calendar_participants(year, month, *, db, date, timedelta):
           and coalesce(users.role, '') not in ('admin', 'external_manager', 'external')
         order by users.name, users.id
         """,
-        (grid_start.isoformat(), grid_end.isoformat()),
+        (window_start.isoformat(), month_end.isoformat()),
     ).fetchall()
 
 
@@ -227,7 +225,6 @@ def service_order_calendar_weeks(year, month, *, STATUS_LABELS, assign_service_o
                 "owner": row["buyer_owner"],
                 "status": row["status"],
                 "status_label": STATUS_LABELS.get(row["status"], row["status"]),
-                "status_text": SERVICE_ORDER_STATUS_TEXT.get(row["status"], row["status"]),
                 "billing_state": billing_state,
                 "work_order_type": row["work_order_type_name"],
                 "start_date": row["start_date"],

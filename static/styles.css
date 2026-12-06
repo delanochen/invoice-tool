@@ -933,6 +933,14 @@ body.service-order-calendar-page .service-order-calendar-panel {
 .work-calendar-sentinel {
   height: 1px;
 }
+.work-calendar-empty {
+  margin: 0 0 8px;
+  padding: 8px 10px;
+  border: 1px dashed var(--border);
+  border-radius: 6px;
+  color: var(--muted);
+  font-size: 12px;
+}
 .calendar-dots {
   display: none;
   flex-wrap: wrap;

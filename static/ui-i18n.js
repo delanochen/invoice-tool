@@ -3067,7 +3067,8 @@
     "收起": ["Collapse", "Inklappen", "Einklappen", "Contraer"],
     "第 {n}/{m} 天": ["Day {n}/{m}", "Dag {n}/{m}", "Tag {n}/{m}", "Día {n}/{m}"],
     "工作日历": ["Work calendar", "Werkkalender", "Arbeitskalender", "Calendario de trabajo"],
-    "我的工作日历": ["My work calendar", "Mijn werkkalender", "Mein Arbeitskalender", "Mi calendario de trabajo"]
+    "我的工作日历": ["My work calendar", "Mijn werkkalender", "Mein Arbeitskalender", "Mi calendario de trabajo"],
+    "本月该人员没有报工记录": ["No reports from this person this month", "Deze persoon heeft deze maand geen rapporten", "Keine Berichte dieser Person in diesem Monat", "Esta persona no tiene partes en este mes"]
   };
   [en, nl, de, es].forEach((dictionary, index) => {
     Object.entries(workCalendarTerms).forEach(([key, values]) => { dictionary[key] = values[index]; });
