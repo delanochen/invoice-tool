@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "erp_ui.html" import summary_item %}
 {% block title %}公司卡 - 发票工具{% endblock %}
 {% block content %}
 <div class="erp-app">
@@ -83,7 +84,7 @@
     <div class="dialog-header"><h2>编辑公司卡 · {{ card.nickname }}</h2><button class="small" data-dialog-close type="button">关闭</button></div>
     <div class="form-grid two-columns">
       <label>卡片昵称 <input name="nickname" value="{{ card.nickname }}" required maxlength="80"></label>
-      <label>发卡行 <input name="issuer" value="{{ card.issuer }}" maxlength="80"></label>
+      <label>发卡行 <input name="issuer" value="{{ card.issuer or '' }}" maxlength="80"></label>
       <label>末四位（4 位数字） <input name="last4" value="{{ card.last4 }}" pattern="[0-9]{4}" maxlength="4" required></label>
       <label>持卡人
         <select name="holder_user_id" required>
@@ -92,7 +93,7 @@
       </label>
       <label>账单日（1-31，可选） <input type="number" name="statement_day" value="{{ card.statement_day or '' }}" min="1" max="31"></label>
       <label>还款日（1-31，可选） <input type="number" name="due_day" value="{{ card.due_day or '' }}" min="1" max="31"></label>
-      <label class="full-span">备注 <input name="notes" value="{{ card.notes }}" maxlength="200"></label>
+      <label class="full-span">备注 <input name="notes" value="{{ card.notes or '' }}" maxlength="200"></label>
     </div>
     <p class="muted-line">请勿输入完整卡号或 CVV；系统只保存末四位用于对账标识。</p>
     <div class="form-actions"><button class="primary">保存修改</button></div>

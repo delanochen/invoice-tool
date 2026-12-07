@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "erp_ui.html" import summary_item %}
 {% block title %}报销资金来源报表 - 发票工具{% endblock %}
 {% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='erp-ui.css', v=app_version) }}">{% endblock %}
 {% block content %}
