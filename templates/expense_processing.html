@@ -17,6 +17,9 @@
     {% if pending_total %}<span class="erp-badge warn">待付款 {{ pending_total|money }}</span>{% endif %}
     <span class="erp-toolbar-spacer"></span>
     <div class="erp-toolbar-group">
+      {% if can_create_expense() %}
+      <button type="button" class="erp-btn" onclick="window.location.href='{{ url_for('new_standalone_expense') }}'">新增非工单报销</button>
+      {% endif %}
       <button type="button" class="erp-btn primary" data-erp-action="query">查询</button>
       <button type="button" class="erp-btn" data-erp-action="reset">重置</button>
       <button type="button" class="erp-btn erp-filter-toggle" data-erp-action="toggle-filter" aria-expanded="true">筛选</button>
@@ -65,7 +68,7 @@
                       {{ row.expense_number }}
                     {% endif %}
                   </td>
-                  <td><a href="{{ url_for('service_order_detail', order_id=row.service_order_id) }}">{{ row.order_number }}</a></td>
+                  <td>{% if row.service_order_id %}<a href="{{ url_for('service_order_detail', order_id=row.service_order_id) }}">{{ row.order_number }}</a>{% else %}<span class="muted-line">非工单</span>{% endif %}</td>
                   <td>{{ row.expense_date }}</td>
                   <td>{{ row.beneficiary_name or row.creator_name or "Unknown" }}</td>
                   <td>{{ row.creator_name or "Unknown" }}</td>

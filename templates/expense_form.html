@@ -30,12 +30,17 @@
   <header class="erp-toolbar no-print">
     <div class="erp-toolbar-title">
       {% if is_edit %}编辑报销{% else %}新建报销{% endif %}
-      <small>{{ order.order_number }} · {{ order.client_name }}</small>
+      <small>{% if standalone %}非工单费用 · 不归属任何工单{% else %}{{ order.order_number }} · {{ order.client_name }}{% endif %}</small>
     </div>
     <span class="erp-badge">{{ expense.expense_number }}</span>
+    {% if standalone %}<span class="erp-badge">非工单</span>{% endif %}
     <span class="erp-toolbar-spacer"></span>
     <div class="erp-toolbar-group">
-      <button type="button" class="erp-btn" onclick="window.location.href='{{ url_for('service_order_detail', order_id=order.id) }}'">返回工单</button>
+      {% if standalone %}
+        <button type="button" class="erp-btn" onclick="window.location.href='{{ url_for('expense_processing') }}'">返回报销列表</button>
+      {% else %}
+        <button type="button" class="erp-btn" onclick="window.location.href='{{ url_for('service_order_detail', order_id=order.id) }}'">返回工单</button>
+      {% endif %}
       {% if is_edit %}
         <button class="erp-btn" type="submit" form="deleteExpenseForm" onclick="return confirm('确定删除这张报销单吗？');">删除</button>
       {% endif %}
