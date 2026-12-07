@@ -2388,7 +2388,7 @@ ALTER SEQUENCE public.expense_settlement_invoice_map_id_seq OWNED BY public.expe
 
 CREATE TABLE public.expenses (
     id bigint NOT NULL,
-    service_order_id bigint NOT NULL,
+    service_order_id bigint,
     expense_number text NOT NULL,
     project text NOT NULL,
     expense_date text NOT NULL,
@@ -6203,6 +6203,13 @@ CREATE INDEX idx_expense_interpretations_status ON public.expense_attachment_int
 --
 
 CREATE INDEX idx_expenses_beneficiary ON public.expenses USING btree (beneficiary_id);
+
+
+--
+-- Name: expenses_standalone_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX expenses_standalone_idx ON public.expenses USING btree (expense_date, id) WHERE (service_order_id IS NULL);
 
 
 --

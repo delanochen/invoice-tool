@@ -62,7 +62,7 @@ def ai_search_business_records(arguments, *, AI_SEARCH_DOMAINS, ai_normalize_sta
             select expenses.id, expenses.expense_number, expenses.expense_date, expenses.project,
                    expenses.amount, expenses.currency, expenses.status, expenses.payout_status,
                    users.name as submitter, beneficiaries.name as beneficiary, service_orders.order_number
-            from expenses join service_orders on service_orders.id = expenses.service_order_id
+            from expenses left join service_orders on service_orders.id = expenses.service_order_id
             join users on users.id = expenses.created_by
             left join users as beneficiaries on beneficiaries.id = coalesce(expenses.beneficiary_id, expenses.created_by)
             where {where} order by expenses.expense_date desc, expenses.id desc limit 25
@@ -71,7 +71,7 @@ def ai_search_business_records(arguments, *, AI_SEARCH_DOMAINS, ai_normalize_sta
         ).fetchall()
         total = db().execute(
             f"""select count(*) as count, coalesce(sum(expenses.amount), 0) as amount
-                from expenses join service_orders on service_orders.id = expenses.service_order_id
+                from expenses left join service_orders on service_orders.id = expenses.service_order_id
                 where {where}""",
             params,
         ).fetchone()

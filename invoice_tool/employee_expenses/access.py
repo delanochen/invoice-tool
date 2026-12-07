@@ -63,5 +63,6 @@ def require_expense(expense_id, *, abort, can_access_expense, db, require_servic
         abort(404)
     if not can_access_expense(expense):
         abort(403)
-    order = require_service_order(expense["service_order_id"])
+    # 非工单报销（service_order_id 为空）没有工单上下文，order 返回 None。
+    order = require_service_order(expense["service_order_id"]) if expense["service_order_id"] else None
     return expense, order

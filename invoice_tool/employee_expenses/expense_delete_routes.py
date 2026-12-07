@@ -75,7 +75,8 @@ def register_expense_delete_routes(app, *,
             db().execute("delete from expense_attachments where expense_id = ?", (expense_id,))
             db().execute("delete from expense_items where expense_id = ?", (expense_id,))
             db().execute("delete from expenses where id = ?", (expense_id,))
-            log_action("delete", "expense", expense_id, expense["expense_number"], f"工单：{order['order_number']}")
+            log_action("delete", "expense", expense_id, expense["expense_number"],
+                       f"工单：{order['order_number']}" if order is not None else "非工单费用")
             db().commit()
         except Exception:
             db().rollback()
@@ -86,6 +87,8 @@ def register_expense_delete_routes(app, *,
                 "请先解除这些引用，或联系管理员处理。"
             )
         flash("报销已删除。", "success")
+        if order is None:
+            return redirect(url_for("expense_processing"))
         return redirect(url_for("service_order_detail", order_id=order["id"]))
 
 

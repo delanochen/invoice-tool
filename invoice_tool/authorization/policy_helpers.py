@@ -413,6 +413,7 @@ def required_action_for_request(*, g, request):
         "update_corporate_card": ("corporate_cards", "edit"),
         "toggle_corporate_card": ("corporate_cards", "edit"),
         "new_expense": ("expenses", "create"),
+        "new_standalone_expense": ("expenses", "create"),
         "edit_expense": ("expenses", "edit"),
         "expense_detail": ("expenses", "view"),
         "approve_expense": ("expenses", "approve"),

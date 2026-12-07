@@ -3946,6 +3946,7 @@ _expense_write_views = register_expense_write_routes(
     validate_expense_items_funding=lambda *args, **kwargs: validate_expense_items_funding(*args, **kwargs),
 )
 new_expense = _expense_write_views['new_expense']
+new_standalone_expense = _expense_write_views['new_standalone_expense']
 edit_expense = _expense_write_views['edit_expense']
 expense_detail = _expense_write_views['expense_detail']
 

@@ -41,6 +41,9 @@ def register_expense_transfer_routes(app, *,
         if existing:
             return finish_transfer("该附件已经传递到工单结算。")
 
+        if order is None:
+            return finish_transfer("非工单费用没有工单结算，附件不能传递。", "error")
+
         reimbursement = latest_customer_reimbursement(order["id"])
         if not reimbursement:
             return finish_transfer("该工单尚未生成工单结算，暂时无法传递附件。", "error")
