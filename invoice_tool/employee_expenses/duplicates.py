@@ -221,18 +221,27 @@ def expense_funding_soft_duplicates(expense_id, *, db):
         (expense_id,),
     ).fetchall()
     matches = []
+    # 查重锚点：工单报销按"同工单"；非工单报销没有工单，按"同归属员工"兜底，
+    # 否则所有非工单报销会互相误报成重复。
+    if expense["service_order_id"] is None:
+        scope_clause = ("expenses.service_order_id is null"
+                        " and coalesce(expenses.beneficiary_id, expenses.created_by) = ?")
+        scope_param = expense["employee_id"]
+    else:
+        scope_clause = "expenses.service_order_id = ?"
+        scope_param = expense["service_order_id"]
     for item in items:
         amount = round(float(item["amount"] or 0), 2)
         rows = db().execute(
-            """
+            f"""
             select expenses.id, expenses.expense_number, expenses.status,
                    expenses.expense_date, service_orders.order_number,
                    coalesce(projects.name, expense_items.project) as category_name
             from expense_items
             join expenses on expenses.id = expense_items.expense_id
-            join service_orders on service_orders.id = expenses.service_order_id
+            left join service_orders on service_orders.id = expenses.service_order_id
             left join projects on projects.id = expense_items.project_id
-            where expenses.service_order_id = ?
+            where {scope_clause}
               and expenses.status not in ('draft', 'cancelled')
               and expenses.id != ?
               and coalesce(expense_items.funding_source, 'employee') = 'employee'
@@ -241,7 +250,7 @@ def expense_funding_soft_duplicates(expense_id, *, db):
             order by expenses.id desc
             limit 5
             """,
-            (expense["service_order_id"], expense_id, amount, item["category_name"]),
+            (scope_param, expense_id, amount, item["category_name"]),
         ).fetchall()
         for row in rows:
             key = (row["id"], row["category_name"])

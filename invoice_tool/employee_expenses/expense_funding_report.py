@@ -42,7 +42,7 @@ def register_expense_funding_report_routes(app, *, db, is_internal_user,
                    (attachments.id is not null) as has_receipt
             from expenses
             join expense_items on expense_items.expense_id = expenses.id
-            join service_orders on service_orders.id = expenses.service_order_id
+            left join service_orders on service_orders.id = expenses.service_order_id
             left join users as beneficiaries on beneficiaries.id = coalesce(expenses.beneficiary_id, expenses.created_by)
             left join projects on projects.id = expense_items.project_id
             left join corporate_cards as cards on cards.id = expense_items.corporate_card_id

@@ -60,7 +60,7 @@
   <header class="erp-toolbar no-print">
     <div class="erp-toolbar-title">
       {{ expense.expense_number }}
-      <small>{{ order.order_number }} · {{ order.client_name }}</small>
+      <small>{% if order %}{{ order.order_number }} · {{ order.client_name }}{% else %}非工单费用{% endif %}</small>
     </div>
     <span class="erp-badge">{{ labels[expense.status] }}</span>
     <span class="erp-badge">{{ expense_payout_labels[expense.payout_status] }}</span>
@@ -178,6 +178,7 @@
           <p><strong>员工应付</strong><span>{{ (expense.employee_amount if expense.employee_amount is not none else expense.amount)|money(expense.currency) }}</span></p>
           <p><strong>公司已付</strong><span>{{ (expense.company_amount or 0)|money(expense.currency) }}</span></p>
           <p><strong>费用日期</strong><span>{{ expense.expense_date }}</span></p>
+          <p><strong>费用归属</strong><span>{% if order %}<a href="{{ url_for('service_order_detail', order_id=order.id) }}">{{ order.order_number }}</a>{% else %}非工单费用{% endif %}</span></p>
           <p><strong>报销归属员工</strong><span>{{ beneficiary.name if beneficiary else "Unknown" }}</span></p>
           <p><strong>提交人</strong><span>{{ creator.name if creator else "Unknown" }}</span></p>
           <p><strong>审核人</strong><span>{{ reviewer.name if reviewer else "-" }}</span></p>

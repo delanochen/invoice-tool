@@ -32,13 +32,14 @@ def register_expense_approval_routes(app, *,
             """,
             (g.user["id"], now(), now(), expense_id),
         )
-        reimbursement = latest_customer_reimbursement(order["id"])
+        reimbursement = latest_customer_reimbursement(order["id"]) if order is not None else None
         if reimbursement and reimbursement["status"] in {"draft", "returned"}:
             update_customer_reimbursement_totals(reimbursement["id"])
+        workspace_label = f"工单 {order['order_number']}" if order is not None else "非工单费用"
         message_link = url_for("expense_detail", expense_id=expense_id)
         message_body = (
             f"{g.user['name']}已审核通过报销 {expense['expense_number']}，"
-            f"工单 {order['order_number']}，金额 {money(expense['amount'], expense['currency'])}。"
+            f"{workspace_label}，金额 {money(expense['amount'], expense['currency'])}。"
         )
         notify_expense_participants(expense, "报销已审核通过", message_body, message_link)
         notify_role(
@@ -48,7 +49,7 @@ def register_expense_approval_routes(app, *,
             message_link,
             exclude_user_ids={expense["created_by"], expense_beneficiary_id(expense), g.user["id"]},
         )
-        log_action("approve", "expense", expense_id, expense["expense_number"], f"工单：{order['order_number']}")
+        log_action("approve", "expense", expense_id, expense["expense_number"], f"{workspace_label}")
         # Approval now creates the accounts-payable document while preserving the
         # expense's existing review and profitability semantics.
         # Phase 3A：组件快照硬校验失败（明细合计 != gross 等）时整体回滚，

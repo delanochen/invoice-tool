@@ -61,7 +61,8 @@ def register_expense_cancel_routes(app, *,
             except Exception:
                 app.logger.exception("取消关联 ER 单 %s 时出错", payment["id"])
 
-        log_action("cancel", "expense", expense_id, expense["expense_number"], f"工单：{order['order_number']}，原因：{reason}")
+        log_action("cancel", "expense", expense_id, expense["expense_number"],
+                   (f"工单：{order['order_number']}" if order is not None else "非工单费用") + f"，原因：{reason}")
         db().commit()
         flash("报销单已作废。", "success")
         return redirect(url_for("expense_detail", expense_id=expense_id))

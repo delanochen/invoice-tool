@@ -84,7 +84,7 @@ def register_expense_query_routes(app, *,
                    coalesce(country_local.region_name, country_zh.region_name, service_orders.region_code) as region_name
             from expenses
             join expense_items on expense_items.expense_id = expenses.id
-            join service_orders on service_orders.id = expenses.service_order_id
+            left join service_orders on service_orders.id = expenses.service_order_id
             left join users on users.id = expenses.created_by
             left join users as beneficiaries on beneficiaries.id = coalesce(expenses.beneficiary_id, expenses.created_by)
             left join projects on projects.id = expense_items.project_id
@@ -202,7 +202,7 @@ def register_expense_query_routes(app, *,
             select expenses.*, service_orders.order_number, service_orders.client_name,
                    users.name as creator_name, beneficiaries.name as beneficiary_name, reimbursers.name as reimbursed_by_name
             from expenses
-            join service_orders on service_orders.id = expenses.service_order_id
+            left join service_orders on service_orders.id = expenses.service_order_id
             left join users on users.id = expenses.created_by
             left join users as beneficiaries on beneficiaries.id = coalesce(expenses.beneficiary_id, expenses.created_by)
             left join users as reimbursers on reimbursers.id = expenses.reimbursed_by

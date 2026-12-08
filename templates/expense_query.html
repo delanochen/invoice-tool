@@ -22,6 +22,9 @@
     {% if total %}<span class="erp-badge warn">待付款 {{ total|money }}</span>{% endif %}
     <span class="erp-toolbar-spacer"></span>
     <div class="erp-toolbar-group">
+      {% if can_create_expense() %}
+      <button type="button" class="erp-btn" onclick="window.location.href='{{ url_for('new_standalone_expense') }}'">新增非工单报销</button>
+      {% endif %}
       <button type="button" class="erp-btn primary" data-erp-action="query">查询</button>
       <button type="button" class="erp-btn" data-erp-action="reset">重置</button>
       <button type="button" class="erp-btn erp-filter-toggle" data-erp-action="toggle-filter" aria-expanded="true">筛选</button>
@@ -108,10 +111,10 @@
             {% for row in rows %}
               <tr>
                 <td><a href="{{ url_for('expense_detail', expense_id=row.id) }}">{{ row.expense_number }}</a></td>
-                <td><a href="{{ url_for('service_order_detail', order_id=row.service_order_id) }}">{{ row.order_number }}</a></td>
-                <td>{{ row.client_name }}</td>
-                <td>{{ row.region_name }}</td>
-                <td>{{ row.country_name }}</td>
+                <td>{% if row.service_order_id %}<a href="{{ url_for('service_order_detail', order_id=row.service_order_id) }}">{{ row.order_number }}</a>{% else %}<span class="muted-line">非工单</span>{% endif %}</td>
+                <td>{{ row.client_name or "-" }}</td>
+                <td>{{ row.region_name or "-" }}</td>
+                <td>{{ row.country_name or "-" }}</td>
                 <td>{{ row.item_project }}</td>
                 <td>{{ funding_labels.get(row.item_funding_source, row.item_funding_source) }}</td>
                 <td>{{ row.item_description or "-" }}</td>
@@ -135,7 +138,7 @@
           <article class="erp-card">
             <div class="erp-card-head">
               <span class="erp-card-code">{{ row.expense_number }}</span>
-              <span class="erp-card-customer">{{ row.order_number }} · {{ row.client_name }}</span>
+              <span class="erp-card-customer">{% if row.service_order_id %}{{ row.order_number }} · {{ row.client_name }}{% else %}非工单费用{% endif %}</span>
             </div>
             <div class="erp-card-sub">
               <span>{{ row.expense_date }}</span>
@@ -149,7 +152,7 @@
             </div>
             <div class="erp-card-foot">
               <a class="erp-btn" href="{{ url_for('expense_detail', expense_id=row.id) }}">报销详情</a>
-              <a class="erp-btn primary" href="{{ url_for('service_order_detail', order_id=row.service_order_id) }}">工单详情</a>
+              {% if row.service_order_id %}<a class="erp-btn primary" href="{{ url_for('service_order_detail', order_id=row.service_order_id) }}">工单详情</a>{% endif %}
             </div>
           </article>
         {% else %}
