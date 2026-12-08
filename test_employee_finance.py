@@ -1,4 +1,5 @@
 import unittest
+from datetime import date
 from decimal import Decimal
 from pathlib import Path
 
@@ -220,6 +221,126 @@ class PostgreSQLFinanceMigrationTest(unittest.TestCase):
         self.assertIn("postgresql_0289_payment_number_prefixes", runner)
         deploy = (ROOT / "scripts" / "debian-auto-deploy.sh").read_text(encoding="utf-8")
         self.assertIn("upgrade_postgresql_0289.py", deploy)
+
+
+class _DecimalSafeConnection:
+    """sqlite 不接受 Decimal；生产 PostgreSQL 接受。测试里统一转字符串。"""
+
+    def __init__(self, connection):
+        self._connection = connection
+
+    def execute(self, sql, params=()):
+        return self._connection.execute(
+            sql, tuple(str(value) if isinstance(value, Decimal) else value for value in params)
+        )
+
+    def commit(self):
+        return self._connection.commit()
+
+    def rollback(self):
+        return self._connection.rollback()
+
+
+class SalaryAgreementEditDeleteRoutesTest(unittest.TestCase):
+    """线下约定工资的编辑 / 删除（0.1.634）。
+
+    用 sqlite 内存库直接挂真实路由：编辑改金额/生效期/状态并拦重叠；删除在
+    已生成过 offline_salary 付款单时拒绝，未引用时真删。
+    """
+
+    def setUp(self):
+        import sqlite3
+        from functools import wraps
+
+        from employee_finance import register_employee_finance_routes
+
+        self.conn = sqlite3.connect(":memory:")
+        self.conn.row_factory = sqlite3.Row
+        db = _DecimalSafeConnection(self.conn)
+        self.conn.executescript(
+            """
+            create table employee_salary_agreements(
+                id integer primary key autoincrement, employee_id integer, amount numeric,
+                currency text, effective_from text, effective_to text,
+                replaces_system_payroll integer, notes text, is_active integer,
+                created_by integer, created_at text, updated_at text);
+            create table employee_payment_orders(
+                id integer primary key autoincrement, payment_number text,
+                source_type text, source_id integer);
+            """
+        )
+        self.conn.execute(
+            "insert into employee_salary_agreements(employee_id,amount,currency,effective_from,"
+            "effective_to,replaces_system_payroll,notes,is_active,created_by,created_at,updated_at)"
+            " values(42,460,'USD','2026-12-01','2026-12-12',1,'',1,2,'x','x')"
+        )
+        self.conn.commit()
+
+        app = Flask(__name__)
+        app.secret_key = "test"
+
+        def login_required(fn):
+            @wraps(fn)
+            def wrapper(*args, **kwargs):
+                g.user = {"id": 2, "role": "admin"}
+                return fn(*args, **kwargs)
+            return wrapper
+
+        self.logs = []
+        register_employee_finance_routes(app, {
+            "login_required": login_required,
+            "db": lambda: db,
+            "has_action_permission": lambda *args, **kwargs: True,
+            "normalized_role": lambda: "admin",
+            "now": lambda: "2026-12-08T10:00:00-06:00",
+            "log_action": lambda *args: self.logs.append(args),
+            "app_today": lambda: date(2026, 12, 8),
+        })
+        self.client = app.test_client()
+
+    def _row(self, agreement_id=1):
+        return self.conn.execute(
+            "select * from employee_salary_agreements where id=?", (agreement_id,)
+        ).fetchone()
+
+    def test_edit_updates_amount_period_state_and_logs(self):
+        response = self.client.post("/employee-payments/salary-agreements/1/edit", data={
+            "amount": "520.00", "effective_from": "2026-12-01", "effective_to": "2026-12-31",
+            "replaces_system_payroll": "1", "is_active": "1", "notes": "调薪",
+        })
+        self.assertEqual(response.status_code, 302)
+        row = self._row()
+        self.assertEqual(Decimal(str(row["amount"])), Decimal("520"))
+        self.assertEqual(row["effective_to"], "2026-12-31")
+        self.assertEqual(row["notes"], "调薪")
+        self.assertTrue(any(entry[0] == "update" for entry in self.logs))
+
+    def test_edit_rejects_overlapping_active_agreement(self):
+        self.conn.execute(
+            "insert into employee_salary_agreements(employee_id,amount,currency,effective_from,"
+            "effective_to,replaces_system_payroll,notes,is_active,created_by,created_at,updated_at)"
+            " values(42,300,'USD','2027-01-01',null,0,'',1,2,'x','x')"
+        )
+        self.conn.commit()
+        self.client.post("/employee-payments/salary-agreements/1/edit", data={
+            "amount": "460", "effective_from": "2026-12-01", "effective_to": "2027-01-15",
+            "replaces_system_payroll": "1", "is_active": "1", "notes": "",
+        })
+        self.assertEqual(self._row()["effective_to"], "2026-12-12")
+
+    def test_delete_is_blocked_when_agreement_already_generated_a_payment(self):
+        self.conn.execute(
+            "insert into employee_payment_orders(payment_number,source_type,source_id)"
+            " values('SL-2612-0017','offline_salary',1)"
+        )
+        self.conn.commit()
+        self.client.post("/employee-payments/salary-agreements/1/delete")
+        self.assertIsNotNone(self._row())
+
+    def test_delete_removes_unreferenced_agreement(self):
+        self.client.post("/employee-payments/salary-agreements/1/delete")
+        self.assertIsNone(self._row())
+        self.assertTrue(any(entry[0] == "delete" for entry in self.logs))
 
 
 if __name__ == "__main__":

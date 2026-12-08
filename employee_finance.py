@@ -1763,6 +1763,90 @@ def register_employee_finance_routes(app, api):
             api["db"]().rollback(); flash(str(error), "error")
         return redirect(url_for("employee_payments"))
 
+    def _load_salary_agreement(api, agreement_id):
+        row = api["db"]().execute(
+            "select * from employee_salary_agreements where id=?", (agreement_id,)
+        ).fetchone()
+        if not row:
+            raise ValueError("该线下工资约定不存在，可能已被删除。")
+        return row
+
+    def _salary_agreement_overlap(api, employee_id, effective_from, effective_to, exclude_id=None):
+        """同一员工的有效约定不允许期间重叠；编辑时排除自己。"""
+        sql = (
+            "select id from employee_salary_agreements where employee_id=? and is_active=1 "
+            "and effective_from<=? and (effective_to is null or effective_to>=?)"
+        )
+        params = [employee_id, effective_to or "9999-12-31", effective_from]
+        if exclude_id is not None:
+            sql += " and id<>?"
+            params.append(exclude_id)
+        return api["db"]().execute(f"{sql} limit 1", params).fetchone()
+
+    @app.post("/employee-payments/salary-agreements/<int:agreement_id>/edit")
+    @api["login_required"]
+    def edit_salary_agreement(agreement_id):
+        _require(api, "employee_payments", "edit")
+        try:
+            row = _load_salary_agreement(api, agreement_id)
+            amount = _money(request.form.get("amount"), "约定工资")
+            effective_from = date.fromisoformat((request.form.get("effective_from") or "").strip()).isoformat()
+            effective_to = (request.form.get("effective_to") or "").strip() or None
+            is_active = 1 if request.form.get("is_active", "1") == "1" else 0
+            if amount < 0:
+                raise ValueError("约定工资不能为负数。")
+            if effective_to and effective_to < effective_from:
+                raise ValueError("结束日期不能早于生效日期。")
+            if is_active and _salary_agreement_overlap(
+                api, row["employee_id"], effective_from, effective_to, exclude_id=agreement_id
+            ):
+                raise ValueError("该员工已有生效期重叠的线下工资约定。")
+            api["db"]().execute(
+                "update employee_salary_agreements set amount=?, effective_from=?, effective_to=?, "
+                "replaces_system_payroll=?, notes=?, is_active=?, updated_at=? where id=?",
+                (amount, effective_from, effective_to,
+                 1 if request.form.get("replaces_system_payroll", "1") == "1" else 0,
+                 request.form.get("notes", "").strip(), is_active, api["now"](), agreement_id),
+            )
+            api["log_action"](
+                "update", "employee_salary_agreement", agreement_id,
+                f"员工 {row['employee_id']}",
+                f"修改约定工资：{row['amount']} → {amount}；生效 {effective_from} 至 "
+                f"{effective_to or '长期'}；状态 {'有效' if is_active else '停用'}",
+            )
+            api["db"]().commit(); flash("线下约定工资已更新。", "success")
+        except (ValueError, TypeError) as error:
+            api["db"]().rollback(); flash(str(error), "error")
+        return redirect(url_for("employee_payments"))
+
+    @app.post("/employee-payments/salary-agreements/<int:agreement_id>/delete")
+    @api["login_required"]
+    def delete_salary_agreement(agreement_id):
+        """删除约定；已生成过工资单的约定不能删，只能改成停用以保留溯源。"""
+        _require(api, "employee_payments", "edit")
+        try:
+            row = _load_salary_agreement(api, agreement_id)
+            used = api["db"]().execute(
+                "select payment_number from employee_payment_orders "
+                "where source_type='offline_salary' and source_id=? order by id limit 1",
+                (agreement_id,),
+            ).fetchone()
+            if used:
+                raise ValueError(
+                    f"该约定已生成工资单 {used['payment_number']}，不能删除；"
+                    "如需停止使用，请在「编辑」里把状态改为「停用」。"
+                )
+            api["db"]().execute("delete from employee_salary_agreements where id=?", (agreement_id,))
+            api["log_action"](
+                "delete", "employee_salary_agreement", agreement_id,
+                f"员工 {row['employee_id']}",
+                f"删除约定工资 {row['amount']}（{row['effective_from']} 至 {row['effective_to'] or '长期'}）",
+            )
+            api["db"]().commit(); flash("线下约定工资已删除。", "success")
+        except (ValueError, TypeError) as error:
+            api["db"]().rollback(); flash(str(error), "error")
+        return redirect(url_for("employee_payments"))
+
     @app.post("/employee-payments/generate-payroll")
     @api["login_required"]
     def generate_payroll_payments():
