@@ -8,6 +8,16 @@ from .prepayments import CustomerPrepaymentService, PrepaymentApplicationError
 from .periods import AccountingPeriodService, PeriodStateError
 from .invoices import InvoiceRecognitionError, InvoiceRecognitionService
 from .openings import OpeningBalanceError, OpeningBalanceService, REASON_CODES
+from .chart import (
+    ACCOUNT_TYPES,
+    ChartAccountError,
+    TYPE_LABELS,
+    create_account,
+    ensure_standard_accounts,
+    list_accounts,
+    statement_section_label,
+    update_account,
+)
 from .reports import FinancialReportService
 from .receivables import ReceivableAgingService
 from .statements import CustomerStatementService
@@ -353,6 +363,8 @@ def register_accounting_routes(app, api):
                 "from accounting_opening_lines l join accounts a on a.id=l.account_id "
                 "where l.cutover_id=? order by l.id", (selected["id"],),
             ).fetchall()
+        if ensure_standard_accounts(api["db"]()):
+            api["db"]().commit()
         accounts = api["db"]().execute(
             "select id,account_code,account_name,normal_balance from accounts "
             "where is_active=true and account_code<>'3000' order by account_code"
@@ -381,6 +393,7 @@ def register_accounting_routes(app, api):
             params.append(date_to)
         rows = api["db"]().execute(
             "select a.id,a.account_code,a.account_name,a.account_type,a.normal_balance,"
+            "a.is_contra,"
             "coalesce(sum(case when v.id is not null then e.debit else 0 end),0) as debit_total,"
             "coalesce(sum(case when v.id is not null then e.credit else 0 end),0) as credit_total "
             "from accounts a left join voucher_entries e on e.account_id=a.id "
@@ -396,6 +409,8 @@ def register_accounting_routes(app, api):
             debit_total=debit_total, credit_total=credit_total,
             balanced=debit_total == credit_total,
             filters={"date_from": date_from, "date_to": date_to},
+            section_label=statement_section_label,
+            type_labels=TYPE_LABELS,
         )
 
     @app.get("/finance/accounting/income-statement")
@@ -476,6 +491,54 @@ def register_accounting_routes(app, api):
         return render_template(
             "accounting_sales_tax_liability.html", report=report,
             filters={"date_from": date_from, "date_to": date_to},
+        )
+
+    @app.route("/finance/accounting/accounts", methods=["GET", "POST"])
+    @login_required
+    def accounting_accounts():
+        if not api["has_action_permission"]("accounting_accounts", "view"):
+            abort(403)
+        connection = api["db"]()
+        if request.method == "POST":
+            action = request.form.get("action", "create")
+            needed = "edit" if action == "update" else "create"
+            if not api["has_action_permission"]("accounting_accounts", needed):
+                abort(403)
+            try:
+                ensure_standard_accounts(connection)
+                payload = dict(
+                    code=request.form.get("account_code", ""),
+                    name=request.form.get("account_name", ""),
+                    account_type=request.form.get("account_type", ""),
+                    normal_balance=request.form.get("normal_balance", ""),
+                    is_contra=request.form.get("is_contra"),
+                    is_active=request.form.get("is_active", "1"),
+                )
+                if action == "update":
+                    update_account(connection, int(request.form.get("account_id", "")), **payload)
+                    message = "会计科目已更新。"
+                elif action == "create":
+                    create_account(connection, **payload)
+                    message = "会计科目已创建。"
+                else:
+                    raise ChartAccountError("未知操作。")
+                connection.commit()
+                flash(message, "success")
+            except (ChartAccountError, ValueError, TypeError) as error:
+                connection.rollback()
+                flash(str(error), "error")
+            return redirect(url_for("accounting_accounts"))
+        added = ensure_standard_accounts(connection)
+        if added:
+            connection.commit()
+        accounts = list_accounts(connection)
+        return render_template(
+            "accounting_chart.html",
+            accounts=accounts,
+            account_types=ACCOUNT_TYPES,
+            type_labels=TYPE_LABELS,
+            can_create=api["has_action_permission"]("accounting_accounts", "create"),
+            can_edit=api["has_action_permission"]("accounting_accounts", "edit"),
         )
 
     @app.get("/finance/accounting/accounts/<int:account_id>/ledger")
@@ -618,6 +681,7 @@ def register_accounting_routes(app, api):
         "accounting_receivable_aging": accounting_receivable_aging,
         "accounting_customer_statement": accounting_customer_statement,
         "accounting_sales_tax_liability": accounting_sales_tax_liability,
+        "accounting_accounts": accounting_accounts,
         "accounting_account_ledger": accounting_account_ledger,
         "accounting_invoice_correct": accounting_invoice_correct,
         "accounting_invoice_correction_reverse": accounting_invoice_correction_reverse,

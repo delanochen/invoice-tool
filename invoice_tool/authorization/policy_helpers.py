@@ -305,6 +305,8 @@ def required_action_for_request(*, g, request):
         ("accounting_periods", "POST"): ("accounting_periods", "view"),
         ("accounting_opening_balances", "GET"): ("accounting_opening", "view"),
         ("accounting_opening_balances", "POST"): ("accounting_opening", "view"),
+        ("accounting_accounts", "GET"): ("accounting_accounts", "view"),
+        ("accounting_accounts", "POST"): ("accounting_accounts", "view"),
         ("clients", "GET"): ("clients", "view"),
         ("clients", "POST"): ("clients", "create"),
         ("owners", "GET"): ("owners", "view"),

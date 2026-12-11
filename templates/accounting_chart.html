@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+{% block title %}会计科目{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>会计科目</h1>
+    <p class="muted">US GAAP 科目表，含工程直接成本与单一成员 LLC 权益。系统科目的代码和类别保持不变，自定义科目可在此新增和修改。</p>
+  </div>
+</div>
+{% if can_create %}
+<section class="card">
+  <h2>新增科目</h2>
+  <form method="post" class="form-grid">
+    <input type="hidden" name="action" value="create">
+    <label>科目代码<input name="account_code" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required placeholder="例如 1890"></label>
+    <label>科目名称<input name="account_name" maxlength="160" required placeholder="English（中文）"></label>
+    <label>类别
+      <select name="account_type" required>
+        {% for account_type in account_types %}<option value="{{ account_type }}">{{ type_labels[account_type] }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>正常余额
+      <select name="normal_balance" required>
+        <option value="debit">借方</option>
+        <option value="credit">贷方</option>
+      </select>
+    </label>
+    <label>备抵科目<input type="checkbox" name="is_contra" value="1"> 正常余额与类别相反</label>
+    <label>状态
+      <select name="is_active">
+        <option value="1" selected>启用</option>
+        <option value="0">停用</option>
+      </select>
+    </label>
+    <div class="form-actions"><button class="erp-btn primary" type="submit">保存科目</button></div>
+  </form>
+</section>
+{% endif %}
+<section class="card table-card">
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>代码</th><th>名称</th><th>类别</th><th>报表分类</th><th>正常余额</th><th>状态</th><th>来源</th>{% if can_edit %}<th>操作</th>{% endif %}</tr>
+      </thead>
+      <tbody>
+        {% for account in accounts %}
+        <tr>
+          <td><a href="{{ url_for('accounting_account_ledger', account_id=account.id) }}"><strong>{{ account.account_code }}</strong></a></td>
+          <td>{{ account.account_name }}{% if account.is_contra %} <span class="muted">备抵</span>{% endif %}</td>
+          <td>{{ account.type_label }}</td>
+          <td>{{ account.section_label }}</td>
+          <td>{{ '借' if account.normal_balance == 'debit' else '贷' }}</td>
+          <td>{{ '启用' if account.is_active else '停用' }}</td>
+          <td>{{ '系统' if account.is_system else '自定义' }}</td>
+          {% if can_edit %}
+          <td><button class="erp-btn" type="button" data-dialog-open="editAccount{{ account.id }}">编辑</button></td>
+          {% endif %}
+        </tr>
+        {% else %}
+        <tr><td colspan="8" class="empty">尚未建立会计科目。</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% if can_edit %}
+{% for account in accounts %}
+<dialog id="editAccount{{ account.id }}" class="modal-dialog">
+  <form method="post" class="form-stack">
+    <input type="hidden" name="action" value="update">
+    <input type="hidden" name="account_id" value="{{ account.id }}">
+    <div class="dialog-header"><h2>编辑 {{ account.account_code }}</h2><button class="erp-btn" type="button" data-dialog-close>关闭</button></div>
+    <div class="form-grid two-columns">
+      <label>科目代码<input name="account_code" value="{{ account.account_code }}" maxlength="4" {% if account.structure_locked %}readonly{% endif %} required></label>
+      <label>科目名称<input name="account_name" value="{{ account.account_name }}" maxlength="160" required></label>
+      <label>类别
+        <select name="account_type" {% if account.structure_locked %}disabled{% endif %}>
+          {% for account_type in account_types %}<option value="{{ account_type }}" {% if account.account_type == account_type %}selected{% endif %}>{{ type_labels[account_type] }}</option>{% endfor %}
+        </select>
+      </label>
+      <label>正常余额
+        <select name="normal_balance" {% if account.structure_locked %}disabled{% endif %}>
+          <option value="debit" {% if account.normal_balance == 'debit' %}selected{% endif %}>借方</option>
+          <option value="credit" {% if account.normal_balance == 'credit' %}selected{% endif %}>贷方</option>
+        </select>
+      </label>
+      <label>备抵科目<input type="checkbox" name="is_contra" value="1" {% if account.is_contra %}checked{% endif %} {% if account.structure_locked %}disabled{% endif %}></label>
+      <label>状态
+        <select name="is_active" {% if account.active_locked %}disabled{% endif %}>
+          <option value="1" {% if account.is_active %}selected{% endif %}>启用</option>
+          <option value="0" {% if not account.is_active %}selected{% endif %}>停用</option>
+        </select>
+      </label>
+    </div>
+    {% if account.structure_locked %}<p class="muted">{% if account.protected %}原始系统科目只允许修改名称，代码、类别和启用状态保持不变。{% elif account.is_system %}标准科目只允许修改名称和启用状态。{% else %}已有凭证或期初记录的科目只允许修改名称和启用状态。{% endif %}</p>{% endif %}
+    {% if account.structure_locked %}
+    <input type="hidden" name="account_type" value="{{ account.account_type }}">
+    <input type="hidden" name="normal_balance" value="{{ account.normal_balance }}">
+    {% if account.is_contra %}<input type="hidden" name="is_contra" value="1">{% endif %}
+    {% endif %}
+    {% if account.active_locked %}<input type="hidden" name="is_active" value="1">{% endif %}
+    <div class="form-actions"><button class="erp-btn primary" type="submit">保存修改</button></div>
+  </form>
+</dialog>
+{% endfor %}
+{% endif %}
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='modal-forms.js', v=app_version) }}"></script>{% endblock %}
