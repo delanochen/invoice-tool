@@ -19,6 +19,11 @@ from pathlib import Path
 
 from flask import Response, abort, flash, g, redirect, render_template, request, send_file, url_for
 
+from invoice_tool.banking.csv_import import (
+    STRUCTURED_TEMPLATE,
+    normalize_bank_transaction_row,
+    parse_bank_transaction_csv,
+)
 from invoice_tool.employee_expenses import funding as expense_funding
 from werkzeug.utils import secure_filename
 
@@ -71,6 +76,14 @@ ASSET_EVENT_LABELS = {
     "created": "建档", "assign": "领用", "return": "归还", "damaged": "损坏",
     "lost": "丢失", "retired": "报废", "updated": "更新",
 }
+
+
+def _last_four(value) -> str:
+    """Keep bank last-4 as text so a leading zero (0519) is not dropped."""
+    text = str(value or "").strip()
+    if text and not re.fullmatch(r"\d{4}", text):
+        raise ValueError("尾号必须是 4 位数字，例如 0519。")
+    return text
 
 
 def _money(value, field="金额") -> Decimal:
@@ -2366,10 +2379,47 @@ def register_employee_finance_routes(app, api):
     def bank_accounts():
         _require(api, "bank_accounts")
         if request.method == "POST":
-            _require(api, "bank_accounts", "create")
+            action = request.form.get("action", "create")
+            _require(api, "bank_accounts", "edit" if action == "update" else "create")
             try:
-                action = request.form.get("action", "create")
-                if action == "import":
+                if action == "update":
+                    account_id = int(request.form.get("account_id", ""))
+                    account = api["db"]().execute(
+                        "select * from bank_accounts where id=?", (account_id,)
+                    ).fetchone()
+                    if not account:
+                        raise ValueError("银行账户不存在。")
+                    name = request.form.get("account_name", "").strip()
+                    if not name:
+                        raise ValueError("账户名称不能为空。")
+                    duplicate = api["db"]().execute(
+                        "select id from bank_accounts where account_name=? and id<>?",
+                        (name, account_id),
+                    ).fetchone()
+                    if duplicate:
+                        raise ValueError("账户名称已存在。")
+                    account_type = request.form.get("account_type", "checking").strip()
+                    if account_type not in {"checking", "savings", "credit"}:
+                        raise ValueError("账户类型无效。")
+                    currency = request.form.get("currency", "USD").strip() or "USD"
+                    movement = api["db"]().execute(
+                        "select count(*) count from bank_transactions where bank_account_id=?",
+                        (account_id,),
+                    ).fetchone()["count"]
+                    if movement and currency != account["currency"]:
+                        raise ValueError("该账户已有银行流水，不能修改币种。")
+                    is_active = 1 if request.form.get("is_active", "1") == "1" else 0
+                    api["db"]().execute(
+                        "update bank_accounts set account_name=?,bank_name=?,account_type=?,currency=?,"
+                        "last_four=?,is_active=?,external_account_id=?,updated_at=? where id=?",
+                        (name, request.form.get("bank_name", "").strip(), account_type, currency,
+                         _last_four(request.form.get("last_four")), is_active,
+                         request.form.get("external_account_id", "").strip() or None,
+                         api["now"](), account_id),
+                    )
+                    api["log_action"]("update", "bank_account", account_id, name, f"尾号 {_last_four(request.form.get('last_four'))}")
+                    message = "银行账户已更新。"
+                elif action == "import":
                     created = skipped = 0
                     for row in _csv_rows(request.files.get("csv_file")):
                         name = _csv_value(row, "account_name", "账户名称")
@@ -2397,7 +2447,7 @@ def register_employee_finance_routes(app, api):
                     cursor = api["db"]().execute(
                         "insert into bank_accounts(account_name,bank_name,account_type,currency,last_four,opening_balance,opening_balance_date,initialized_at,initialized_by,is_active,external_account_id,sync_source,sync_status,created_by,created_at,updated_at) values(?,?,?,?,?,?,?,?,?,1,?,'manual','local',?,?,?)",
                         (name, request.form.get("bank_name", "").strip(), request.form.get("account_type", "checking"),
-                         request.form.get("currency", "USD"), request.form.get("last_four", "").strip(), opening,
+                         request.form.get("currency", "USD"), _last_four(request.form.get("last_four")), opening,
                          opening_date, api["now"]() if opening_date else None, g.user["id"] if opening_date else None,
                          request.form.get("external_account_id", "").strip() or None, g.user["id"], api["now"](), api["now"]()),
                     )
@@ -2440,6 +2490,9 @@ def register_employee_finance_routes(app, api):
         return Response("\ufeff" + content, mimetype="text/csv", headers={"Content-Disposition": "attachment; filename=bank-account-import-template.csv"})
 
     def insert_bank_transaction(account_id, values, source="manual"):
+        values = normalize_bank_transaction_row(values)
+        if not values:
+            raise ValueError("CSV 行没有可导入的数据。")
         amount = _money(values.get("amount"), "流水金额")
         if amount <= 0: raise ValueError("流水金额必须大于零。")
         direction = values.get("direction", "debit").strip().lower()
@@ -2466,8 +2519,11 @@ def register_employee_finance_routes(app, api):
                 account_id = int(request.form.get("bank_account_id", ""))
                 upload = request.files.get("csv_file")
                 if upload and upload.filename:
+                    raw = upload.stream.read()
+                    text = raw.decode("utf-8-sig") if isinstance(raw, bytes) else str(raw)
+                    parsed = parse_bank_transaction_csv(text)
                     count = 0
-                    for row in _csv_rows(upload):
+                    for row in parsed:
                         insert_bank_transaction(account_id, row, "csv"); count += 1
                     message = f"CSV 已处理 {count} 行；重复流水按指纹跳过。"
                 else:
@@ -2487,7 +2543,7 @@ def register_employee_finance_routes(app, api):
     @api["login_required"]
     def bank_transaction_import_template():
         _require(api, "bank_transactions", "create")
-        content = "transaction_date,posted_date,direction,amount,description,reference_number,external_transaction_id\r\n"
+        content = STRUCTURED_TEMPLATE
         return Response("\ufeff" + content, mimetype="text/csv", headers={"Content-Disposition": "attachment; filename=bank-transaction-import-template.csv"})
 
     @app.route("/finance/reconciliation", methods=["GET", "POST"])

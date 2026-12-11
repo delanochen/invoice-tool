@@ -40,6 +40,7 @@ REQUIRED_PRODUCTION_COLUMNS = {
     ('contracts', 'settlement_mode'),
     ('customer_reimbursements', 'gross_amount'),
     ('customer_reimbursements', 'discount_amount'),
+    ('accounts', 'is_contra'),
 }
 WRITER_LOCK = 733252001
 _PROTECTED = re.compile(r"'(?:''|[^'])*'|\"(?:\"\"|[^\"])*\"|--[^\n]*|/\*[\s\S]*?\*/")

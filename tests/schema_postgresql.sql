@@ -417,8 +417,9 @@ CREATE TABLE public.accounts (
     is_system boolean DEFAULT true NOT NULL,
     is_active boolean DEFAULT true NOT NULL,
     created_at text DEFAULT (CURRENT_TIMESTAMP)::text NOT NULL,
+    is_contra boolean DEFAULT false NOT NULL,
     CONSTRAINT accounts_account_type_check CHECK ((account_type = ANY (ARRAY['asset'::text, 'liability'::text, 'equity'::text, 'revenue'::text, 'expense'::text]))),
-    CONSTRAINT accounts_check CHECK ((((account_type = ANY (ARRAY['asset'::text, 'expense'::text])) AND (normal_balance = 'debit'::text)) OR ((account_type = ANY (ARRAY['liability'::text, 'equity'::text, 'revenue'::text])) AND (normal_balance = 'credit'::text)))),
+    CONSTRAINT accounts_check CHECK ((((NOT is_contra) AND ((((account_type = ANY (ARRAY['asset'::text, 'expense'::text])) AND (normal_balance = 'debit'::text)) OR ((account_type = ANY (ARRAY['liability'::text, 'equity'::text, 'revenue'::text])) AND (normal_balance = 'credit'::text))))) OR (is_contra AND ((((account_type = ANY (ARRAY['asset'::text, 'expense'::text])) AND (normal_balance = 'credit'::text)) OR ((account_type = ANY (ARRAY['liability'::text, 'equity'::text, 'revenue'::text])) AND (normal_balance = 'debit'::text))))))),
     CONSTRAINT accounts_currency_check CHECK ((currency = 'USD'::text)),
     CONSTRAINT accounts_normal_balance_check CHECK ((normal_balance = ANY (ARRAY['debit'::text, 'credit'::text])))
 );
