@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% block title %}{% if voucher %}编辑手工凭证{% else %}新建手工凭证{% endif %}{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <a href="{{ url_for('accounting_voucher_detail', voucher_id=voucher.id) if voucher else url_for('accounting_vouchers') }}">← 返回</a>
+    <h1>{% if voucher %}编辑 {{ voucher.voucher_number }}{% else %}新建手工凭证{% endif %}</h1>
+    <p class="muted">至少两行分录。借方合计必须等于贷方合计，同一行不能同时填写借方和贷方，金额不能为负。凭证日期必须落在开放的会计期间。</p>
+  </div>
+</div>
+<section class="card">
+  <form method="post" class="form-stack" id="manual-voucher-form">
+    <div class="form-grid">
+      <label>凭证日期<input type="date" name="voucher_date" required value="{{ request.form.get('voucher_date', voucher.accounting_date if voucher else today) }}"></label>
+      <label>币种
+        <select name="currency">
+          <option value="USD" selected>USD</option>
+        </select>
+      </label>
+      <label>摘要<input name="description" maxlength="500" required value="{{ request.form.get('description', voucher.description if voucher else '') }}" placeholder="例如：业主注资 / 计提折旧"></label>
+    </div>
+    <h2>分录</h2>
+    <div class="table-wrap">
+      <table id="journal-lines">
+        <thead><tr><th>科目</th><th>行摘要</th><th>借方</th><th>贷方</th><th></th></tr></thead>
+        <tbody>
+          {% for line in form_lines %}
+          <tr>
+            <td>
+              <select name="account_id">
+                <option value="">请选择</option>
+                {% for account in accounts %}
+                <option value="{{ account.id }}" {% if line.account_id|string == account.id|string %}selected{% endif %}>{{ account.account_code }} {{ account.account_name }}</option>
+                {% endfor %}
+              </select>
+            </td>
+            <td><input name="line_memo" maxlength="200" value="{{ line.memo }}"></td>
+            <td><input name="debit" inputmode="decimal" value="{{ line.debit }}" placeholder="0.00"></td>
+            <td><input name="credit" inputmode="decimal" value="{{ line.credit }}" placeholder="0.00"></td>
+            <td><button class="erp-btn" type="button" data-remove-line>移除</button></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div class="form-actions">
+      <button class="erp-btn" type="button" id="add-journal-line">添加分录行</button>
+      <button class="erp-btn" type="submit" name="action" value="save">保存草稿</button>
+      <button class="erp-btn primary" type="submit" name="action" value="post">保存并过账</button>
+    </div>
+  </form>
+</section>
+<template id="journal-line-template">
+  <tr>
+    <td>
+      <select name="account_id">
+        <option value="">请选择</option>
+        {% for account in accounts %}<option value="{{ account.id }}">{{ account.account_code }} {{ account.account_name }}</option>{% endfor %}
+      </select>
+    </td>
+    <td><input name="line_memo" maxlength="200"></td>
+    <td><input name="debit" inputmode="decimal" placeholder="0.00"></td>
+    <td><input name="credit" inputmode="decimal" placeholder="0.00"></td>
+    <td><button class="erp-btn" type="button" data-remove-line>移除</button></td>
+  </tr>
+</template>
+{% endblock %}
+{% block scripts %}
+<script>
+(function () {
+  var table = document.getElementById("journal-lines");
+  var template = document.getElementById("journal-line-template");
+  document.getElementById("add-journal-line").addEventListener("click", function () {
+    table.querySelector("tbody").appendChild(template.content.cloneNode(true));
+  });
+  table.addEventListener("click", function (event) {
+    var button = event.target.closest("[data-remove-line]");
+    if (!button) return;
+    var rows = table.querySelectorAll("tbody tr");
+    if (rows.length <= 2) return;
+    button.closest("tr").remove();
+  });
+})();
+</script>
+{% endblock %}

@@ -44,7 +44,36 @@ from invoice_tool.payroll.tax import (
     EXPENSE_CLASSIFICATION_CURRENT,
     EXPENSE_CLASSIFICATION_LEGACY_BACKFILL,
 )
-from invoice_tool.accounting import EventKey, PostingError, PostingService
+from invoice_tool.accounting import (
+    BankClassificationService,
+    EventKey,
+    ManualJournalError,
+    PostingError,
+    PostingService,
+    list_postable_accounts,
+)
+
+
+def _optional_gl_account_id(api, raw):
+    text = str(raw or "").strip()
+    if not text:
+        return None
+    try:
+        account_id = int(text)
+    except ValueError as error:
+        raise ValueError("总账科目无效。") from error
+    row = api["db"]().execute(
+        "select id from accounts where id=? and is_active=true", (account_id,)
+    ).fetchone()
+    if not row:
+        raise ValueError("总账科目不存在或已停用。")
+    return account_id
+
+
+def _bank_transaction_is_open(tx):
+    return not (
+        tx["matched_payment_order_id"] or tx["matched_batch_id"] or tx["matched_voucher_id"]
+    )
 from invoice_tool.service_reports import mileage_waivers as _mileage_waivers
 
 
@@ -116,6 +145,8 @@ def _unmatch_bank_transaction(api, transaction_id, actor_id):
         raise ValueError("银行流水不存在。")
     payment_id = tx["matched_payment_order_id"]
     batch_id = tx["matched_batch_id"]
+    if tx["matched_voucher_id"] and not payment_id and not batch_id:
+        raise ValueError("该流水已通过会计凭证入账，请在凭证上冲销。")
     if bool(payment_id) == bool(batch_id):
         raise ValueError("银行流水没有唯一有效的匹配目标。")
     timestamp = api["now"]()
@@ -2368,7 +2399,11 @@ def register_employee_finance_routes(app, api):
             """select a.*,coalesce(sum(case when t.direction='credit' then t.amount else -t.amount end),0) movement
             from bank_accounts a left join bank_transactions t on t.bank_account_id=a.id group by a.id order by a.account_name"""
         ).fetchall()
-        unreconciled = api["db"]().execute("select count(*) count,coalesce(sum(amount),0) total from bank_transactions where matched_payment_order_id is null").fetchone()
+        unreconciled = api["db"]().execute(
+            "select count(*) count,coalesce(sum(amount),0) total from bank_transactions "
+            "where matched_payment_order_id is null and matched_batch_id is null "
+            "and matched_voucher_id is null"
+        ).fetchone()
         advances = _advance_balances(api)
         return render_template("finance_overview.html", payment_summary=payment_summary, account_summary=account_summary,
                                unreconciled=unreconciled, advance_total=sum(Decimal(str(r["remaining_amount"])) for r in advances),
@@ -2411,10 +2446,11 @@ def register_employee_finance_routes(app, api):
                     is_active = 1 if request.form.get("is_active", "1") == "1" else 0
                     api["db"]().execute(
                         "update bank_accounts set account_name=?,bank_name=?,account_type=?,currency=?,"
-                        "last_four=?,is_active=?,external_account_id=?,updated_at=? where id=?",
+                        "last_four=?,is_active=?,external_account_id=?,gl_account_id=?,updated_at=? where id=?",
                         (name, request.form.get("bank_name", "").strip(), account_type, currency,
                          _last_four(request.form.get("last_four")), is_active,
                          request.form.get("external_account_id", "").strip() or None,
+                         _optional_gl_account_id(api, request.form.get("gl_account_id")),
                          api["now"](), account_id),
                     )
                     api["log_action"]("update", "bank_account", account_id, name, f"尾号 {_last_four(request.form.get('last_four'))}")
@@ -2445,11 +2481,13 @@ def register_employee_finance_routes(app, api):
                     opening = _money(request.form.get("opening_balance"), "期初余额")
                     opening_date = request.form.get("opening_balance_date", "").strip() or None
                     cursor = api["db"]().execute(
-                        "insert into bank_accounts(account_name,bank_name,account_type,currency,last_four,opening_balance,opening_balance_date,initialized_at,initialized_by,is_active,external_account_id,sync_source,sync_status,created_by,created_at,updated_at) values(?,?,?,?,?,?,?,?,?,1,?,'manual','local',?,?,?)",
+                        "insert into bank_accounts(account_name,bank_name,account_type,currency,last_four,opening_balance,opening_balance_date,initialized_at,initialized_by,is_active,external_account_id,gl_account_id,sync_source,sync_status,created_by,created_at,updated_at) values(?,?,?,?,?,?,?,?,?,1,?,?,'manual','local',?,?,?)",
                         (name, request.form.get("bank_name", "").strip(), request.form.get("account_type", "checking"),
                          request.form.get("currency", "USD"), _last_four(request.form.get("last_four")), opening,
                          opening_date, api["now"]() if opening_date else None, g.user["id"] if opening_date else None,
-                         request.form.get("external_account_id", "").strip() or None, g.user["id"], api["now"](), api["now"]()),
+                         request.form.get("external_account_id", "").strip() or None,
+                         _optional_gl_account_id(api, request.form.get("gl_account_id")),
+                         g.user["id"], api["now"](), api["now"]()),
                     )
                     api["log_action"]("create", "bank_account", cursor.lastrowid, name, request.form.get("bank_name", "").strip())
                     message = "银行账户已创建。"
@@ -2457,8 +2495,15 @@ def register_employee_finance_routes(app, api):
             except (ValueError, TypeError) as error:
                 api["db"]().rollback(); flash(str(error), "error")
             return redirect(url_for("bank_accounts"))
-        rows = api["db"]().execute("select * from bank_accounts order by is_active desc,account_name").fetchall()
-        return render_template("bank_accounts.html", rows=rows)
+        rows = api["db"]().execute(
+            "select b.*, g.account_code as gl_account_code, g.account_name as gl_account_name "
+            "from bank_accounts b left join accounts g on g.id=b.gl_account_id "
+            "order by b.is_active desc, b.account_name"
+        ).fetchall()
+        return render_template(
+            "bank_accounts.html", rows=rows,
+            gl_accounts=list_postable_accounts(api["db"]()),
+        )
 
     @app.post("/finance/bank-accounts/<int:account_id>/initialize")
     @api["login_required"]
@@ -2534,10 +2579,76 @@ def register_employee_finance_routes(app, api):
                 api["db"]().rollback(); flash(str(error), "error")
             return redirect(url_for("bank_transactions"))
         rows = api["db"]().execute(
-            "select t.*,a.account_name,p.payment_number from bank_transactions t join bank_accounts a on a.id=t.bank_account_id left join employee_payment_orders p on p.id=t.matched_payment_order_id order by t.transaction_date desc,t.id desc"
+            "select t.*,a.account_name,p.payment_number,b.batch_number,v.voucher_number "
+            "from bank_transactions t join bank_accounts a on a.id=t.bank_account_id "
+            "left join employee_payment_orders p on p.id=t.matched_payment_order_id "
+            "left join employee_payment_batches b on b.id=t.matched_batch_id "
+            "left join vouchers v on v.id=t.matched_voucher_id "
+            "order by t.transaction_date desc,t.id desc"
         ).fetchall()
         accounts = api["db"]().execute("select * from bank_accounts where is_active=1 order by account_name").fetchall()
-        return render_template("bank_transactions.html", rows=rows, accounts=accounts)
+        can_classify = api["has_action_permission"]("accounting_vouchers", "post")
+        return render_template(
+            "bank_transactions.html", rows=rows, accounts=accounts,
+            can_classify=can_classify,
+        )
+
+    @app.route("/finance/bank-transactions/classify", methods=["GET", "POST"])
+    @api["login_required"]
+    def bank_transaction_classify():
+        _require(api, "bank_transactions")
+        if not api["has_action_permission"]("accounting_vouchers", "post"):
+            abort(403)
+        raw_ids = request.form.getlist("ids") if request.method == "POST" else request.args.getlist("ids")
+        if request.method == "GET" and not raw_ids:
+            single = request.args.get("ids", "").strip()
+            if single:
+                raw_ids = [single]
+        service = BankClassificationService(api["db"]())
+        if request.method == "POST":
+            try:
+                results = service.classify(
+                    raw_ids,
+                    offset_account_id=request.form.get("offset_account_id", ""),
+                    memo=request.form.get("memo", ""),
+                    actor_id=g.user["id"],
+                )
+                api["log_action"](
+                    "post", "bank_transaction",
+                    results[0]["transaction_id"] if results else 0,
+                    f"{len(results)} 笔流水",
+                    "银行流水生成会计凭证",
+                )
+                api["db"]().commit()
+                flash(f"已过账 {len(results)} 张凭证，对应流水已标记为已匹配。", "success")
+                if len(results) == 1:
+                    return redirect(url_for(
+                        "accounting_voucher_detail", voucher_id=results[0]["voucher_id"],
+                    ))
+                return redirect(url_for("bank_transactions"))
+            except (ManualJournalError, PostingError, ValueError, TypeError) as error:
+                api["db"]().rollback()
+                flash(str(error), "error")
+        try:
+            preview = service.preview(
+                raw_ids, offset_account_id=request.form.get("offset_account_id") or None,
+            )
+        except ManualJournalError as error:
+            preview = []
+            flash(str(error), "error")
+        if request.method == "GET" and not preview:
+            flash("请从银行流水中选择未匹配的记录。", "error")
+            return redirect(url_for("bank_transactions"))
+        memo = request.form.get("memo", "")
+        if request.method == "GET" and len(preview) == 1:
+            memo = preview[0]["description"]
+        return render_template(
+            "bank_transaction_classify.html",
+            preview=preview,
+            accounts=list_postable_accounts(api["db"]()),
+            memo=memo,
+            offset_account_id=request.form.get("offset_account_id", ""),
+        )
 
     @app.get("/finance/bank-transactions/import-template")
     @api["login_required"]
@@ -2558,7 +2669,7 @@ def register_employee_finance_routes(app, api):
                 accounting_enabled = posting.require_posting_ready()
                 transaction_id = int(request.form.get("transaction_id", ""))
                 tx = api["db"]().execute("select * from bank_transactions where id=?", (transaction_id,)).fetchone()
-                if not tx or tx["matched_payment_order_id"] or tx["matched_batch_id"]:
+                if not tx or tx["matched_payment_order_id"] or tx["matched_batch_id"] or tx["matched_voucher_id"]:
                     raise ValueError("银行流水不存在或已匹配。")
                 raw_batch = request.form.get("batch_id", "")
                 # 批次级对账：一张支票在流水里是一笔支出，整批核销，
@@ -2629,14 +2740,25 @@ def register_employee_finance_routes(app, api):
             except (ValueError, TypeError, PostingError) as error:
                 api["db"]().rollback(); flash(str(error), "error")
             return redirect(url_for("bank_reconciliation"))
-        transactions = api["db"]().execute("select t.*,a.account_name from bank_transactions t join bank_accounts a on a.id=t.bank_account_id where t.matched_payment_order_id is null and t.matched_batch_id is null and t.direction='debit' order by t.transaction_date desc").fetchall()
+        transactions = api["db"]().execute(
+            "select t.*,a.account_name from bank_transactions t join bank_accounts a on a.id=t.bank_account_id "
+            "where t.matched_payment_order_id is null and t.matched_batch_id is null "
+            "and t.matched_voucher_id is null and t.direction='debit' order by t.transaction_date desc"
+        ).fetchall()
+        classifiable = api["db"]().execute(
+            "select t.*,a.account_name from bank_transactions t join bank_accounts a on a.id=t.bank_account_id "
+            "where t.matched_payment_order_id is null and t.matched_batch_id is null "
+            "and t.matched_voucher_id is null order by t.transaction_date desc,t.id desc"
+        ).fetchall()
         matched_transactions = api["db"]().execute(
-            """select t.*,a.account_name,p.payment_number,b.batch_number
+            """select t.*,a.account_name,p.payment_number,b.batch_number,v.voucher_number
                from bank_transactions t join bank_accounts a on a.id=t.bank_account_id
                left join employee_payment_orders p on p.id=t.matched_payment_order_id
                left join employee_payment_batches b on b.id=t.matched_batch_id
+               left join vouchers v on v.id=t.matched_voucher_id
                where t.matched_payment_order_id is not null or t.matched_batch_id is not null
-               order by t.matched_at desc,t.id desc"""
+                  or t.matched_voucher_id is not null
+               order by t.matched_at desc nulls last,t.id desc"""
         ).fetchall()
         payments = api["db"]().execute("select p.*,u.name employee_name from employee_payment_orders p join users u on u.id=p.employee_id where p.status='paid' order by p.paid_at desc").fetchall()
         batches = api["db"]().execute(
@@ -2644,9 +2766,13 @@ def register_employee_finance_routes(app, api):
             join users u on u.id=b.employee_id left join bank_accounts a on a.id=b.bank_account_id
             where b.status='issued' order by b.issued_at desc,b.id desc"""
         ).fetchall()
-        return render_template("bank_reconciliation.html", transactions=transactions, payments=payments,
-                               matched_transactions=matched_transactions, batches=batches,
-                               method_labels=PAYMENT_METHOD_LABELS)
+        return render_template(
+            "bank_reconciliation.html", transactions=transactions, payments=payments,
+            matched_transactions=matched_transactions, batches=batches,
+            classifiable=classifiable,
+            can_classify=api["has_action_permission"]("accounting_vouchers", "post"),
+            method_labels=PAYMENT_METHOD_LABELS,
+        )
 
     @app.post("/finance/reconciliation/<int:transaction_id>/unmatch")
     @api["login_required"]

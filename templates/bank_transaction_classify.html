@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}银行流水生成凭证{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <a href="{{ url_for('bank_transactions') }}">← 返回银行流水</a>
+    <h1>银行流水快捷生成凭证</h1>
+    <p class="muted">收入记入银行科目借方、对方科目贷方；支出记入对方科目借方、银行科目贷方。提交后立即过账，并把流水标成已匹配。</p>
+  </div>
+</div>
+<section class="card table-card">
+  <div class="table-wrap"><table>
+    <thead><tr><th>日期</th><th>账户</th><th>方向</th><th>金额</th><th>银行科目</th><th>银行方向</th><th>对方方向</th><th>说明</th></tr></thead>
+    <tbody>
+      {% for row in preview %}
+      <tr>
+        <td>{{ row.transaction_date }}</td>
+        <td>{{ row.bank_account_name }}</td>
+        <td>{{ row.direction_label }}</td>
+        <td class="money">{{ row.amount|money }}</td>
+        <td>{{ row.bank_gl_code }} {{ row.bank_gl_name }}</td>
+        <td>{{ '借' if row.bank_side == 'debit' else '贷' }}</td>
+        <td>{{ '借' if row.offset_side == 'debit' else '贷' }}</td>
+        <td>{{ row.description or '—' }}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="8" class="empty">没有可生成凭证的流水</td></tr>
+      {% endfor %}
+    </tbody>
+  </table></div>
+</section>
+{% if preview %}
+<section class="card">
+  <form method="post" class="form-grid">
+    {% for row in preview %}<input type="hidden" name="ids" value="{{ row.id }}">{% endfor %}
+    <label>对方科目
+      <select name="offset_account_id" required>
+        <option value="">请选择</option>
+        {% for account in accounts %}
+        <option value="{{ account.id }}" {% if offset_account_id|string == account.id|string %}selected{% endif %}>{{ account.account_code }} {{ account.account_name }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>摘要<input name="memo" maxlength="200" value="{{ memo }}" placeholder="留空则使用各笔流水的说明"></label>
+    <div class="form-actions">
+      <button class="erp-btn primary" type="submit">生成并过账</button>
+      <a class="erp-btn" href="{{ url_for('bank_transactions') }}">取消</a>
+    </div>
+  </form>
+</section>
+{% endif %}
+{% endblock %}

@@ -114,8 +114,10 @@ class AccountingPeriodService:
             "and status in ('posted','reversed') and posted_at is null", bounds,
         ).fetchone()[0])
         draft_openings = int(self.connection.execute(
-            "select count(*) from accounting_opening_cutover "
-            "where cutover_date between ? and ? and status='draft'", bounds,
+            "select count(*) from accounting_opening_cutover c "
+            "where c.cutover_date between ? and ? and c.status='draft' "
+            "and exists (select 1 from accounting_opening_lines l "
+            "where l.cutover_id=c.id)", bounds,
         ).fetchone()[0])
         return PeriodCloseCheck(
             int(period_id), draft_vouchers, unbalanced_vouchers,

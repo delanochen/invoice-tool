@@ -873,6 +873,7 @@ CREATE TABLE public.bank_accounts (
     opening_balance_date text,
     initialized_at text,
     initialized_by bigint,
+    gl_account_id bigint,
     CONSTRAINT bank_accounts_is_active_check CHECK ((is_active = ANY (ARRAY[0, 1])))
 );
 
@@ -915,6 +916,7 @@ CREATE TABLE public.bank_transactions (
     created_by bigint,
     created_at text NOT NULL,
     matched_batch_id bigint,
+    matched_voucher_id bigint,
     CONSTRAINT bank_transactions_amount_check CHECK ((amount > (0)::numeric)),
     CONSTRAINT bank_transactions_direction_check CHECK ((direction = ANY (ARRAY['debit'::text, 'credit'::text])))
 );
@@ -4705,6 +4707,14 @@ ALTER TABLE ONLY public.bank_transactions
 
 
 --
+-- Name: bank_transactions bank_transactions_matched_voucher_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.bank_transactions
+    ADD CONSTRAINT bank_transactions_matched_voucher_id_key UNIQUE (matched_voucher_id);
+
+
+--
 -- Name: bank_transactions bank_transactions_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -7147,6 +7157,14 @@ ALTER TABLE ONLY public.bank_accounts
 
 
 --
+-- Name: bank_accounts bank_accounts_gl_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.bank_accounts
+    ADD CONSTRAINT bank_accounts_gl_account_id_fkey FOREIGN KEY (gl_account_id) REFERENCES public.accounts(id);
+
+
+--
 -- Name: bank_transactions bank_transactions_bank_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -7184,6 +7202,14 @@ ALTER TABLE ONLY public.bank_transactions
 
 ALTER TABLE ONLY public.bank_transactions
     ADD CONSTRAINT bank_transactions_matched_payment_order_id_fkey FOREIGN KEY (matched_payment_order_id) REFERENCES public.employee_payment_orders(id);
+
+
+--
+-- Name: bank_transactions bank_transactions_matched_voucher_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.bank_transactions
+    ADD CONSTRAINT bank_transactions_matched_voucher_id_fkey FOREIGN KEY (matched_voucher_id) REFERENCES public.vouchers(id);
 
 
 --

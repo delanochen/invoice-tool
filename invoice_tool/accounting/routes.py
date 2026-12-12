@@ -8,6 +8,14 @@ from .prepayments import CustomerPrepaymentService, PrepaymentApplicationError
 from .periods import AccountingPeriodService, PeriodStateError
 from .invoices import InvoiceRecognitionError, InvoiceRecognitionService
 from .openings import OpeningBalanceError, OpeningBalanceService, REASON_CODES
+from .manual import (
+    MANUAL_VOUCHER_TYPE,
+    ManualJournalError,
+    ManualJournalService,
+    lines_from_form,
+    list_postable_accounts,
+)
+from .posting import AccountingDisabled, PostingError
 from .chart import (
     ACCOUNT_TYPES,
     ChartAccountError,
@@ -27,6 +35,44 @@ from .receipts import (
     ReceiptAllocation,
     ReceiptError,
 )
+
+
+def _voucher_type_labels():
+    return {
+        "manual.journal": "手工凭证",
+        "bank.classified": "银行流水",
+        "manual.journal.reversed": "手工冲销",
+        "bank.classified.reversed": "银行流水冲销",
+    }
+
+
+def _submitted_lines():
+    account_ids = request.form.getlist("account_id")
+    memos = request.form.getlist("line_memo")
+    debits = request.form.getlist("debit")
+    credits = request.form.getlist("credit")
+    count = max(len(account_ids), len(memos), len(debits), len(credits), 0)
+    lines = []
+    for index in range(count):
+        account_id = account_ids[index].strip() if index < len(account_ids) else ""
+        memo = memos[index].strip() if index < len(memos) else ""
+        debit = debits[index].strip() if index < len(debits) else ""
+        credit = credits[index].strip() if index < len(credits) else ""
+        if not any((account_id, memo, debit, credit)):
+            continue
+        lines.append({
+            "account_id": account_id, "memo": memo, "debit": debit, "credit": credit,
+        })
+    return lines
+
+
+def _manual_draft(api, voucher_id):
+    voucher = api["db"]().execute(
+        "select * from vouchers where id=?", (voucher_id,),
+    ).fetchone()
+    if not voucher or voucher["voucher_type"] != MANUAL_VOUCHER_TYPE or voucher["status"] != "draft":
+        abort(404)
+    return voucher
 
 
 def register_accounting_routes(app, api):
@@ -80,6 +126,8 @@ def register_accounting_routes(app, api):
             "accounting_vouchers.html", rows=rows, voucher_types=types,
             filters={"status": status, "event_type": event_type,
                      "date_from": date_from, "date_to": date_to},
+            can_create=api["has_action_permission"]("accounting_vouchers", "create"),
+            type_labels=_voucher_type_labels(),
         )
 
     @app.get("/finance/accounting/vouchers/<int:voucher_id>")
@@ -115,10 +163,171 @@ def register_accounting_routes(app, api):
             "left join users u on u.id=a.actor_id where a.voucher_id=? "
             "order by a.id desc", (voucher_id,),
         ).fetchall()
+        reversals = api["db"]().execute(
+            "select id,voucher_number,status from vouchers where reversal_of=? order by id",
+            (voucher_id,),
+        ).fetchall()
+        can_edit = api["has_action_permission"]("accounting_vouchers", "edit")
+        can_post = api["has_action_permission"]("accounting_vouchers", "post")
+        can_delete = api["has_action_permission"]("accounting_vouchers", "delete")
         return render_template(
             "accounting_voucher_detail.html", voucher=voucher, entries=entries,
             sources=sources, settlements=settlements, audits=audits,
+            reversals=reversals, type_labels=_voucher_type_labels(),
+            can_edit=can_edit and voucher["status"] == "draft"
+            and voucher["voucher_type"] == MANUAL_VOUCHER_TYPE,
+            can_post=can_post and voucher["status"] == "draft"
+            and voucher["voucher_type"] == MANUAL_VOUCHER_TYPE,
+            can_discard=can_delete and voucher["status"] == "draft"
+            and voucher["voucher_type"] == MANUAL_VOUCHER_TYPE,
+            can_reverse=can_post and voucher["status"] == "posted"
+            and voucher["voucher_type"] in {"manual.journal", "bank.classified"},
+            today=api["app_today"]().isoformat(),
         )
+
+    def _render_voucher_form(voucher=None, form_lines=None, error_lines=None):
+        accounts = list_postable_accounts(api["db"]())
+        if error_lines is None:
+            error_lines = form_lines
+        if error_lines is None and voucher is not None:
+            error_lines = [
+                {"account_id": row["account_id"], "memo": row["memo"] or "",
+                 "debit": row["debit"] or "", "credit": row["credit"] or ""}
+                for row in api["db"]().execute(
+                    "select account_id,memo,debit,credit from voucher_entries "
+                    "where voucher_id=? order by line_no", (voucher["id"],),
+                ).fetchall()
+            ]
+        if not error_lines:
+            error_lines = [
+                {"account_id": "", "memo": "", "debit": "", "credit": ""},
+                {"account_id": "", "memo": "", "debit": "", "credit": ""},
+            ]
+        return render_template(
+            "accounting_voucher_form.html",
+            voucher=voucher,
+            form_lines=error_lines,
+            accounts=accounts,
+            today=api["app_today"]().isoformat(),
+        )
+
+    @app.route("/finance/accounting/vouchers/new", methods=["GET", "POST"])
+    @login_required
+    def accounting_voucher_new():
+        if not api["has_action_permission"]("accounting_vouchers", "create"):
+            abort(403)
+        service = ManualJournalService(api["db"]())
+        if request.method == "POST":
+            action = request.form.get("action", "save")
+            if action == "post" and not api["has_action_permission"]("accounting_vouchers", "post"):
+                abort(403)
+            try:
+                voucher_id = service.create_draft(
+                    accounting_date=request.form.get("voucher_date", ""),
+                    description=request.form.get("description", ""),
+                    lines=lines_from_form(request.form),
+                    actor_id=api["g"].user["id"],
+                    currency=request.form.get("currency", "USD"),
+                )
+                if action == "post":
+                    service.post(voucher_id, actor_id=api["g"].user["id"])
+                    message = "手工凭证已过账。"
+                else:
+                    message = "手工凭证草稿已保存。"
+                api["db"]().commit()
+                flash(message, "success")
+                return redirect(url_for("accounting_voucher_detail", voucher_id=voucher_id))
+            except (ManualJournalError, PostingError, AccountingDisabled, ValueError) as error:
+                api["db"]().rollback()
+                flash(str(error), "error")
+                return _render_voucher_form(error_lines=_submitted_lines())
+        return _render_voucher_form()
+
+    @app.route("/finance/accounting/vouchers/<int:voucher_id>/edit", methods=["GET", "POST"])
+    @login_required
+    def accounting_voucher_edit(voucher_id):
+        if not api["has_action_permission"]("accounting_vouchers", "edit"):
+            abort(403)
+        voucher = _manual_draft(api, voucher_id)
+        service = ManualJournalService(api["db"]())
+        if request.method == "POST":
+            action = request.form.get("action", "save")
+            if action == "post" and not api["has_action_permission"]("accounting_vouchers", "post"):
+                abort(403)
+            try:
+                service.update_draft(
+                    voucher_id,
+                    accounting_date=request.form.get("voucher_date", ""),
+                    description=request.form.get("description", ""),
+                    lines=lines_from_form(request.form),
+                    actor_id=api["g"].user["id"],
+                    currency=request.form.get("currency", "USD"),
+                )
+                if action == "post":
+                    service.post(voucher_id, actor_id=api["g"].user["id"])
+                    message = "手工凭证已过账。"
+                else:
+                    message = "手工凭证草稿已更新。"
+                api["db"]().commit()
+                flash(message, "success")
+                return redirect(url_for("accounting_voucher_detail", voucher_id=voucher_id))
+            except (ManualJournalError, PostingError, AccountingDisabled, ValueError) as error:
+                api["db"]().rollback()
+                flash(str(error), "error")
+                voucher = _manual_draft(api, voucher_id)
+                return _render_voucher_form(voucher=voucher, error_lines=_submitted_lines())
+        return _render_voucher_form(voucher=voucher)
+
+    @app.post("/finance/accounting/vouchers/<int:voucher_id>/post")
+    @login_required
+    def accounting_voucher_post(voucher_id):
+        if not api["has_action_permission"]("accounting_vouchers", "post"):
+            abort(403)
+        try:
+            ManualJournalService(api["db"]()).post(voucher_id, actor_id=api["g"].user["id"])
+            api["db"]().commit()
+            flash("手工凭证已过账。", "success")
+        except (ManualJournalError, PostingError, AccountingDisabled, ValueError) as error:
+            api["db"]().rollback()
+            flash(str(error), "error")
+        return redirect(url_for("accounting_voucher_detail", voucher_id=voucher_id))
+
+    @app.post("/finance/accounting/vouchers/<int:voucher_id>/reverse")
+    @login_required
+    def accounting_voucher_reverse(voucher_id):
+        if not api["has_action_permission"]("accounting_vouchers", "post"):
+            abort(403)
+        try:
+            result = ManualJournalService(api["db"]()).reverse(
+                voucher_id,
+                accounting_date=request.form.get("accounting_date", ""),
+                reason_code=request.form.get("reason_code", ""),
+                actor_id=api["g"].user["id"],
+            )
+            api["db"]().commit()
+            flash("已生成冲销凭证，原凭证保留在审计轨迹中。", "success")
+            return redirect(url_for("accounting_voucher_detail", voucher_id=result.voucher_id))
+        except (ManualJournalError, PostingError, AccountingDisabled, ValueError) as error:
+            api["db"]().rollback()
+            flash(str(error), "error")
+            return redirect(url_for("accounting_voucher_detail", voucher_id=voucher_id))
+
+    @app.post("/finance/accounting/vouchers/<int:voucher_id>/discard")
+    @login_required
+    def accounting_voucher_discard(voucher_id):
+        if not api["has_action_permission"]("accounting_vouchers", "delete"):
+            abort(403)
+        try:
+            ManualJournalService(api["db"]()).discard_draft(
+                voucher_id, actor_id=api["g"].user["id"],
+            )
+            api["db"]().commit()
+            flash("手工凭证草稿已作废。", "success")
+            return redirect(url_for("accounting_vouchers"))
+        except (ManualJournalError, PostingError, ValueError) as error:
+            api["db"]().rollback()
+            flash(str(error), "error")
+            return redirect(url_for("accounting_voucher_detail", voucher_id=voucher_id))
 
     @app.route("/finance/accounting/receipts", methods=["GET", "POST"])
     @login_required
@@ -336,6 +545,12 @@ def register_accounting_routes(app, api):
                     cutover_id = int(request.form.get("cutover_id", ""))
                     service.post(cutover_id, actor_id=api["g"].user["id"])
                     message = "期初余额已过账，后续不可修改。"
+                elif action == "discard":
+                    cutover_id = int(request.form.get("cutover_id", ""))
+                    service.discard_empty(cutover_id)
+                    api["db"]().commit()
+                    flash("没有明细的期初草稿已丢弃。", "success")
+                    return redirect(url_for("accounting_opening_balances"))
                 else:
                     raise ValueError("unknown opening action")
                 api["db"]().commit()
