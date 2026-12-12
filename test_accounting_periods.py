@@ -131,14 +131,32 @@ class AccountingPeriodServiceTest(unittest.TestCase):
 
     def test_close_is_blocked_by_unposted_opening_cutover(self):
         period_id = self.periods.create_month("2026-10-01", actor_id=self.actor_id)
-        self.db.execute(
+        cutover_id = self.db.execute(
             "insert into accounting_opening_cutover(cutover_date,created_by) values(?,?)",
             ("2026-10-01", self.actor_id),
+        ).lastrowid
+        account_id = self.db.execute(
+            "select id from accounts where account_code='1000'"
+        ).fetchone()[0]
+        self.db.execute(
+            "insert into accounting_opening_lines(cutover_id,origin_type,origin_id,"
+            "account_id,amount,reason_code) values(?,?,?,?,?,?)",
+            (cutover_id, "bank_account", 1, account_id, "10.00", "post_cutover_new"),
         )
         check = self.periods.close_check(period_id)
         self.assertEqual(check.draft_openings, 1)
         with self.assertRaisesRegex(PeriodStateError, "draft opening"):
             self.periods.close(period_id, actor_id=self.actor_id)
+
+    def test_empty_draft_opening_cutover_does_not_block_close(self):
+        period_id = self.periods.create_month("2026-05-01", actor_id=self.actor_id)
+        self.db.execute(
+            "insert into accounting_opening_cutover(cutover_date,created_by) values(?,?)",
+            ("2026-05-26", self.actor_id),
+        )
+        check = self.periods.close_check(period_id)
+        self.assertEqual(check.draft_openings, 0)
+        self.assertTrue(check.ready)
 
     def test_close_check_is_ready_after_balanced_posting(self):
         period_id = self.periods.create_month("2026-10-01", actor_id=self.actor_id)

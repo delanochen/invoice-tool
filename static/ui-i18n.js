@@ -3056,7 +3056,24 @@
     "附件清单": ["Attachment list", "Bijlagenlijst", "Anhangsliste", "Lista de archivos adjuntos"],
     "明细行数": ["Line items", "Aantal regels", "Positionen", "Partidas"],
     "应收合计": ["Amount due", "Te ontvangen", "Forderungsbetrag", "Importe adeudado"],
-    "列设置": ["Column settings", "Kolominstellingen", "Spalteneinstellungen", "Configuración de columnas"]
+    "列设置": ["Column settings", "Kolominstellingen", "Spalteneinstellungen", "Configuración de columnas"],
+    "新建手工凭证": ["New manual voucher", "Nieuwe handmatige boeking", "Neue manuelle Buchung", "Nuevo comprobante manual"],
+    "编辑草稿": ["Edit draft", "Concept bewerken", "Entwurf bearbeiten", "Editar borrador"],
+    "保存草稿": ["Save draft", "Concept opslaan", "Entwurf speichern", "Guardar borrador"],
+    "保存并过账": ["Save and post", "Opslaan en boeken", "Speichern und buchen", "Guardar y contabilizar"],
+    "过账": ["Post", "Boeken", "Buchen", "Contabilizar"],
+    "作废草稿": ["Discard draft", "Concept verwijderen", "Entwurf verwerfen", "Descartar borrador"],
+    "确认冲销": ["Post reversal", "Tegenboeking", "Storno buchen", "Contabilizar reverso"],
+    "冲销": ["Reverse", "Tegenboeken", "Stornieren", "Reversar"],
+    "生成凭证": ["Create voucher", "Boeking maken", "Beleg erzeugen", "Crear comprobante"],
+    "为所选流水生成凭证": ["Create vouchers for selected", "Boekingen voor selectie", "Belege für Auswahl", "Crear comprobantes de la selección"],
+    "生成并过账": ["Create and post", "Maken en boeken", "Erzeugen und buchen", "Crear y contabilizar"],
+    "银行流水快捷生成凭证": ["Bank transaction voucher", "Bankboeking", "Bankbeleg", "Comprobante de movimiento bancario"],
+    "对方科目": ["Offset account", "Tegenrekening", "Gegenkonto", "Cuenta de contrapartida"],
+    "总账科目": ["GL account", "Grootboekrekening", "Sachkonto", "Cuenta de mayor"],
+    "丢弃空草稿": ["Discard empty draft", "Leeg concept verwijderen", "Leeren Entwurf verwerfen", "Descartar borrador vacío"],
+    "凭证日期": ["Voucher date", "Boekingsdatum", "Belegdatum", "Fecha del comprobante"],
+    "手工凭证": ["Manual voucher", "Handmatige boeking", "Manuelle Buchung", "Comprobante manual"]
   };
   [en, nl, de, es].forEach((dictionary, index) => {
     Object.entries(reviewedTerms).forEach(([key, values]) => { dictionary[key] = values[index]; });

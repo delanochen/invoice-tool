@@ -102,6 +102,30 @@ class OpeningBalanceService:
             raise OpeningBalanceError("only a draft opening line can be removed")
         self.connection.execute("delete from accounting_opening_lines where id=?", (line_id,))
 
+    def discard_empty(self, cutover_id):
+        """Delete a draft cutover that has no lines.
+
+        An empty draft is not a real opening balance. Leaving it in place used
+        to block the month close with "draft opening cutover(s)".
+        """
+        self.connection.execute("BEGIN IMMEDIATE")
+        cutover = self.connection.execute(
+            "select status from accounting_opening_cutover where id=? for update",
+            (cutover_id,),
+        ).fetchone()
+        if not cutover or cutover["status"] != "draft":
+            raise OpeningBalanceError("only an empty draft cutover can be discarded")
+        line_count = int(self.connection.execute(
+            "select count(*) from accounting_opening_lines where cutover_id=?",
+            (cutover_id,),
+        ).fetchone()[0])
+        if line_count:
+            raise OpeningBalanceError("only an empty draft cutover can be discarded")
+        self.connection.execute(
+            "delete from accounting_opening_cutover where id=? and status='draft'",
+            (cutover_id,),
+        )
+
     def post(self, cutover_id, *, actor_id):
         if not actor_id:
             raise ValueError("actor_id is required")

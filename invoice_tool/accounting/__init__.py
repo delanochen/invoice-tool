@@ -24,6 +24,19 @@ from .openings import (  # noqa: F401
     OpeningBalanceService,
     OpeningPostResult,
 )
+from .manual import (  # noqa: F401
+    BANK_VOUCHER_TYPE,
+    MANUAL_VOUCHER_TYPE,
+    JournalLine,
+    ManualJournalError,
+    ManualJournalService,
+    lines_from_form,
+    list_postable_accounts,
+)
+from .bank_classify import (  # noqa: F401
+    BankClassificationService,
+    fallback_bank_gl_code,
+)
 from .reports import FinancialReportService  # noqa: F401
 from .receivables import ReceivableAgingService  # noqa: F401
 from .statements import CustomerStatementService  # noqa: F401
