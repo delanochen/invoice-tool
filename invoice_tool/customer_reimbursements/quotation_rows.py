@@ -167,7 +167,7 @@ def build_quotation_settlement_rows(order, quotation_revision, *, _parse_quotati
     return rows
 
 
-def customer_reimbursement_seed_rows(order_id, *, build_quotation_settlement_rows, calculate_customer_reimbursement_item, db, report_actual_date, resolve_contract_rates, split_report_labor_hours):
+def customer_reimbursement_seed_rows(order_id, *, build_quotation_settlement_rows, calculate_customer_reimbursement_item, db, report_actual_date, resolve_contract_rates, split_report_labor_hours, to_float):
     order = db().execute(
         "select id, settlement_basis, quotation_id from service_orders where id = ?",
         (order_id,),

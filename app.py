@@ -1745,7 +1745,7 @@ def build_quotation_settlement_rows(order, quotation_revision):
 
 
 def customer_reimbursement_seed_rows(order_id):
-    return _split_quotation_rows.customer_reimbursement_seed_rows(order_id, build_quotation_settlement_rows=build_quotation_settlement_rows, calculate_customer_reimbursement_item=calculate_customer_reimbursement_item, db=db, report_actual_date=report_actual_date, resolve_contract_rates=resolve_contract_rates, split_report_labor_hours=split_report_labor_hours)
+    return _split_quotation_rows.customer_reimbursement_seed_rows(order_id, build_quotation_settlement_rows=build_quotation_settlement_rows, calculate_customer_reimbursement_item=calculate_customer_reimbursement_item, db=db, report_actual_date=report_actual_date, resolve_contract_rates=resolve_contract_rates, split_report_labor_hours=split_report_labor_hours, to_float=to_float)
 
 
 def merge_service_reports_into_customer_reimbursement(rows, order_id):
