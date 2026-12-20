@@ -20,7 +20,7 @@ ${read('static/erp-buttons.css')}
 <body class="workspace-shell">
 <header class="topbar no-print"><div class="topbar-inner">
   <div class="topbar-brand"><button type="button" class="mobile-menu-toggle" aria-expanded="false" aria-controls="topnav topbar-account"><span>☰</span> <span>菜单</span></button></div>
-  <nav id="topnav"><a href="/expenses">报销单</a><a href="/invoices">发票查询</a></nav>
+    <nav id="topnav"><a href="/service-orders">工单</a><a href="/expenses">报销单</a><a href="/reports">报表</a></nav>
   <div class="topbar-right" id="topbar-account">
     <select class="sidebar-language" aria-label="语言"><option>中文</option></select>
     <span class="topbar-user">陈</span>
@@ -67,11 +67,24 @@ function startServer() {
         return;
       }
     }
-    const title = req.url.startsWith('/expenses') ? '报销单' : '首页';
+    if (req.url === '/reports') {
+      res.writeHead(302, { Location: '/reports/service-orders' });
+      res.end();
+      return;
+    }
+    const pages = {
+      '/': { title: '首页', body: '<a href="/service-orders">工单</a><a href="/expenses">报销单</a><a href="/reports">报表</a>' },
+      '/expenses': { title: '报销单', body: '<a href="/">首页</a>' },
+      '/service-orders': { title: '工单', body: '<a href="/service-orders/1">SO-TEST1</a>' },
+      '/service-orders/1': { title: 'SO-TEST1', body: '<button type="button" onclick="location.href=\'/service-orders/1/edit\'">编辑工单</button>' },
+      '/service-orders/1/edit': { title: '编辑工单', body: '<p>编辑工单</p>' },
+      '/reports/service-orders': { title: '工单查询', body: '<p>工单查询</p>' },
+    };
+    const page = pages[req.url.split('?')[0]] || { title: '首页', body: '' };
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-    res.end(`<!doctype html><html><head><title>${title} - 发票工具</title></head>
-<body><main class="main"><h1>${title}</h1>
-<a href="/expenses">报销单</a>
+    res.end(`<!doctype html><html><head><title>${page.title} - 发票工具</title></head>
+<body><main class="main"><h1>${page.title}</h1>
+${page.body}
 <script>
   document.documentElement.dataset.workspaceReady = '1';
   parent.postMessage({type:'workspace:ready'}, location.origin);
@@ -122,6 +135,63 @@ test('mobile workspace uses Back, title and Menu instead of tabs', { timeout: 60
     assert.equal(await page.locator('.sidebar-language').isVisible(), true);
     await page.locator('#workspaceMobileBack').click();
     await page.waitForFunction(() => document.getElementById('workspaceMobileTitle').textContent.includes('首页') || location.hash === '#%2F' || location.hash === '#/');
+    assert.equal(await page.locator('.workspace-toolbar').isVisible(), false);
+    assert.equal(await page.locator('.workspace-close').count() > 0, true);
+    assert.equal(await page.locator('.workspace-close').first().isVisible(), false);
+  } finally {
+    await browser.close();
+    server.close();
+  }
+});
+
+test('mobile Back from 编辑工单 returns to the starting page without looping', { timeout: 60000 }, async () => {
+  const { chromium } = require('playwright');
+  const server = await startServer();
+  const browser = await chromium.launch({ headless: true, ...(process.env.ERP_BUTTON_BROWSER ? { channel: process.env.ERP_BUTTON_BROWSER } : {}) });
+  try {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    const { port } = server.address();
+    await page.goto(`http://127.0.0.1:${port}/workspace`);
+    await page.waitForFunction(() => document.getElementById('workspaceMobileTitle').textContent.includes('首页'));
+    await page.locator('#workspaceMobileMenu').click();
+    await page.locator('#topnav a[href="/service-orders"]').click();
+    await page.waitForFunction(() => document.getElementById('workspaceMobileTitle').textContent.includes('工单'));
+    const orders = page.frames().find(frame => frame.url().includes('/service-orders') && !frame.url().includes('/service-orders/'));
+    await orders.locator('a[href="/service-orders/1"]').click();
+    await page.waitForFunction(() => document.getElementById('workspaceMobileTitle').textContent.includes('SO-TEST1'));
+    const detail = page.frames().find(frame => frame.url().includes('/service-orders/1') && !frame.url().includes('/edit'));
+    await detail.locator('button', { hasText: '编辑工单' }).click();
+    await page.waitForFunction(() => document.getElementById('workspaceMobileTitle').textContent.includes('编辑工单'));
+    const titles = [];
+    for (let i = 0; i < 6; i++) {
+      if (await page.locator('#workspaceMobileBack').isDisabled()) break;
+      await page.locator('#workspaceMobileBack').click();
+      await page.waitForTimeout(250);
+      titles.push(await page.locator('#workspaceMobileTitle').textContent());
+    }
+    assert.deepEqual(titles, ['SO-TEST1', '工单', '首页']);
+    assert.equal(await page.locator('#workspaceTabs .workspace-tab').count(), 3);
+  } finally {
+    await browser.close();
+    server.close();
+  }
+});
+
+test('mobile Back from a redirected report returns home without reopening it', { timeout: 60000 }, async () => {
+  const { chromium } = require('playwright');
+  const server = await startServer();
+  const browser = await chromium.launch({ headless: true, ...(process.env.ERP_BUTTON_BROWSER ? { channel: process.env.ERP_BUTTON_BROWSER } : {}) });
+  try {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    const { port } = server.address();
+    await page.goto(`http://127.0.0.1:${port}/workspace`);
+    await page.waitForFunction(() => document.getElementById('workspaceMobileTitle').textContent.includes('首页'));
+    await page.locator('#workspaceMobileMenu').click();
+    await page.locator('#topnav a[href="/reports"]').click();
+    await page.waitForFunction(() => document.getElementById('workspaceMobileTitle').textContent.includes('工单查询'));
+    await page.locator('#workspaceMobileBack').click();
+    await page.waitForFunction(() => document.getElementById('workspaceMobileTitle').textContent.includes('首页'));
+    assert.equal(await page.locator('#workspaceMobileBack').isDisabled(), true);
   } finally {
     await browser.close();
     server.close();
