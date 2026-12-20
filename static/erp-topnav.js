@@ -129,16 +129,27 @@
     if (!e.target.closest('.topbar')) closeAll();
   });
 
-  // 移动端：汉堡按钮展开/收起抽屉
-  var toggle = document.querySelector('.mobile-menu-toggle');
-  if (toggle) {
-    toggle.addEventListener('click', function () {
-      var open = nav.classList.toggle('open');
+  // 移动端：汉堡按钮展开/收起抽屉。工作区手机顶栏的「菜单」复用同一套开关。
+  var toggles = Array.prototype.slice.call(document.querySelectorAll('.mobile-menu-toggle'));
+  function setMenuOpen(open) {
+    nav.classList.toggle('open', open);
+    toggles.forEach(function (toggle) {
       toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+    });
+    if (document.body) document.body.classList.toggle('workspace-menu-open', open);
+  }
+  if (toggles.length) {
+    toggles.forEach(function (toggle) {
+      toggle.addEventListener('click', function () {
+        setMenuOpen(!nav.classList.contains('open'));
+      });
     });
     // 抽屉内点击链接后收起
     nav.addEventListener('click', function (e) {
-      if (e.target.closest('a')) nav.classList.remove('open');
+      if (e.target.closest('a')) setMenuOpen(false);
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && nav.classList.contains('open')) setMenuOpen(false);
     });
   }
 })();

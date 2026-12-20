@@ -3,6 +3,19 @@
 {% block body_class %}workspace-shell{% endblock %}
 {% block content %}
 <section id="workspace" aria-label="工作区">
+  <nav class="workspace-mobile-nav no-print" id="workspaceMobileNav" aria-label="工作区导航">
+    <button type="button" id="workspaceMobileBack" class="workspace-mobile-back" aria-label="返回">
+      <span aria-hidden="true">‹</span><span>返回</span>
+    </button>
+    <h1 id="workspaceMobileTitle" class="workspace-mobile-title">工作区</h1>
+    <button type="button" id="workspaceMobileMenu" class="workspace-mobile-menu mobile-menu-toggle" aria-expanded="false" aria-controls="topnav topbar-account" aria-label="菜单">
+      <span aria-hidden="true">☰</span><span>菜单</span>
+    </button>
+  </nav>
+  <div class="workspace-mobile-drawer-tools no-print" id="workspaceMobileDrawerTools">
+    <button type="button" id="workspaceMobileRefresh">刷新当前页面</button>
+    <button type="button" id="workspaceMobileCloseOthers">关闭其他页面</button>
+  </div>
   <div class="workspace-toolbar no-print">
     <div id="workspaceTabs" role="tablist" aria-label="已打开页面"></div>
     <button type="button" id="workspaceRefresh" title="刷新当前页面" aria-label="刷新当前页面"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M20 7v5h-5M20 12a8 8 0 1 0-2 5M20 12a8 8 0 0 0-2-5"/></svg><span>刷新</span></button>

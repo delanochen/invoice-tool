@@ -2,9 +2,13 @@
   'use strict';
   const tabs = [], bar = document.getElementById('workspaceTabs'), pages = document.getElementById('workspacePages');
   const notice = document.getElementById('workspaceNotice');
+  const mobileTitle = document.getElementById('workspaceMobileTitle');
+  const mobileBack = document.getElementById('workspaceMobileBack');
+  const mobileMenu = document.getElementById('workspaceMobileMenu');
   const AUTO_RETRY_DELAYS = [1200, 3000, 7000];
   const LOAD_TIMEOUT = 45000;
-  let active, serial = 0;
+  const visits = [];
+  let active, serial = 0, historyLock = false;
   const localUrl = value => {
     try {
       const url = new URL(value, location.origin);
@@ -18,6 +22,7 @@
     tab.button.textContent = (tab.dirty ? '● ' : '') + tab.title;
     tab.button.title = tab.title + (tab.dirty ? T('（有未保存内容）') : '');
     tab.close.setAttribute('aria-label', T('关闭 ') + tab.title);
+    if (active === tab) syncMobileChrome();
   }
   function activate(tab, { refresh = false } = {}) {
     const switched = active !== tab;
@@ -33,7 +38,10 @@
     notice.hidden = !tab.stale || tab.isLoading;
     history.replaceState(null, '', '/workspace#' + encodeURIComponent(tab.url));
     document.title = tab.title + ' - ' + T('工作区');
-    tab.node.scrollIntoView({block: 'nearest', inline: 'nearest'});
+    tab.node.scrollIntoView?.({block: 'nearest', inline: 'nearest'});
+    if (!historyLock) recordVisit(tab);
+    syncMobileChrome();
+    syncMobileOverlayOffset();
     document.querySelectorAll('#topnav a').forEach(link => {
       const match = key(link.href) === key(tab.url);
       link.classList.toggle('active', match);
@@ -57,6 +65,7 @@
     if (tab.loadTimer) clearTimeout(tab.loadTimer);
     tabs.splice(index, 1); tab.node.remove(); tab.frame.remove(); tab.failure.remove(); tab.loading.remove();
     if (!tabs.length) open('/'); else if (active === tab) activate(tabs[Math.min(index, tabs.length - 1)]);
+    syncMobileChrome();
   }
   function changed(source) {
     tabs.forEach(tab => { if (tab !== source) tab.stale = true; });
@@ -136,13 +145,20 @@
     try { win.workspaceOpen = (url, title, options) => open(url, title, options); } catch { /* 跨源等异常忽略 */ }
     if (tab.submitted) changed(tab);
     tab.submitted = false; tab.dirty = false; tab.stale = false;
+    const previousUrl = tab.url;
     tab.url = localUrl(win.location.href) || tab.url;
+    if (tab.seenDocument && previousUrl && tab.url !== previousUrl && !tab.skipHistoryBump) {
+      tab.frameHistory = (tab.frameHistory || 0) + 1;
+    }
+    tab.skipHistoryBump = false;
+    tab.seenDocument = true;
     tab.title = doc.title.replace(/\s*-\s*发票工具$/, '').trim() || doc.querySelector('h1')?.textContent.trim() || '页面';
     const record = doc.querySelector('.page-header')?.textContent.match(/\b(?:SO|EX|SR)\d{5,}\b/)?.[0];
     if (record && !tab.title.includes(record)) tab.title += ' · ' + record;
     frameTitle(tab);
     paint(tab);
     if (active === tab) activate(tab);
+    else syncMobileChrome();
     const dirty = event => {
       if (event.target.closest?.('form')?.method.toLowerCase() === 'post') { tab.dirty = true; paint(tab); }
     };
@@ -245,11 +261,88 @@
   };
   document.getElementById('workspaceRefresh').addEventListener('click', refresh);
   document.getElementById('workspaceNoticeRefresh').addEventListener('click', refresh);
-  document.getElementById('workspaceCloseOthers').addEventListener('click', () => {
+  const closeOthers = () => {
     const others = tabs.filter(tab => tab !== active);
     if (others.some(tab => tab.dirty) && !window.uiConfirm('其他标签中有未保存内容，确认全部放弃并关闭？')) return;
     others.forEach(tab => { tab.dirty = false; close(tab); });
-  });
+  };
+  document.getElementById('workspaceCloseOthers').addEventListener('click', closeOthers);
+  document.getElementById('workspaceMobileRefresh')?.addEventListener('click', () => { closeMobileMenu(); refresh(); });
+  document.getElementById('workspaceMobileCloseOthers')?.addEventListener('click', () => { closeMobileMenu(); closeOthers(); });
+  mobileBack?.addEventListener('click', goBack);
+  function recordVisit(tab) {
+    const entry = {key: key(tab.url), url: tab.url};
+    const last = visits[visits.length - 1];
+    if (last && last.key === entry.key && last.url === entry.url) return;
+    visits.push(entry);
+    if (visits.length > 40) visits.shift();
+  }
+  function closeMobileMenu() {
+    const nav = document.getElementById('topnav');
+    if (!nav?.classList?.contains?.('open')) return;
+    nav.classList.remove('open');
+    document.body?.classList.remove('workspace-menu-open');
+    document.querySelectorAll('.mobile-menu-toggle').forEach(toggle => toggle.setAttribute('aria-expanded', 'false'));
+  }
+  function canGoBack() {
+    if (!active) return false;
+    if ((active.frameHistory || 0) > 0) return true;
+    if (visits.length > 1) return true;
+    return key(active.url) !== '/';
+  }
+  function goBack() {
+    if (!active) return;
+    closeMobileMenu();
+    if ((active.frameHistory || 0) > 0) {
+      const previousDepth = active.frameHistory;
+      try {
+        const frameHistory = active.frame.contentWindow.history;
+        if (!frameHistory || typeof frameHistory.back !== 'function') throw new Error('no history');
+        active.frameHistory -= 1;
+        active.skipHistoryBump = true;
+        historyLock = true;
+        frameHistory.back();
+        historyLock = false;
+        syncMobileChrome();
+        return;
+      } catch {
+        active.frameHistory = previousDepth;
+        active.skipHistoryBump = false;
+        historyLock = false;
+      }
+    }
+    if (visits.length > 1) {
+      visits.pop();
+      const previous = visits[visits.length - 1];
+      historyLock = true;
+      const existing = tabs.find(tab => key(tab.url) === previous.key);
+      if (existing) activate(existing);
+      else open(previous.url);
+      historyLock = false;
+      syncMobileChrome();
+      return;
+    }
+    if (key(active.url) !== '/') open('/');
+  }
+  function syncMobileChrome() {
+    if (mobileTitle) mobileTitle.textContent = active?.title || T('工作区');
+    if (mobileBack) {
+      const enabled = canGoBack();
+      mobileBack.disabled = !enabled;
+      mobileBack.setAttribute('aria-disabled', String(!enabled));
+    }
+    if (active) document.title = active.title + ' - ' + T('工作区');
+  }
+  function syncMobileOverlayOffset() {
+    const nav = document.getElementById('workspaceMobileNav');
+    const root = document.documentElement;
+    if (!nav || !root?.style || typeof nav.getBoundingClientRect !== 'function') return;
+    if (nav.offsetParent === null && nav !== root) return;
+    root.style.setProperty('--workspace-nav-bottom', nav.getBoundingClientRect().bottom + 'px');
+  }
+  window.addEventListener('resize', syncMobileOverlayOffset);
+  mobileMenu?.addEventListener('click', () => queueMicrotask(syncMobileOverlayOffset));
+  if (mobileMenu) mobileMenu.setAttribute('aria-controls', 'topnav topbar-account');
   window.addEventListener('beforeunload', event => {
     if (tabs.some(tab => tab.dirty)) { event.preventDefault(); event.returnValue = ''; }
   });

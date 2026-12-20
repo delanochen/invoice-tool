@@ -87,6 +87,119 @@
   .workspace-toolbar > button { width: 44px; height: 44px; padding: 0; justify-content: center; }
   .workspace-toolbar > button span { display: none; }
 }
+/* Desktop keeps the multi-tab workspace chrome. The compact Back / title / Menu
+   bar is a phone navigation control, not an ERP action button. */
+.workspace-mobile-nav,
+.workspace-mobile-drawer-tools { display: none; }
+@media (max-width: 760px) {
+  .workspace-shell > .topbar {
+    position: fixed;
+    top: var(--workspace-nav-bottom, calc(44px + env(safe-area-inset-top)));
+    right: 0;
+    left: 0;
+    z-index: 150;
+    height: auto;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+    pointer-events: none;
+  }
+  .workspace-shell .topbar-brand,
+  .workspace-shell .topbar-right { display: none; }
+  .workspace-shell #topnav.open,
+  .workspace-shell.workspace-menu-open .topbar-right,
+  .workspace-shell.workspace-menu-open .workspace-mobile-drawer-tools {
+    pointer-events: auto;
+  }
+  .workspace-shell #topnav.open {
+    max-height: min(62dvh, calc(100dvh - 44px - env(safe-area-inset-top) - env(safe-area-inset-bottom)));
+    box-shadow: 0 12px 28px rgba(15, 23, 42, .18);
+  }
+  .workspace-shell.workspace-menu-open .topbar-right {
+    display: flex;
+    order: 6;
+    width: 100%;
+    height: auto;
+    min-height: 44px;
+    padding: 10px 12px;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    gap: 10px;
+    background: #fff;
+    border-top: 1px solid var(--line);
+  }
+  .workspace-shell.workspace-menu-open .workspace-mobile-drawer-tools {
+    display: flex;
+    position: fixed;
+    top: var(--workspace-nav-bottom, calc(44px + env(safe-area-inset-top)));
+    right: 0;
+    left: 0;
+    z-index: 151;
+    gap: 8px;
+    padding: 8px 12px;
+    background: #f8fafc;
+    border-bottom: 1px solid var(--line);
+  }
+  .workspace-shell.workspace-menu-open #topnav.open {
+    margin-top: 52px;
+  }
+  .workspace-mobile-nav {
+    display: grid;
+    grid-template-columns: minmax(92px, 1fr) minmax(0, 1.6fr) minmax(92px, 1fr);
+    align-items: center;
+    flex: 0 0 auto;
+    min-height: calc(44px + env(safe-area-inset-top));
+    padding: env(safe-area-inset-top) max(6px, env(safe-area-inset-right)) 0 max(6px, env(safe-area-inset-left));
+    background: #fff;
+    border-bottom: 1px solid var(--line);
+    z-index: 160;
+  }
+  .workspace-mobile-back,
+  .workspace-mobile-nav .workspace-mobile-menu.mobile-menu-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    min-width: 44px;
+    min-height: 44px;
+    height: 44px;
+    margin: 0;
+    padding: 0 8px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: #007aff;
+    font-size: 17px;
+    font-weight: 400;
+    line-height: 1;
+  }
+  .workspace-mobile-back { justify-content: flex-start; }
+  .workspace-mobile-nav .workspace-mobile-menu.mobile-menu-toggle { justify-content: flex-end; justify-self: end; }
+  .workspace-mobile-back:disabled { color: #98a2b3; }
+  .workspace-mobile-title {
+    margin: 0;
+    overflow: hidden;
+    color: #111827;
+    font-size: 17px;
+    font-weight: 650;
+    line-height: 44px;
+    text-align: center;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .workspace-toolbar { display: none; }
+  .workspace-mobile-drawer-tools button {
+    flex: 1 1 auto;
+    min-height: 44px;
+    height: 44px;
+    border: 1px solid #d0d7e2;
+    border-radius: 8px;
+    background: #fff;
+    color: #1f2937;
+    font-size: 15px;
+  }
+}
 @media print {
   .workspace-shell, .workspace-shell > .main, #workspace, #workspacePages { height: auto; overflow: visible; display: block; }
+  .workspace-mobile-nav, .workspace-mobile-drawer-tools { display: none !important; }
 }
