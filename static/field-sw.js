@@ -1,5 +1,5 @@
-const FIELD_CACHE = 'prasinos-field-140';
-const ASSETS = ['/field/', '/static/ui-i18n-supplement.js', '/static/field-i18n.js', '/static/field-watermark.js', '/static/field-work.js', '/static/field-work.css', '/static/photo-ledger-scrollbar.js', '/static/photo-ledger-scrollbar.css', '/static/device-identifiers.js', '/static/ledger-download.js', '/static/logo.svg', '/static/field-icon-192.png', '/static/field-icon-512.png'];
+const FIELD_CACHE = 'prasinos-field-142';
+const ASSETS = ['/field/', '/static/ui-i18n-supplement.js', '/static/field-i18n.js', '/static/field-watermark.js', '/static/field-work.js', '/static/field-work.css', '/static/photo-ledger-scrollbar.js', '/static/photo-ledger-scrollbar.css', '/static/device-identifiers.js', '/static/ledger-download.js', '/static/logo.svg', '/static/field-icon-180.png', '/static/field-icon-192.png', '/static/field-icon-512.png', '/static/ios-pwa.js', '/static/ios-pwa.css'];
 ASSETS.push('/static/vendor/tabulator/tabulator.min.js', '/static/vendor/tabulator/tabulator.min.css', '/static/system-grid.js', '/static/system-grid.css');
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(FIELD_CACHE).then(cache => cache.addAll(ASSETS)).then(() => self.skipWaiting()));
@@ -10,7 +10,8 @@ self.addEventListener('activate', event => {
 self.addEventListener('fetch', event => {
   const url = new URL(event.request.url);
   if (event.request.method !== 'GET' || url.origin !== self.location.origin) return;
-  // Never cache accounts, API data, photo contents or approval pages.
+  // Never cache accounts, API data, photo contents, login, or approval pages.
+  if (url.pathname.startsWith('/api/') || url.pathname === '/login' || url.pathname === '/logout') return;
   if (url.pathname === '/field/' && event.request.mode === 'navigate') {
     event.respondWith(fetch(event.request).catch(() => caches.match('/field/')));
   } else if (ASSETS.includes(url.pathname) && url.pathname !== '/field/') {

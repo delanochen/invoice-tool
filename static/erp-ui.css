@@ -47,6 +47,7 @@
   /* 桌面端锁死视口高度：整页不出现纵向滚动条，剩余空间全部给 body 行。
      表格/明细区在 .erp-body 内部自己滚动，工具栏、筛选区、汇总栏、状态栏常驻。 */
   height: calc(100vh - var(--erp-offset, 128px));
+  height: calc(100dvh - var(--erp-offset, 128px));
   grid-template-rows: auto minmax(0, 1fr) auto auto;
   overflow: hidden;
 }
@@ -67,7 +68,7 @@
 /* --------------------------------------------------------------- AppShell */
 /* 嵌入 workspace 时 class 加在 <html> 上（base.html），这里必须匹配 html 或 body 的任意祖先 */
 /* 24px = main 容器上下各 12px padding，减掉后 erp-app 正好贴在 iframe 视口内 */
-.workspace-embedded .erp-app { height: calc(100vh - 24px); min-height: 0; border: 0; }
+.workspace-embedded .erp-app { height: calc(100vh - 24px); height: calc(100dvh - 24px); min-height: 0; border: 0; }
 /* 例外：月历这类「高度天然不定」的内容不走视口锁定——锁死会把每一格压扁。
    erp-app--flow 回到文档流：排版仍是 ERP 紧凑观感，一页放不下就整页上下滚动。
    注意 content 区不再内部滚动，避免出现「页面滚动条 + 内容滚动条」两层。 */
@@ -94,23 +95,48 @@
 .erp-app--flow .erp-body > .erp-panel.active > .erp-calendar-scroll,
 .erp-app--flow .erp-body > .erp-panel.active > .erp-detail-scroll { flex: 0 0 auto; overflow: visible; }
 @media (max-width: 1024px) {
-  /* 移动端仍保持 ERP 的“固定外壳 + 中间区域滚动”模型。
-     之前这里改成 height:auto / overflow:visible，导致卡片或表格把整个文档撑长，
-     iOS 上手指滑动时自然滚动的是页面而不是数据区。 */
-  .erp-app:not(.erp-app--flow) {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: "toolbar" "body" "nav" "summary" "status";
-    grid-template-rows: auto minmax(0, 1fr) 0 auto auto;
+  /* 手机 / PWA：固定外壳会把表格夹在顶栏、筛选、汇总栏和底部导航之间，
+     筛选一展开或键盘弹出时数据区只剩一条缝。改为整页滚动，表格保持可读高度。
+     权限管理 permission-app 仍用双栏固定外壳。桌面端不受影响。 */
+  .erp-app:not(.erp-app--flow):not(.permission-app) {
+    display: block;
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible;
+    padding-bottom: calc(8px + env(safe-area-inset-bottom));
+  }
+  .erp-app:not(.erp-app--flow):not(.permission-app) .erp-body,
+  .erp-app:not(.erp-app--flow):not(.permission-app) .erp-body > .erp-panel.active,
+  .erp-app:not(.erp-app--flow):not(.permission-app) .erp-cards,
+  .erp-app:not(.erp-app--flow):not(.permission-app) .erp-grid-wrap,
+  .erp-app:not(.erp-app--flow):not(.permission-app) .system-grid,
+  .erp-app:not(.erp-app--flow):not(.permission-app) .table-scroll,
+  .erp-app:not(.erp-app--flow):not(.permission-app) .erp-detail-scroll,
+  .erp-app:not(.erp-app--flow):not(.permission-app) .erp-calendar-scroll {
+    display: block;
+    flex: 0 0 auto;
+    height: auto;
     min-height: 0;
-    overflow: hidden;
-    padding-bottom: 8px;
+    overflow: visible;
   }
-  .erp-app:not(.erp-app--flow):not(:has(> .erp-nav)) {
-    grid-template-areas: "toolbar" "body" "summary" "status";
-    grid-template-rows: auto minmax(0, 1fr) auto auto;
+  .erp-app:not(.erp-app--flow):not(.permission-app) .erp-grid-wrap,
+  .erp-app:not(.erp-app--flow):not(.permission-app) .table-scroll,
+  .erp-app:not(.erp-app--flow):not(.permission-app) .erp-cards {
+    min-height: min(52dvh, 420px);
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
   }
-  .erp-app:not(.erp-app--flow) .erp-body,
-  .erp-app:not(.erp-app--flow) .erp-body > .erp-panel.active { overflow: hidden; }
+  .erp-app:not(.erp-app--flow):not(.permission-app) .system-grid .tabulator,
+  .erp-app:not(.erp-app--flow):not(.permission-app) .tabulator-tableholder {
+    height: auto !important;
+    max-height: none !important;
+    min-height: min(48dvh, 380px);
+  }
+  .erp-app:not(.erp-app--flow):not(.permission-app) > .erp-toolbar,
+  .erp-app:not(.erp-app--flow):not(.permission-app) > .erp-summary,
+  .erp-app:not(.erp-app--flow):not(.permission-app) > .erp-status {
+    position: static;
+  }
 }
 
 /* ------------------------------------------------------------- TopToolbar */
@@ -347,7 +373,7 @@
 .erp-filter-note { flex: 1 1 100%; color: var(--erp-muted); font-size: 11px; }
 @media (max-width: 1024px) {
   .erp-filter { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
-  .erp-field > input, .erp-field > select { min-height: 32px; font-size: 13px; width: 100%; }
+  .erp-field > input, .erp-field > select { min-height: 40px; font-size: 16px; width: 100%; }
   .erp-filter-actions { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, 1fr); }
   .erp-filter.collapsed { display: none; }
   .erp-app .erp-filter-toggle { display: inline-flex; }
@@ -545,6 +571,9 @@
 @media (max-width: 1024px) {
   .erp-summary { position: static; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .erp-summary-item { border-right: 1px solid var(--erp-line-soft); border-bottom: 1px solid var(--erp-line-soft); }
+}
+@media (max-width: 420px) {
+  .erp-filter { grid-template-columns: minmax(0, 1fr); }
 }
 
 /* -------------------------------------------------------------- StatusBar */
@@ -857,7 +886,7 @@
 }
 .erp-detail.open { display: flex; }
 @media (max-width: 1024px) {
-  .erp-detail { top: auto; width: 100vw; height: 88vh; border-left: 0; border-top: 3px solid #2b5fd9; border-radius: 6px 6px 0 0; }
+  .erp-detail { top: auto; width: 100vw; height: 88vh; height: 88dvh; padding-bottom: env(safe-area-inset-bottom); border-left: 0; border-top: 3px solid #2b5fd9; border-radius: 6px 6px 0 0; }
 }
 .erp-detail-head {
   display: flex;

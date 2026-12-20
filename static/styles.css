@@ -253,7 +253,7 @@ button:disabled {
   color: #d1d5db;
 }
 .main { margin-left: 236px; padding: 20px 24px; }
-.auth-main { display: grid; min-height: 100vh; place-items: center; padding: 24px; }
+.auth-main { display: grid; min-height: 100vh; min-height: 100dvh; place-items: center; padding: max(24px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left)); }
 .autofill-decoy {
   position: absolute;
   left: -10000px;
@@ -407,7 +407,8 @@ h1, h2, h3, p { margin-top: 0; }
 }
 .modal-dialog {
   width: min(760px, calc(100vw - 32px));
-  max-height: calc(100dvh - 48px);
+  max-height: calc(100vh - 48px);
+  max-height: calc(100dvh - 48px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
   overflow-y: auto;
   border: 1px solid var(--line);
   border-radius: 8px;
@@ -533,7 +534,7 @@ label {
 
 /* Keep controls clear of the iPhone home indicator when opened by the native app. */
 @supports (padding: max(0px)) {
-  body { padding-bottom: env(safe-area-inset-bottom); }
+  body { padding-bottom: env(safe-area-inset-bottom); padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
 }
 .payment-term-fields label.is-disabled {
   color: #98a2b3;
@@ -3256,8 +3257,9 @@ body.service-order-map-page {
 .expense-source-content > div + div { margin-top: 10px; padding-top: 10px; border-top: 1px solid #ddd; }
 .expense-source-popover[open] .expense-source-content, .expense-source-popover:hover .expense-source-content, .expense-source-popover:focus-within .expense-source-content { display: block; }
 
-/* Mobile forms must not inherit desktop spans or intrinsic field widths. */
-@media screen and (max-width: 640px) {
+/* Mobile forms must not inherit desktop spans or intrinsic field widths.
+   Also cover landscape phones and coarse pointers so iOS does not auto-zoom. */
+@media screen and (max-width: 640px), screen and (hover: none) and (pointer: coarse) {
   .sidebar-head { position: static; margin: 0; padding: 0; }
   .sidebar-identity { padding-top: 4px; }
   .sidebar { gap: 4px; }
@@ -3267,7 +3269,7 @@ body.service-order-map-page {
   .form-stack > * { min-width: 0; }
   .form-grid > label, .form-stack > label { min-width: 0; align-content: start; }
   input:not([type=checkbox]):not([type=radio]), select, textarea { min-width: 0; max-width: 100%; font-size: 16px; }
-  input:not([type=checkbox]):not([type=radio]):not([type=file]), select { min-height: 40px; }
+  input:not([type=checkbox]):not([type=radio]):not([type=file]), select { min-height: 44px; }
   .service-report-form .form-grid { gap: 12px; }
   .service-report-form .time-select { width: 100%; min-width: 0; }
   .page-header { gap: 10px; margin-bottom: 12px; }

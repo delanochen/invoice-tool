@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="{{ current_language }}">
+<html lang="{{ current_language }}" data-app-service-worker="{{ url_for('app_service_worker') }}">
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -7,18 +7,13 @@
     {# v0.1.244: PWA — 手机"添加到主屏幕"后以独立 App 窗口打开，点图标恢复上次页面而不是新开标签 #}
     <link rel="manifest" href="{{ url_for('app_manifest') }}">
     <link rel="icon" href="{{ url_for('static', filename='field-icon-192.png') }}">
-    <link rel="apple-touch-icon" href="{{ url_for('static', filename='field-icon-192.png') }}">
+    <link rel="apple-touch-icon" sizes="180x180" href="{{ url_for('static', filename='field-icon-180.png') }}">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Prasinos Power">
-    <script>
-      if ('serviceWorker' in navigator) {
-        window.addEventListener('load', function () {
-          navigator.serviceWorker.register('{{ url_for("app_service_worker") }}').catch(function () {});
-        });
-      }
-    </script>
+    <link rel="stylesheet" href="{{ url_for('static', filename='ios-pwa.css', v=app_version) }}">
+    <script src="{{ url_for('static', filename='ios-pwa.js', v=app_version) }}"></script>
     <title>{% block title %}发票工具{% endblock %}</title>
     {% if g.user %}
       <script>

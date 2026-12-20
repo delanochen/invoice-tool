@@ -26,6 +26,8 @@
      注意这条是 v0.1.245 给旧 .sidebar 写的修复，v0.1.294 换成 .topbar 时漏搬 —— 补回来。
      普通浏览器（含 Safari 标签页）里 env() 恒为 0，外观不变。 */
   padding-top: env(safe-area-inset-top);
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
 }
 /* 单行标题栏：菜单（#topnav）与右侧账号（语言/用户名/退出）同一行，账号靠右。
    品牌行已移除；窄屏时整行横向溢出（页面可左右滚动），不换行兜底。 */
@@ -338,16 +340,16 @@
 @media (max-width: 760px) {
   .topbar-inner { padding: 0; flex-wrap: wrap; }
   /* 品牌区只剩汉堡按钮：占满第一行剩余宽度让按钮（margin-left:auto）与账号区同排靠右 */
-  .topbar-brand { display: flex; flex: 1 1 auto; height: 40px; padding: 0 10px; justify-content: flex-start; }
+  .topbar-brand { display: flex; flex: 1 1 auto; height: 44px; padding: 0 10px; justify-content: flex-start; }
   .topbar .mobile-menu-toggle {
     display: inline-flex;
     align-items: center;
     align-self: center;
     gap: 4px;
-    height: 26px;
-    min-height: 26px;
-    font-size: 12px;
-    padding: 3px 9px;
+    height: 40px;
+    min-height: 40px;
+    font-size: 14px;
+    padding: 3px 12px;
     border: 1px solid #b6c0cd;
     border-radius: 2px;
     background: linear-gradient(180deg, #ffffff 0%, #eef1f5 100%);
@@ -357,10 +359,11 @@
   }
   .topbar-right {
     order: 2;
-    height: 40px;
+    height: 44px;
     flex: 0 0 auto;
     justify-content: flex-end;
   }
+  .topbar-right .sidebar-language { font-size: 16px; min-height: 36px; }
   #topnav {
     display: none;
     flex: 0 0 100%;
@@ -371,17 +374,19 @@
     background: #fff;
     border-top: 1px solid #9aa7bb;
     padding: 4px;
-    max-height: 60dvh;
+    max-height: min(70dvh, calc(100dvh - 96px - env(safe-area-inset-bottom)));
     overflow-y: auto;
+    padding-bottom: calc(8px + env(safe-area-inset-bottom));
+    -webkit-overflow-scrolling: touch;
   }
   #topnav.open { display: flex; }
   #topnav .nav-group { height: auto; margin: 0; }
   #topnav .nav-group > summary {
     height: auto;
-    min-height: 30px;
-    padding: 6px 10px;
+    min-height: 44px;
+    padding: 10px 12px;
     border: 0;
-    font-size: 13px;
+    font-size: 15px;
   }
   /* 抽屉里一级菜单补一个展开指示（桌面端菜单条不显示箭头） */
   #topnav .nav-group > summary::after {
@@ -413,9 +418,9 @@
     min-width: 0;
   }
   #topnav .nav-subgroup > summary::after { content: '▼'; }
-  #topnav .nav-submenu a { padding: 6px 10px; font-size: 13px; }
+  #topnav .nav-submenu a { padding: 10px 12px; font-size: 15px; min-height: 44px; display: flex; align-items: center; }
   /* 抽屉里的行高更松，图标跟着放大一档才不会显得太小 */
-  #topnav .nav-entry { height: auto; min-height: 30px; padding: 6px 10px; font-size: 13px; }
+  #topnav .nav-entry { height: auto; min-height: 44px; padding: 10px 12px; font-size: 15px; }
   #topnav .nav-entry svg,
   #topnav .nav-item-icon { width: 15px; height: 15px; }
 }

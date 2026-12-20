@@ -1,0 +1,59 @@
+/* iOS / standalone PWA chrome: install tip, safe-area, standalone back bar. */
+.ios-install-tip {
+  position: sticky;
+  top: 0;
+  z-index: 80;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 0;
+  padding: calc(10px + env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 10px max(12px, env(safe-area-inset-left));
+  background: #ecfdf5;
+  color: #134e4a;
+  border-bottom: 1px solid #99f6e4;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.ios-install-tip[hidden] { display: none !important; }
+.ios-install-tip p { margin: 0; flex: 1 1 auto; }
+.ios-install-tip strong { font-weight: 700; }
+.ios-install-dismiss {
+  flex: 0 0 auto;
+  min-width: 44px;
+  min-height: 32px;
+  padding: 4px 10px;
+  border: 1px solid #5eead4;
+  border-radius: 8px;
+  background: #fff;
+  color: #115e59;
+  font: inherit;
+  font-size: 13px;
+}
+body.field-pwa .ios-install-tip {
+  position: sticky;
+  top: 0;
+}
+body.field-pwa:has(.ios-install-tip) .fw-header {
+  padding-top: 12px;
+}
+.standalone-backbar {
+  display: none;
+  align-items: center;
+  gap: 8px;
+  padding: calc(8px + env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 8px max(12px, env(safe-area-inset-left));
+  background: #f8fafc;
+  border-bottom: 1px solid #d9dee7;
+}
+html.ios-standalone .standalone-backbar,
+body.ios-standalone .standalone-backbar { display: flex; }
+.standalone-backbar button {
+  min-height: 36px;
+  padding: 6px 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #fff;
+  font: inherit;
+}
+@media print {
+  .ios-install-tip, .standalone-backbar { display: none !important; }
+}

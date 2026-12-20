@@ -1,8 +1,9 @@
-// Prasinos Power main-site service worker (v0.1.244).
-// Minimal passthrough: exists only so the browser treats the site as an
-// installable PWA (standalone app window on the phone). It deliberately does
-// NOT cache any response — the tool is dynamic and every page must stay live
-// exactly like the normal website. All requests go to the network.
+// Prasinos Power main-site service worker.
+// Exists so the browser treats the site as an installable PWA. It deliberately
+// does NOT cache responses and does NOT call respondWith: authenticated pages,
+// API GETs, Range requests, and POST/multipart uploads stay on the native
+// network path. skipWaiting + clients.claim lets a new deploy take over
+// without leaving standalone iOS users on a stale worker.
 self.addEventListener("install", () => {
   self.skipWaiting();
 });
@@ -12,6 +13,7 @@ self.addEventListener("activate", (event) => {
 });
 
 self.addEventListener("fetch", (event) => {
-  if (event.request.method !== "GET") return;
-  event.respondWith(fetch(event.request));
+  // Intentionally empty. A no-op listener keeps installability without
+  // rewriting cookies, credentials, or upload bodies on iOS Safari.
+  void event;
 });

@@ -2,7 +2,11 @@
 <html lang="en">
   <head>
     <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
     <title>{{ invoice.invoice_number }}</title>
+    <link rel="stylesheet" href="/static/ios-pwa.css">
+    <script src="/static/ios-pwa.js"></script>
     <style>
       body { margin: 0; background: #fff; color: #111827; font-family: Arial, sans-serif; }
       .invoice-paper { max-width: 900px; margin: 0 auto; padding: 34px 38px; font-size: 13px; line-height: 1.38; }
@@ -26,6 +30,10 @@
     </style>
   </head>
   <body>
+    <div class="standalone-backbar no-print">
+      <button type="button" onclick="history.length > 1 ? history.back() : location.assign('/')">返回</button>
+      <span>{{ invoice.invoice_number }}</span>
+    </div>
     <article class="invoice-paper">
       <div class="invoice-top">
         <div>
