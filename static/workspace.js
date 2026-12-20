@@ -9,6 +9,10 @@
   const LOAD_TIMEOUT = 45000;
   const visits = [];
   let active, serial = 0, historyLock = false;
+  const startedAtHome = (() => {
+    try { return (decodeURIComponent(location.hash.slice(1)) || '/') === '/'; }
+    catch { return true; }
+  })();
   const localUrl = value => {
     try {
       const url = new URL(value, location.origin);
@@ -95,6 +99,7 @@
     tab.retryTimer = null;
     tab.loadTimer = null;
     if (!automatic) tab.loadFailures = 0;
+    tab.resolvingVisit = true;
     showLoading(tab, '正在重新连接服务器并加载页面…');
     tab.frame.src = tab.url;
     tab.loadTimer = setTimeout(() => pageLoadFailed(tab), LOAD_TIMEOUT);
@@ -145,12 +150,7 @@
     try { win.workspaceOpen = (url, title, options) => open(url, title, options); } catch { /* 跨源等异常忽略 */ }
     if (tab.submitted) changed(tab);
     tab.submitted = false; tab.dirty = false; tab.stale = false;
-    const previousUrl = tab.url;
     tab.url = localUrl(win.location.href) || tab.url;
-    if (tab.seenDocument && previousUrl && tab.url !== previousUrl && !tab.skipHistoryBump) {
-      tab.frameHistory = (tab.frameHistory || 0) + 1;
-    }
-    tab.skipHistoryBump = false;
     tab.seenDocument = true;
     tab.title = doc.title.replace(/\s*-\s*发票工具$/, '').trim() || doc.querySelector('h1')?.textContent.trim() || '页面';
     const record = doc.querySelector('.page-header')?.textContent.match(/\b(?:SO|EX|SR)\d{5,}\b/)?.[0];
@@ -159,6 +159,7 @@
     paint(tab);
     if (active === tab) activate(tab);
     else syncMobileChrome();
+    tab.resolvingVisit = false;
     const dirty = event => {
       if (event.target.closest?.('form')?.method.toLowerCase() === 'post') { tab.dirty = true; paint(tab); }
     };
@@ -218,7 +219,7 @@
     failure.innerHTML = '<div class="workspace-load-failure-card"><div class="workspace-load-failure-icon" aria-hidden="true">!</div><h2>' + T('页面加载失败') + '</h2><p data-workspace-load-message></p><button type="button" data-workspace-retry hidden>' + T('重新加载') + '</button><small>' + T('如果仍然失败，请检查网络后稍候再试；已经选择的本地附件可能需要重新选择。') + '</small></div>';
     button.id = 'workspace-tab-' + serial; button.setAttribute('aria-controls', frame.id); frame.setAttribute('aria-labelledby', button.id);
     closeButton.className = 'workspace-close'; closeButton.textContent = '×';
-    const tab = {url, title, node, button, close: closeButton, frame, failure, loading, isLoading: true, dirty: false, stale: false, failed: false, loadFailures: 0, retryTimer: null, loadTimer: null};
+    const tab = {url, title, node, button, close: closeButton, frame, failure, loading, isLoading: true, dirty: false, stale: false, failed: false, loadFailures: 0, retryTimer: null, loadTimer: null, resolvingVisit: true};
     button.addEventListener('click', () => activate(tab)); closeButton.addEventListener('click', () => close(tab));
     failure.querySelector('[data-workspace-retry]').addEventListener('click', () => retryLoad(tab));
     button.addEventListener('keydown', event => {
@@ -247,6 +248,7 @@
     event.preventDefault(); open(link.href, link.textContent.trim());
   }));
   function reload(tab) {
+    tab.resolvingVisit = true;
     showLoading(tab);
     if (tab.loadTimer) clearTimeout(tab.loadTimer);
     tab.loadTimer = setTimeout(() => pageLoadFailed(tab), LOAD_TIMEOUT);
@@ -271,11 +273,35 @@
   document.getElementById('workspaceMobileCloseOthers')?.addEventListener('click', () => { closeMobileMenu(); closeOthers(); });
   mobileBack?.addEventListener('click', goBack);
   function recordVisit(tab) {
-    const entry = {key: key(tab.url), url: tab.url};
+    const entry = {key: key(tab.url), url: tab.url, tab};
     const last = visits[visits.length - 1];
-    if (last && last.key === entry.key && last.url === entry.url) return;
+    if (last && last.tab === tab && (tab.resolvingVisit || (last.key === entry.key && last.url === entry.url))) {
+      last.key = entry.key;
+      last.url = entry.url;
+      return;
+    }
+    if (last && last.key === entry.key && last.url === entry.url) {
+      last.tab = tab;
+      return;
+    }
     visits.push(entry);
     if (visits.length > 40) visits.shift();
+  }
+  function restoreVisit(entry) {
+    const live = (entry.tab && tabs.includes(entry.tab) ? entry.tab : null)
+      || tabs.find(tab => key(tab.url) === entry.key);
+    if (live) {
+      if (live.url !== entry.url) {
+        live.resolvingVisit = true;
+        showLoading(live);
+        if (live.loadTimer) clearTimeout(live.loadTimer);
+        live.loadTimer = setTimeout(() => pageLoadFailed(live), LOAD_TIMEOUT);
+        live.frame.src = entry.url;
+      }
+      activate(live);
+      return;
+    }
+    open(entry.url);
   }
   function closeMobileMenu() {
     const nav = document.getElementById('topnav');
@@ -286,43 +312,32 @@
   }
   function canGoBack() {
     if (!active) return false;
-    if ((active.frameHistory || 0) > 0) return true;
+    const currentKey = key(active.url), currentUrl = active.url;
+    if (visits.some((entry, index) => index < visits.length - 1 && (entry.key !== currentKey || entry.url !== currentUrl))) return true;
     if (visits.length > 1) return true;
-    return key(active.url) !== '/';
+    return !startedAtHome && currentKey !== '/';
   }
   function goBack() {
     if (!active) return;
     closeMobileMenu();
-    if ((active.frameHistory || 0) > 0) {
-      const previousDepth = active.frameHistory;
-      try {
-        const frameHistory = active.frame.contentWindow.history;
-        if (!frameHistory || typeof frameHistory.back !== 'function') throw new Error('no history');
-        active.frameHistory -= 1;
-        active.skipHistoryBump = true;
-        historyLock = true;
-        frameHistory.back();
-        historyLock = false;
-        syncMobileChrome();
-        return;
-      } catch {
-        active.frameHistory = previousDepth;
-        active.skipHistoryBump = false;
-        historyLock = false;
-      }
-    }
-    if (visits.length > 1) {
+    const currentKey = key(active.url), currentUrl = active.url;
+    while (visits.length > 1) {
       visits.pop();
       const previous = visits[visits.length - 1];
+      if (!previous) break;
+      if (previous.key === currentKey && previous.url === currentUrl) continue;
       historyLock = true;
-      const existing = tabs.find(tab => key(tab.url) === previous.key);
-      if (existing) activate(existing);
-      else open(previous.url);
+      restoreVisit(previous);
       historyLock = false;
       syncMobileChrome();
       return;
     }
-    if (key(active.url) !== '/') open('/');
+    if (!startedAtHome && currentKey !== '/') {
+      historyLock = true;
+      open('/');
+      historyLock = false;
+    }
+    syncMobileChrome();
   }
   function syncMobileChrome() {
     if (mobileTitle) mobileTitle.textContent = active?.title || T('工作区');
@@ -354,7 +369,14 @@
   window.addEventListener('pageshow', retryFailedTabs);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) retryFailedTabs(); });
   function frameTitle(tab) { tab.frame.title = tab.title; }
-  window.addEventListener('hashchange', () => { try { open(decodeURIComponent(location.hash.slice(1)) || '/'); } catch { open('/'); } });
+  window.addEventListener('hashchange', () => {
+    if (historyLock) return;
+    try {
+      const url = decodeURIComponent(location.hash.slice(1)) || '/';
+      if (active && active.url === url) return;
+      open(url);
+    } catch { open('/'); }
+  });
   try { open(decodeURIComponent(location.hash.slice(1)) || '/'); } catch { open('/'); }
   if (!tabs.length) open('/');
 })();

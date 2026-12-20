@@ -51,7 +51,12 @@ function setup(hash = '#%2F') {
         };
         element.contentWindow = win;
         element.navigations = [];
-        Object.defineProperty(element, 'src', { set(value) { this.navigations.push(value); } });
+        Object.defineProperty(element, 'src', { set(value) {
+          this.navigations.push(value);
+          const path = String(value || '/');
+          win.location.pathname = path.split('?')[0];
+          win.location.href = 'https://example.test' + path;
+        } });
         frames.push(element);
       }
       return element;
@@ -68,10 +73,14 @@ function setup(hash = '#%2F') {
   return {
     frames, elements, location, document, windowEvents,
     ready(frame = frames[0], title = '首页 - 发票工具', pathname = '/') {
-      frame.contentWindow.document.hasMain = true;
-      frame.contentWindow.document.documentElement.dataset.workspaceReady = '1';
-      frame.contentWindow.document.title = title;
-      frame.contentWindow.location.pathname = pathname;
+      const doc = node('document');
+      doc.documentElement = { dataset: { workspaceReady: '1' } };
+      doc.title = title;
+      doc.hasMain = true;
+      doc.querySelector = selector => selector === '.main' ? node('main') : (selector === '.page-header' ? null : node('control'));
+      doc.addEventListener = (name, fn) => { (doc.handlers[name] ||= []).push(fn); };
+      frame.contentWindow.document = doc;
+      frame.contentWindow.location.pathname = pathname.split('?')[0];
       frame.contentWindow.location.href = 'https://example.test' + pathname;
       frame.handlers.load[0]();
     },
@@ -129,7 +138,52 @@ function setup(hash = '#%2F') {
   });
   s.frames[0].handlers.load[0]();
   s.elements.workspaceMobileBack.handlers.click[0]();
-  assert.equal(s.frames[0].contentWindow.history.backs, 1, 'in-page navigation uses iframe history');
+  assert.equal(s.frames[0].contentWindow.history.backs, 0, 'in-page Back restores the visit URL instead of iframe history');
+  assert.equal(s.frames[0].navigations.at(-1), '/expenses');
+  s.ready(s.frames[0], '报销单 - 发票工具', '/expenses');
+  assert.equal(s.elements.workspaceMobileTitle.textContent, '报销单');
 }
 
-console.log('Workspace mobile nav: 4 regressions passed');
+{
+  const s = setup('#%2F');
+  s.ready();
+  s.openPath('/service-orders', '工单');
+  const detail = s.openPath('/service-orders/1', 'SO-TEST1');
+  detail.contentWindow.location.href = 'https://example.test/service-orders/1/edit';
+  detail.contentWindow.location.pathname = '/service-orders/1/edit';
+  detail.contentWindow.document = Object.assign({}, detail.contentWindow.document, {
+    title: '编辑工单 - 发票工具',
+    hasMain: true,
+    documentElement: { dataset: { workspaceReady: '1' } },
+    querySelector: selector => selector === '.main' ? {} : null,
+    addEventListener() {},
+  });
+  detail.handlers.load[0]();
+  assert.equal(s.elements.workspaceMobileTitle.textContent, '编辑工单');
+  const backs = [];
+  s.elements.workspaceMobileBack.handlers.click[0]();
+  assert.equal(detail.navigations.at(-1), '/service-orders/1');
+  s.ready(detail, 'SO-TEST1 - 发票工具', '/service-orders/1');
+  backs.push(s.elements.workspaceMobileTitle.textContent);
+  s.elements.workspaceMobileBack.handlers.click[0]();
+  backs.push(s.elements.workspaceMobileTitle.textContent);
+  s.elements.workspaceMobileBack.handlers.click[0]();
+  backs.push(s.elements.workspaceMobileTitle.textContent);
+  assert.deepEqual(backs, ['SO-TEST1', '工单', '首页']);
+  assert.equal(s.frames.length, 3, 'Back from 编辑工单 must not spawn extra tabs');
+  assert.equal(detail.contentWindow.history.backs, 0);
+}
+
+{
+  const s = setup('#%2F');
+  s.ready();
+  s.frames[0].contentWindow.workspaceOpen('/reports', '报表');
+  const frame = s.frames[s.frames.length - 1];
+  s.ready(frame, '工单查询 - 发票工具', '/reports/service-orders');
+  assert.equal(s.elements.workspaceMobileTitle.textContent, '工单查询');
+  s.elements.workspaceMobileBack.handlers.click[0]();
+  assert.equal(s.elements.workspaceMobileTitle.textContent, '首页');
+  assert.equal(s.frames.length, 2, 'redirected report Back returns home without reopening the alias');
+}
+
+console.log('Workspace mobile nav: 6 regressions passed');
