@@ -95,6 +95,11 @@ class TestPwaSafeAreaTopbar(unittest.TestCase):
             "env(safe-area-inset-top)", block,
             ".topbar 缺少 env(safe-area-inset-top) 内边距：PWA 独立模式下顶栏会被状态栏遮挡",
         )
+        workspace_css = (PROJECT_ROOT / "static" / "workspace.css").read_text(encoding="utf-8")
+        self.assertIn(
+            "env(safe-area-inset-top)", workspace_css,
+            "手机工作区顶栏缺少 env(safe-area-inset-top)：独立模式下返回/标题/菜单会被状态栏遮挡",
+        )
 
     def test_navigation_container_is_topbar_not_sidebar(self):
         """防止「改了 CSS 文件但选择器已不是真实导航容器」这种假修复。"""
