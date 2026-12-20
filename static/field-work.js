@@ -3425,7 +3425,7 @@
   window.addEventListener('pageshow',() => { invalidateDB(); });
   window.addEventListener('beforeinstallprompt', event => { event.preventDefault(); installPrompt = event; $('installApp').hidden = false; });
   $('installApp').addEventListener('click', async () => { await installPrompt?.prompt(); installPrompt = null; $('installApp').hidden = true; });
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('/field/sw.js').catch(() => notice('离线界面尚未准备好，请联网重新打开一次。',true));
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('/field/sw.js', {updateViaCache:'none'}).then(reg => reg.update().catch(() => {})).catch(() => notice('离线界面尚未准备好，请联网重新打开一次。',true));
   navigator.storage?.persist?.().catch(() => {});
   bootstrap().catch(error => notice('无法准备现场工作界面：'+error.message,true));
 })();

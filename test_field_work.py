@@ -858,7 +858,7 @@ class FieldWorkTest(unittest.TestCase):
         self.assertEqual(response.status_code,200)
         self.assertNotIn('Submitter',response.text)
         self.assertNotIn('SO-DELEGATE',response.text)
-        self.assertEqual(self.http.get('/field/manifest.webmanifest').json['scope'],'/field/')
+        self.assertEqual(self.http.get('/field/manifest.webmanifest').json['scope'],'/')
         with self.http.get('/field/sw.js') as response:
             self.assertEqual(response.status_code,200)
 

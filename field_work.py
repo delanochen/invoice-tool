@@ -1226,10 +1226,19 @@ def register_field_routes(app, api):
 
     @app.get('/field/manifest.webmanifest')
     def field_manifest():
-        return jsonify(name='Prasinos Power 现场工作', short_name='Prasinos', id='/field/',
-                       start_url='/field/', scope='/field/', display='standalone',
+        # scope=/ keeps login, language, logout and management pages inside the
+        # installed field PWA. A /field/ scope kicked iOS standalone users out
+        # to Safari as soon as they tapped 登录系统.
+        response = jsonify(name='Prasinos Power 现场工作', short_name='现场工作', id='/field/',
+                       start_url='/field/', scope='/', display='standalone',
                        background_color='#f3f7f6', theme_color='#0f766e',
-                       icons=[dict(src=f'/static/field-icon-{size}.png', sizes=f'{size}x{size}', type='image/png') for size in (192, 512)])
+                       icons=[
+                           dict(src='/static/field-icon-192.png', sizes='192x192', type='image/png', purpose='any'),
+                           dict(src='/static/field-icon-512.png', sizes='512x512', type='image/png', purpose='any'),
+                           dict(src='/static/field-icon-512-maskable.png', sizes='512x512', type='image/png', purpose='maskable'),
+                       ])
+        response.headers['Cache-Control'] = 'no-cache'
+        return response
 
     @app.get('/field/sw.js')
     def field_service_worker():

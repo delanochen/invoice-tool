@@ -112,7 +112,7 @@
       <form method="post" enctype="multipart/form-data" class="field-ai-form" id="fieldAiForm">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <input type="hidden" name="conversation_context" id="fieldAiConversationContext" value="">
-        <input type="file" id="fieldAiImage" name="image" accept="image/jpeg,image/png,image/webp" capture="environment" hidden>
+        <input type="file" id="fieldAiImage" name="image" accept="image/*,.heic,.heif,.avif,image/jpeg,image/png,image/webp" hidden>
         <button class="field-ai-upload" type="button" id="fieldAiUpload" title="上传/拍摄故障照片" aria-label="上传照片">＋</button>
         <textarea id="question" name="question" maxlength="2000" rows="1" placeholder="向 PP Field AI 提问，或上传故障照片…">{{ '' if answer or error else question }}</textarea>
         <button class="field-ai-send" type="submit" title="发送" aria-label="发送">↑</button>

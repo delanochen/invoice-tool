@@ -51,12 +51,19 @@ class TestPwaTemplateContract(unittest.TestCase):
         self.assertIn("mobile-web-app-capable", html)
         self.assertIn("apple-touch-icon", html)
         self.assertIn("app_service_worker", html)
-        self.assertIn("serviceWorker", html)
+        self.assertIn("ios-pwa.js", html)
+        self.assertIn("field-icon-180.png", html)
+        self.assertIn("apple-mobile-web-app-title", html)
+        self.assertIn("viewport-fit=cover", html)
+        helper = (PROJECT_ROOT / "static" / "ios-pwa.js").read_text(encoding="utf-8")
+        self.assertIn("serviceWorker", helper)
+        self.assertIn("updateViaCache", helper)
 
     def test_service_worker_file_exists(self):
         sw = (PROJECT_ROOT / "static" / "app-sw.js").read_text(encoding="utf-8")
         self.assertIn("addEventListener(\"fetch\"", sw)
-        self.assertIn("fetch(event.request)", sw)
+        self.assertNotIn("event.respondWith", sw)
+        self.assertNotIn("caches.open", sw)
 
 
 class TestPwaSafeAreaTopbar(unittest.TestCase):
@@ -112,13 +119,62 @@ class TestPwaSafeAreaTopbar(unittest.TestCase):
             r"\.topbar\s+\.mobile-menu-toggle\s*\{([^}]*)\}", self.css, re.S
         )
         declarations = next(
-            (candidate for candidate in mobile_button_blocks if "height: 26px" in candidate),
+            (candidate for candidate in mobile_button_blocks if "height: 40px" in candidate),
             "",
         )
         self.assertTrue(declarations, "没有找到移动端菜单按钮的固定高度规则")
         self.assertIn("align-self: center", declarations)
-        self.assertIn("height: 26px", declarations)
-        self.assertIn("min-height: 26px", declarations)
+        self.assertIn("height: 40px", declarations)
+        self.assertIn("min-height: 40px", declarations)
+
+
+class TestIosPwaEntryPages(unittest.TestCase):
+    def test_field_page_has_ios_standalone_meta(self):
+        html = (PROJECT_ROOT / "templates" / "field_work.html").read_text(encoding="utf-8")
+        for token in (
+            "viewport-fit=cover",
+            "apple-mobile-web-app-capable",
+            "apple-mobile-web-app-status-bar-style",
+            "apple-mobile-web-app-title",
+            "field-icon-180.png",
+            "ios-pwa.js",
+            "theme-color",
+        ):
+            self.assertIn(token, html)
+
+    def test_login_inherits_pwa_meta_from_base(self):
+        html = (PROJECT_ROOT / "templates" / "login.html").read_text(encoding="utf-8")
+        self.assertIn('{% extends "base.html" %}', html)
+
+    def test_ios_install_tip_is_dismissible_and_chinese(self):
+        script = (PROJECT_ROOT / "static" / "ios-pwa.js").read_text(encoding="utf-8")
+        self.assertIn("添加到主屏幕", script)
+        self.assertIn("prasinos-ios-a2hs-dismissed", script)
+        self.assertIn("isStandaloneDisplay", script)
+        self.assertIn("isIosSafari", script)
+
+    def test_apple_touch_icon_is_180_png(self):
+        data = (PROJECT_ROOT / "static" / "field-icon-180.png").read_bytes()
+        self.assertEqual(data[:8], b"\x89PNG\r\n\x1a\n")
+        width = int.from_bytes(data[16:20], "big")
+        height = int.from_bytes(data[20:24], "big")
+        self.assertEqual((width, height), (180, 180))
+
+    def test_field_service_worker_skips_mutating_requests(self):
+        sw = (PROJECT_ROOT / "static" / "field-sw.js").read_text(encoding="utf-8")
+        self.assertIn("prasinos-field-142", sw)
+        self.assertIn("event.request.method !== 'GET'", sw)
+        self.assertIn("/api/", sw)
+
+
+class TestFieldManifestScope(Phase9TestBase):
+    def test_field_manifest_scope_covers_login(self):
+        data = self.client.get("/field/manifest.webmanifest").get_json()
+        self.assertEqual(data["start_url"], "/field/")
+        self.assertEqual(data["scope"], "/")
+        self.assertEqual(data["display"], "standalone")
+        purposes = {icon.get("purpose") for icon in data["icons"]}
+        self.assertIn("maskable", purposes)
 
 
 if __name__ == "__main__":

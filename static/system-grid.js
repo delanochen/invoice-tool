@@ -120,7 +120,9 @@
       // Opt-in frozen header / fixed body height. Set `data-grid-height="100%"`
       // (or any CSS height) on the source table; without it the grid keeps the
       // legacy behaviour of growing with the page.
-      const gridHeight = source.dataset.gridHeight;
+      const mobileFlow = window.matchMedia('(max-width: 1024px)').matches
+        && !source.closest('.permission-app');
+      const gridHeight = mobileFlow ? undefined : source.dataset.gridHeight;
       // Opt-in totals-row position: data-grid-calcs="bottom" keeps the yellow
       // totals row in the footer only (dense ERP look); default stays "both".
       const gridCalcs = source.dataset.gridCalcs;

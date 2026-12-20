@@ -237,11 +237,14 @@
   /* --------------------------------------------------------- Toolbar */
   const form = app.querySelector('[data-erp-filter]');
   // 手机上筛选区默认收起，把屏幕让给数据；点“筛选”再展开。
-  if (form && app.dataset.filterStart === 'collapsed'
-      && window.matchMedia('(max-width: 1024px)').matches) {
+  if (form && window.matchMedia('(max-width: 1024px)').matches
+      && (app.dataset.filterStart === 'collapsed' || app.querySelector('[data-erp-action="toggle-filter"]'))) {
     form.classList.add('collapsed');
     const toggle = app.querySelector('[data-erp-action="toggle-filter"]');
-    if (toggle) toggle.setAttribute('aria-expanded', 'false');
+    if (toggle) {
+      toggle.setAttribute('aria-expanded', 'false');
+      toggle.textContent = '筛选';
+    }
   }
   app.querySelectorAll('[data-erp-action]').forEach(button => {
     button.addEventListener('click', () => {
@@ -288,9 +291,10 @@
       document.documentElement.style.setProperty('--erp-status-h', `${statusBarEl.offsetHeight}px`);
     }
     const mobileFlowPage = window.matchMedia('(max-width: 1024px)').matches
-      && (app.querySelector('.service-orders-table') || app.querySelector('.photo-query-table'));
+      && !app.classList.contains('permission-app');
     if (app.classList.contains('erp-app--flow') || mobileFlowPage) {
       app.style.height = '';
+      app.style.minHeight = '';
       return;
     }
     const host = app.parentElement || document.body;
