@@ -361,6 +361,7 @@ def ensure_schema():
                 "select version from invoice_schema_version where singleton=1"
             ).fetchone()
             if row and row[0]:
+                _apply_client_docs_schema(conn)
                 return  # schema 已就绪
             conn.execute(
                 "INSERT INTO invoice_schema_version "
@@ -369,6 +370,7 @@ def ensure_schema():
                 "DO UPDATE SET version = EXCLUDED.version",
                 (SCHEMA_VERSION, SCHEMA_MARKER_SHA256),
             )
+            _apply_client_docs_schema(conn)
             return
     finally:
         conn.close()
@@ -383,8 +385,24 @@ def ensure_schema():
     conn = connection()
     try:
         conn.execute(sql_text)
+        conn.execute(
+            "INSERT INTO invoice_schema_version "
+            "(singleton, version, source_sha256) VALUES (1, %s, %s) "
+            "ON CONFLICT (singleton) "
+            "DO UPDATE SET version = EXCLUDED.version",
+            (SCHEMA_VERSION, SCHEMA_MARKER_SHA256),
+        )
+        _apply_client_docs_schema(conn)
     finally:
         conn.close()
+
+
+def _apply_client_docs_schema(conn):
+    """Apply additive 0335 客户往来文档 tables on disposable test databases."""
+    sql = (PROJECT_ROOT / "migrations" / "postgresql" / "0335-client-docs.sql").read_text(
+        encoding="utf-8"
+    )
+    conn.execute(sql)
 
 
 def reset_for_class():

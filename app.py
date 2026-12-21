@@ -231,6 +231,7 @@ from PIL import Image, ImageOps
 from pillow_heif import register_heif_opener
 from image_processing import compress_image
 from invoice_tool.knowledge import KnowledgeService, register_knowledge_routes
+from invoice_tool.client_docs import ClientDocsService, register_client_docs_routes
 from invoice_tool.wechat_intelligence import WeChatIntelligenceService, register_wechat_intelligence_routes
 from invoice_tool.field_ai.routes import register_field_ai_routes
 from invoice_tool.whatsapp import WhatsAppService, register_whatsapp_routes
@@ -385,6 +386,7 @@ CUSTOMER_REIMBURSEMENT_DIR = os.path.join(DATA_DIR, "customer-reimbursements")
 COMPANY_ATTACHMENT_DIR = os.path.join(DATA_DIR, "company-attachments")
 USER_ATTACHMENT_DIR = os.path.join(DATA_DIR, "user-attachments")
 KNOWLEDGE_BASE_DIR = os.path.join(DATA_DIR, "knowledge-base")
+CLIENT_DOCS_DIR = os.path.join(DATA_DIR, "client-docs")
 MOBILE_APP_DIR = os.path.join(DATA_DIR, "mobile-app")
 IOS_IPA_PATH = os.path.join(MOBILE_APP_DIR, "PrasinosPower.ipa")
 IOS_BUNDLE_ID = os.environ.get("IOS_BUNDLE_ID", "com.prasinospower.internal").strip()
@@ -625,6 +627,8 @@ def db():
         os.makedirs(CUSTOMER_REIMBURSEMENT_DIR, exist_ok=True)
         os.makedirs(COMPANY_ATTACHMENT_DIR, exist_ok=True)
         os.makedirs(USER_ATTACHMENT_DIR, exist_ok=True)
+        os.makedirs(CLIENT_DOCS_DIR, exist_ok=True)
+        os.makedirs(KNOWLEDGE_BASE_DIR, exist_ok=True)
         g.db = PostgreSQLConnection()
     return g.db
 
@@ -1251,7 +1255,15 @@ def contract_attachment_path(attachment):
 
 
 def save_contract_uploads(contract_id):
-    return _contract_services.save_contract_uploads(contract_id, ALLOWED_ATTACHMENT_LABEL=ALLOWED_ATTACHMENT_LABEL, allowed_attachment=allowed_attachment, contract_attachment_dir=contract_attachment_dir, db=db, g=g, now=now, os=os, request=request, secrets=secrets)
+    result = _contract_services.save_contract_uploads(contract_id, ALLOWED_ATTACHMENT_LABEL=ALLOWED_ATTACHMENT_LABEL, allowed_attachment=allowed_attachment, contract_attachment_dir=contract_attachment_dir, db=db, g=g, now=now, os=os, request=request, secrets=secrets)
+    try:
+        _client_docs_service.backfill_contract_attachments(
+            g.user["id"] if g.user else None, contract_id=contract_id
+        )
+    except Exception:
+        # 合同保存不能因为往来文档目录尚未迁移而失败；页面打开时会再补一次。
+        pass
+    return result
 
 
 def contract_form_values(contract=None):
@@ -4610,6 +4622,26 @@ upload_knowledge_document_version = _knowledge_exports["upload_knowledge_documen
 preview_knowledge_document_version = _knowledge_exports["preview_knowledge_document_version"]
 download_knowledge_document_version = _knowledge_exports["download_knowledge_document_version"]
 delete_knowledge_document = _knowledge_exports["delete_knowledge_document"]
+
+_client_docs_service = ClientDocsService(
+    db=db,
+    now=now,
+    storage_dir=CLIENT_DOCS_DIR,
+    contract_attachments_dir=CONTRACT_ATTACHMENTS_DIR,
+    allowed_attachment=allowed_attachment,
+    allowed_attachment_label=ALLOWED_ATTACHMENT_LABEL,
+)
+_client_docs_exports = register_client_docs_routes(
+    app,
+    service=_client_docs_service,
+    db=db,
+    login_required=login_required,
+    log_action=log_action,
+    is_internal_user=is_internal_user,
+    has_action_permission=has_action_permission,
+    safe_attachment_response=safe_attachment_response,
+)
+client_docs = _client_docs_exports["client_docs"]
 
 _wechat_intelligence_service = WeChatIntelligenceService(db=db)
 _wechat_intelligence_exports = register_wechat_intelligence_routes(

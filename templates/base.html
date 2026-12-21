@@ -71,6 +71,7 @@
       <symbol id="ni-ai" viewBox="0 0 24 24"><path d="M12 3.5 13.9 9.6 20 11.5 13.9 13.4 12 19.5 10.1 13.4 4 11.5 10.1 9.6z"/><path d="M18.5 3v3M17 4.5h3"/></symbol>
       <symbol id="ni-travel" viewBox="0 0 24 24"><path d="M21 4 3 11l7 2.5L12.5 21z"/><path d="m10 13.5 11-9.5"/></symbol>
       <symbol id="ni-book" viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H17v18H6.5A2.5 2.5 0 0 1 4 18.5z"/><path d="M8 3v18"/></symbol>
+      <symbol id="ni-client-docs" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M8 13h8M8 16h5"/></symbol>
       <symbol id="ni-assistant" viewBox="0 0 24 24"><path d="M20 12a7 7 0 0 1-7 7H8.5L4 21.5 5.2 17A7 7 0 0 1 13 5a7 7 0 0 1 7 7z"/><path d="M9.5 12h.01M13 12h.01M16.5 12h.01"/></symbol>
       <symbol id="ni-database" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></symbol>
       <symbol id="ni-factory" viewBox="0 0 24 24"><path d="M3 21V10l5 3V10l5 3V8l8 5v8z"/><path d="M3 21h18"/><path d="M7 21v-3M12 21v-3M17 21v-3"/></symbol>
@@ -93,6 +94,7 @@
             <button type="button" class="mobile-menu-toggle" aria-expanded="false" aria-controls="topnav topbar-account"><span aria-hidden="true">☰</span> <span>菜单</span></button>
           </div>
         {% set contract_endpoints = ["contracts", "new_contract", "contract_detail", "edit_contract"] %}
+        {% set client_docs_endpoints = ["client_docs", "preview_client_doc_file", "download_client_doc_file"] %}
         {% set quotation_endpoints = ["quotations", "new_quotation", "quotation_detail", "edit_quotation"] %}
         {% set order_endpoints = ["service_orders", "new_service_order", "service_order_detail", "edit_service_order", "new_service_report", "edit_service_report"] %}
         {% set order_calendar_endpoints = ["service_order_calendar"] %}
@@ -117,7 +119,7 @@
           <a href="{{ url_for(endpoint) }}" class="translatable-text {{ 'active' if active_endpoint in targets else '' }}" {% if active_endpoint in targets %}aria-current="page"{% endif %} {{ attrs|safe }}>{{ nav_icon(icon) }}{{ label }}</a>
         {%- endmacro %}
         <nav id="topnav">
-          {% set main_endpoints = ["field_work", "field_photo_query", "user_certificate_query", "dashboard", "contracts", "new_contract", "contract_detail", "edit_contract", "quotations", "new_quotation", "quotation_detail", "edit_quotation", "service_orders", "new_service_order", "service_order_detail", "edit_service_order", "new_service_report", "edit_service_report", "service_order_calendar", "service_order_map", "expense_processing", "expense_detail", "new_expense", "edit_expense", "expense_smart_fill", "expense_smart_fill_review", "clients", "buyers", "users"] %}
+          {% set main_endpoints = ["field_work", "field_photo_query", "user_certificate_query", "dashboard", "contracts", "new_contract", "contract_detail", "edit_contract", "client_docs", "preview_client_doc_file", "download_client_doc_file", "quotations", "new_quotation", "quotation_detail", "edit_quotation", "service_orders", "new_service_order", "service_order_detail", "edit_service_order", "new_service_report", "edit_service_report", "service_order_calendar", "service_order_map", "expense_processing", "expense_detail", "new_expense", "edit_expense", "expense_smart_fill", "expense_smart_fill_review", "clients", "buyers", "users"] %}
           {# v0.1.307: messages 不再属于主菜单组 —— 消息提升为菜单栏上的一级入口（见 nav 末尾），
              访问消息页时高亮的是那个入口，不是「主菜单」。 #}
           <details class="nav-group main-group {{ 'active' if active_endpoint in main_endpoints else '' }}" {% if active_endpoint in main_endpoints %}open{% endif %}>
@@ -142,6 +144,9 @@
                 {% endif %}
                 {% if has_menu_permission("contracts") and can_view_contracts() %}
                   {{ nav_link("contracts", "合同", contract_endpoints, icon="contract") }}
+                {% endif %}
+                {% if has_menu_permission("client_docs") and has_action_permission("client_docs", "view") and is_internal_user() %}
+                  {{ nav_link("client_docs", "客户往来文档", client_docs_endpoints, icon="client-docs") }}
                 {% endif %}
                 {% if has_menu_permission("quotations") and can_view_quotations() %}
                   {{ nav_link("quotations", "报价单", quotation_endpoints, icon="quote") }}

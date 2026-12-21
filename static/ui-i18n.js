@@ -212,6 +212,7 @@
     "待发放": "Scheduled",
     "消息": "Messages",
     "知识库": "Knowledge base",
+    "客户往来文档": "Client correspondence",
     "上传 PDF 文档": "Upload PDF document",
     "文档标题": "Document title",
     "分类": "Category",
@@ -925,6 +926,7 @@
   const nl = {
     "现场工作": "Werk op locatie", "员工证书查询": "Medewerkerscertificaten", "工单拍照": "Werkfoto's maken", "照片台账": "Fotoregister", "工单照片台账": "Werkfotoregister",
     "实用工具": "Hulpmiddelen", "AI 日报审查": "AI-dagrapportcontrole", "数据库工具": "Databaseconsole", "知识库": "Kennisbank", "智能助手": "AI-assistent",
+    "客户往来文档": "Klantcorrespondentie",
     "请填写地址。": "Vul een adres in.",
     "菜单": "Menu",
     "工作区导航": "Werkruimtenavigatie",
@@ -1563,6 +1565,7 @@
   const de = {
     "现场工作": "Vor-Ort-Arbeit", "员工证书查询": "Mitarbeiterzertifikate", "工单拍照": "Auftragsfotos aufnehmen", "照片台账": "Fotoregister", "工单照片台账": "Auftragsfotoregister",
     "实用工具": "Dienstprogramme", "AI 日报审查": "KI-Tagesbericht-Prüfung", "数据库工具": "Datenbankkonsole", "知识库": "Wissensdatenbank", "智能助手": "KI-Assistent",
+    "客户往来文档": "Kundenkorrespondenz",
     "请填写地址。": "Bitte geben Sie eine Adresse ein.",
     "菜单": "Menü",
     "工作区导航": "Arbeitsbereich-Navigation",
@@ -2188,6 +2191,7 @@
   const es = {
     "现场工作": "Trabajo de campo", "员工证书查询": "Certificados del personal", "工单拍照": "Tomar fotos del trabajo", "照片台账": "Registro de fotos", "工单照片台账": "Registro de fotos de trabajo",
     "实用工具": "Utilidades", "AI 日报审查": "Revisión de informes diarios IA", "数据库工具": "Consola de base de datos", "知识库": "Base de conocimiento", "智能助手": "Asistente de IA",
+    "客户往来文档": "Correspondencia de clientes",
     "请填写地址。": "Introduce una dirección.",
     "菜单": "Menú",
     "工作区导航": "Navegación del espacio de trabajo",
