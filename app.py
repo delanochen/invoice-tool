@@ -231,7 +231,11 @@ from PIL import Image, ImageOps
 from pillow_heif import register_heif_opener
 from image_processing import compress_image
 from invoice_tool.knowledge import KnowledgeService, register_knowledge_routes
-from invoice_tool.client_docs import ClientDocsService, register_client_docs_routes
+from invoice_tool.client_docs import (
+    ClientDocsService,
+    register_client_docs_routes,
+    user_can_access_client_docs,
+)
 from invoice_tool.wechat_intelligence import WeChatIntelligenceService, register_wechat_intelligence_routes
 from invoice_tool.field_ai.routes import register_field_ai_routes
 from invoice_tool.whatsapp import WhatsAppService, register_whatsapp_routes
@@ -1042,7 +1046,13 @@ def menu_permission_overrides():
     return _split_authorization.menu_permission_overrides(db=db, g=g)
 
 
+def can_access_client_docs(user=None):
+    return user_can_access_client_docs(g.user if user is None else user)
+
+
 def has_menu_permission(menu_key, role=None):
+    if menu_key == "client_docs":
+        return can_access_client_docs()
     return _split_authorization.has_menu_permission(menu_key, role, DEFAULT_ACTION_ROLES=DEFAULT_ACTION_ROLES, DEFAULT_MENU_ROLES=DEFAULT_MENU_ROLES, ROLE_OPTIONS=ROLE_OPTIONS, action_permission_overrides=action_permission_overrides, g=g, menu_permission_overrides=menu_permission_overrides, normalized_role=normalized_role)
 
 
@@ -1051,6 +1061,8 @@ def action_permission_overrides():
 
 
 def has_action_permission(resource_key, action_key, role=None):
+    if resource_key == "client_docs":
+        return can_access_client_docs()
     return _split_authorization.has_action_permission(resource_key, action_key, role, DEFAULT_ACTION_ROLES=DEFAULT_ACTION_ROLES, DEFAULT_MENU_ROLES=DEFAULT_MENU_ROLES, MANAGER_FINANCE_INHERITANCE_EXCEPTIONS=MANAGER_FINANCE_INHERITANCE_EXCEPTIONS, ROLE_OPTIONS=ROLE_OPTIONS, action_permission_overrides=action_permission_overrides, g=g, menu_permission_overrides=menu_permission_overrides, normalized_role=normalized_role)
 
 
@@ -1190,6 +1202,7 @@ app.jinja_env.globals["can_view_audit_logs"] = can_view_audit_logs
 app.jinja_env.globals["can_use_database_console"] = can_use_database_console
 app.jinja_env.globals["has_menu_permission"] = has_menu_permission
 app.jinja_env.globals["has_action_permission"] = has_action_permission
+app.jinja_env.globals["can_access_client_docs"] = can_access_client_docs
 app.jinja_env.globals["normalized_role"] = normalized_role
 app.jinja_env.globals["requires_user_address"] = requires_user_address
 app.jinja_env.globals["client_order_number_warning"] = client_order_number_warning

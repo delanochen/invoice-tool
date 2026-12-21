@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import logging
 import os
 import re
 import secrets
 import shutil
+
+logger = logging.getLogger(__name__)
 
 
 STANDARD_PRESETS = (
@@ -75,6 +78,25 @@ class ClientDocsService:
 
     def db(self):
         return self._db()
+
+    def schema_readable(self):
+        """True when the runtime role can read the 客户往来文档 tables.
+
+        Production never creates schema from request code: invoice_app has no
+        DDL rights, and PostgreSQLConnection rejects DDL. Missing tables or
+        missing GRANTs must not 500 the page.
+        """
+        try:
+            self.db().execute("select 1 from client_doc_folders limit 1").fetchone()
+            self.db().execute("select 1 from client_doc_files limit 1").fetchone()
+            return True
+        except Exception:
+            logger.exception("客户往来文档 tables are not readable")
+            try:
+                self.db().rollback()
+            except Exception:
+                logger.exception("客户往来文档 schema probe rollback failed")
+            return False
 
     def folder_dir(self, folder_id):
         path = os.path.join(self.storage_dir, str(folder_id))
@@ -210,7 +232,7 @@ class ClientDocsService:
             select id from client_doc_folders
             where coalesce(parent_id, 0) = coalesce(?, 0)
               and lower(name) = lower(?)
-              and (? is null or id != ?)
+              and (cast(? as bigint) is null or id != ?)
             """,
             (parent_id, name, exclude_id, exclude_id),
         ).fetchone()
@@ -468,92 +490,158 @@ class ClientDocsService:
 
     def backfill_contract_attachments(self, user_id=None, contract_id=None):
         """Copy existing contract attachments into 客户往来文档 without touching originals."""
+        empty = {
+            "copied": 0,
+            "skipped": 0,
+            "missing": 0,
+            "errors": 0,
+            "total": 0,
+        }
+        if not self.schema_readable():
+            empty["errors"] = 1
+            return empty
         clauses = ["1 = 1"]
         params = []
         if contract_id is not None:
             clauses.append("contract_attachments.contract_id = ?")
             params.append(contract_id)
-        rows = self.db().execute(
-            f"""
-            select contract_attachments.*,
-                   contracts.client_id,
-                   contracts.contract_number,
-                   clients.client_number,
-                   clients.name as client_name,
-                   clients.short_name as client_short_name
-            from contract_attachments
-            join contracts on contracts.id = contract_attachments.contract_id
-            join clients on clients.id = contracts.client_id
-            where {" and ".join(clauses)}
-            order by contract_attachments.id
-            """,
-            params,
-        ).fetchall()
+        try:
+            rows = self.db().execute(
+                f"""
+                select contract_attachments.*,
+                       contracts.client_id,
+                       contracts.contract_number,
+                       clients.client_number,
+                       clients.name as client_name,
+                       clients.short_name as client_short_name
+                from contract_attachments
+                join contracts on contracts.id = contract_attachments.contract_id
+                join clients on clients.id = contracts.client_id
+                where {" and ".join(clauses)}
+                order by contract_attachments.id
+                """,
+                params,
+            ).fetchall()
+        except Exception:
+            logger.exception("客户往来文档 backfill could not list contract attachments")
+            try:
+                self.db().rollback()
+            except Exception:
+                logger.exception("客户往来文档 backfill list rollback failed")
+            empty["errors"] = 1
+            return empty
         copied = 0
         skipped = 0
         missing = 0
+        errors = 0
         actor_id = user_id
+        connection = self.db()
+        if hasattr(connection, "begin_write"):
+            connection.begin_write()
         for attachment in rows:
-            existing = self.db().execute(
-                """
-                select id from client_doc_files
-                where source_contract_attachment_id = ?
-                """,
-                (attachment["id"],),
-            ).fetchone()
-            if existing:
-                skipped += 1
-                continue
-            source_path = self.contract_attachment_path(attachment)
-            if not os.path.isfile(source_path):
-                missing += 1
-                continue
-            if actor_id is None:
-                actor_id = attachment["uploaded_by"]
-            customer_folder = self.create_customer_folder_from_client(
-                attachment["client_id"], actor_id
-            )
-            preset_key = classify_contract_filename(attachment["original_filename"])
-            target_folder = self.create_subfolder(
-                customer_folder["id"], None, actor_id, preset_key=preset_key
-            )
-            original_filename = attachment["original_filename"]
-            duplicate = self.db().execute(
-                """
-                select id from client_doc_files
-                where folder_id = ? and lower(original_filename) = lower(?)
-                """,
-                (target_folder["id"], original_filename),
-            ).fetchone()
-            if duplicate:
-                original_filename = f"{attachment['contract_number']}_{original_filename}"
-            extension = (
-                original_filename.rsplit(".", 1)[1].lower()
-                if "." in original_filename
-                else "bin"
-            )
-            stored_filename = f"{secrets.token_hex(12)}.{extension}"
-            destination = os.path.join(self.folder_dir(target_folder["id"]), stored_filename)
-            shutil.copy2(source_path, destination)
-            self.db().execute(
-                """
-                insert into client_doc_files (
-                    folder_id, original_filename, stored_filename, content_type,
-                    file_size, uploaded_by, uploaded_at, source_kind,
-                    source_contract_attachment_id, notes
-                ) values (?, ?, ?, ?, ?, ?, ?, 'contract_attachment', ?, ?)
-                """,
-                (
-                    target_folder["id"],
-                    original_filename,
-                    stored_filename,
-                    attachment["content_type"],
-                    os.path.getsize(destination),
-                    attachment["uploaded_by"],
-                    attachment["uploaded_at"] or self._now(),
+            destination = None
+            connection.execute("SAVEPOINT client_doc_backfill")
+            try:
+                existing = self.db().execute(
+                    """
+                    select id from client_doc_files
+                    where source_contract_attachment_id = ?
+                    """,
+                    (attachment["id"],),
+                ).fetchone()
+                if existing:
+                    skipped += 1
+                    connection.execute("RELEASE SAVEPOINT client_doc_backfill")
+                    continue
+                source_path = self.contract_attachment_path(attachment)
+                if not os.path.isfile(source_path):
+                    missing += 1
+                    logger.warning(
+                        "客户往来文档 backfill skipped missing contract attachment "
+                        "id=%s path=%s",
+                        attachment["id"],
+                        source_path,
+                    )
+                    connection.execute("RELEASE SAVEPOINT client_doc_backfill")
+                    continue
+                if actor_id is None:
+                    actor_id = attachment["uploaded_by"]
+                customer_folder = self.create_customer_folder_from_client(
+                    attachment["client_id"], actor_id
+                )
+                preset_key = classify_contract_filename(attachment["original_filename"])
+                target_folder = self.create_subfolder(
+                    customer_folder["id"], None, actor_id, preset_key=preset_key
+                )
+                original_filename = attachment["original_filename"]
+                duplicate = self.db().execute(
+                    """
+                    select id from client_doc_files
+                    where folder_id = ? and lower(original_filename) = lower(?)
+                    """,
+                    (target_folder["id"], original_filename),
+                ).fetchone()
+                if duplicate:
+                    original_filename = f"{attachment['contract_number']}_{original_filename}"
+                extension = (
+                    original_filename.rsplit(".", 1)[1].lower()
+                    if "." in original_filename
+                    else "bin"
+                )
+                stored_filename = f"{secrets.token_hex(12)}.{extension}"
+                destination = os.path.join(
+                    self.folder_dir(target_folder["id"]), stored_filename
+                )
+                shutil.copy2(source_path, destination)
+                self.db().execute(
+                    """
+                    insert into client_doc_files (
+                        folder_id, original_filename, stored_filename, content_type,
+                        file_size, uploaded_by, uploaded_at, source_kind,
+                        source_contract_attachment_id, notes
+                    ) values (?, ?, ?, ?, ?, ?, ?, 'contract_attachment', ?, ?)
+                    """,
+                    (
+                        target_folder["id"],
+                        original_filename,
+                        stored_filename,
+                        attachment["content_type"],
+                        os.path.getsize(destination),
+                        attachment["uploaded_by"],
+                        attachment["uploaded_at"] or self._now(),
+                        attachment["id"],
+                        f"来自合同 {attachment['contract_number']}",
+                    ),
+                )
+                connection.execute("RELEASE SAVEPOINT client_doc_backfill")
+                copied += 1
+            except Exception:
+                errors += 1
+                logger.exception(
+                    "客户往来文档 backfill skipped contract attachment id=%s",
                     attachment["id"],
-                    f"来自合同 {attachment['contract_number']}",
-                ),
-            )
-            copied += 1
-        return {"copied": copied, "skipped": skipped, "missing": missing, "total": len(rows)}
+                )
+                try:
+                    connection.execute("ROLLBACK TO SAVEPOINT client_doc_backfill")
+                    connection.execute("RELEASE SAVEPOINT client_doc_backfill")
+                except Exception:
+                    logger.exception(
+                        "客户往来文档 backfill savepoint rollback failed for attachment id=%s",
+                        attachment["id"],
+                    )
+                    try:
+                        connection.rollback()
+                    except Exception:
+                        logger.exception("客户往来文档 backfill transaction rollback failed")
+                if destination:
+                    try:
+                        os.remove(destination)
+                    except OSError:
+                        pass
+        return {
+            "copied": copied,
+            "skipped": skipped,
+            "missing": missing,
+            "errors": errors,
+            "total": len(rows),
+        }

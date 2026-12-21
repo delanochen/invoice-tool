@@ -385,6 +385,9 @@ def ensure_schema():
     conn = connection()
     try:
         conn.execute(sql_text)
+        # pg_dump sets search_path to '' for the session; restore it before
+        # writing the schema marker or applying later additive migrations.
+        conn.execute("SET search_path TO public")
         conn.execute(
             "INSERT INTO invoice_schema_version "
             "(singleton, version, source_sha256) VALUES (1, %s, %s) "
@@ -398,7 +401,7 @@ def ensure_schema():
 
 
 def _apply_client_docs_schema(conn):
-    """Apply additive 0335 客户往来文档 tables on disposable test databases."""
+    """Apply additive 0335 客户往来文档 tables and runtime-role grants."""
     sql = (PROJECT_ROOT / "migrations" / "postgresql" / "0335-client-docs.sql").read_text(
         encoding="utf-8"
     )

@@ -1,8 +1,13 @@
 """客户往来文档 pages and file endpoints."""
 
+import logging
+
 from flask import abort, flash, g, redirect, render_template, request, send_file, url_for
 
+from .access import user_can_access_client_docs
 from .services import PRESET_LABELS, STANDARD_PRESETS
+
+logger = logging.getLogger(__name__)
 
 
 def register_client_docs_routes(
@@ -17,6 +22,8 @@ def register_client_docs_routes(
     safe_attachment_response,
 ):
     def require_view():
+        if not user_can_access_client_docs(g.user):
+            abort(403)
         if not is_internal_user() or not has_action_permission("client_docs", "view"):
             abort(403)
 
@@ -40,44 +47,108 @@ def register_client_docs_routes(
         except (TypeError, ValueError):
             return None
 
+    def empty_page(query, warning):
+        return render_template(
+            "client_docs.html",
+            query=query,
+            folder=None,
+            customer_folder=None,
+            customer_folders=[],
+            child_folders=[],
+            files=[],
+            search_hits=[],
+            breadcrumbs=[{"label": "客户往来文档", "folder_id": None}],
+            tree=[],
+            unlinked_clients=[],
+            existing_preset_keys=set(),
+            presets=STANDARD_PRESETS,
+            preset_labels=PRESET_LABELS,
+            can_create=False,
+            can_edit=False,
+            can_delete=False,
+            move_targets=[],
+            page_warning=warning,
+        )
+
+    def backfill_warning(result):
+        missing = int(result.get("missing") or 0)
+        errors = int(result.get("errors") or 0)
+        if not missing and not errors:
+            return None
+        parts = []
+        if missing:
+            parts.append(f"{missing} 个合同附件在磁盘上找不到，已跳过")
+        if errors:
+            parts.append(f"{errors} 个合同附件未能复制，已跳过")
+        return "部分合同附件未能整理到客户往来文档：" + "；".join(parts) + "。页面其余内容仍可使用。"
+
     @login_required
     def client_docs():
         require_view()
-        service.backfill_contract_attachments(g.user["id"])
-        db().commit()
         query = request.args.get("q", "").strip()
-        folder_id = current_folder_id()
-        customer_folders = service.list_customer_folders()
-        folder = service.get_folder(folder_id) if folder_id else None
-        if folder_id and not folder:
-            abort(404)
-        customer_folder = service.customer_folder_for(folder) if folder else None
-        child_folders = (
-            service.list_child_folders(customer_folder["id"]) if customer_folder else []
-        )
-        existing_preset_keys = {
-            child["preset_key"] for child in child_folders if child["preset_key"]
-        }
-        files = []
-        search_hits = []
-        if query:
-            search_hits = service.search_files(query)
-        elif folder:
-            files = service.list_files(folder["id"])
-        breadcrumbs = [{"label": "客户往来文档", "folder_id": None}]
-        if customer_folder:
-            breadcrumbs.append(
-                {"label": customer_folder["name"], "folder_id": customer_folder["id"]}
+        page_warning = None
+        if not service.schema_readable():
+            return empty_page(
+                query,
+                "客户往来文档数据表尚未就绪。请等待部署完成数据库升级后刷新本页。",
             )
-        if folder and folder["folder_level"] == 3:
-            breadcrumbs.append({"label": folder["name"], "folder_id": folder["id"]})
-        tree = []
-        for customer in customer_folders:
-            tree.append(
-                {
-                    "folder": customer,
-                    "children": service.list_child_folders(customer["id"]),
-                }
+        try:
+            result = service.backfill_contract_attachments(g.user["id"])
+            db().commit()
+            page_warning = backfill_warning(result)
+        except Exception:
+            logger.exception("客户往来文档 backfill failed")
+            try:
+                db().rollback()
+            except Exception:
+                logger.exception("客户往来文档 backfill rollback failed")
+            page_warning = "合同附件自动整理未完成，已跳过异常记录。页面其余内容仍可使用。"
+        folder_id = current_folder_id()
+        try:
+            customer_folders = service.list_customer_folders()
+            folder = service.get_folder(folder_id) if folder_id else None
+            if folder_id and not folder:
+                abort(404)
+            customer_folder = service.customer_folder_for(folder) if folder else None
+            child_folders = (
+                service.list_child_folders(customer_folder["id"]) if customer_folder else []
+            )
+            existing_preset_keys = {
+                child["preset_key"] for child in child_folders if child["preset_key"]
+            }
+            files = []
+            search_hits = []
+            if query:
+                search_hits = service.search_files(query)
+            elif folder:
+                files = service.list_files(folder["id"])
+            breadcrumbs = [{"label": "客户往来文档", "folder_id": None}]
+            if customer_folder:
+                breadcrumbs.append(
+                    {"label": customer_folder["name"], "folder_id": customer_folder["id"]}
+                )
+            if folder and folder["folder_level"] == 3:
+                breadcrumbs.append({"label": folder["name"], "folder_id": folder["id"]})
+            tree = []
+            for customer in customer_folders:
+                tree.append(
+                    {
+                        "folder": customer,
+                        "children": service.list_child_folders(customer["id"]),
+                    }
+                )
+            unlinked_clients = service.unlinked_clients()
+            move_targets = service.move_targets(folder["id"]) if folder else []
+        except Exception:
+            logger.exception("客户往来文档 page query failed")
+            try:
+                db().rollback()
+            except Exception:
+                logger.exception("客户往来文档 page query rollback failed")
+            return empty_page(
+                query,
+                page_warning
+                or "客户往来文档暂时无法读取，请稍后刷新。其他功能不受影响。",
             )
         return render_template(
             "client_docs.html",
@@ -90,14 +161,15 @@ def register_client_docs_routes(
             search_hits=search_hits,
             breadcrumbs=breadcrumbs,
             tree=tree,
-            unlinked_clients=service.unlinked_clients(),
+            unlinked_clients=unlinked_clients,
             existing_preset_keys=existing_preset_keys,
             presets=STANDARD_PRESETS,
             preset_labels=PRESET_LABELS,
             can_create=has_action_permission("client_docs", "create"),
             can_edit=has_action_permission("client_docs", "edit"),
             can_delete=has_action_permission("client_docs", "delete"),
-            move_targets=service.move_targets(folder["id"]) if folder else [],
+            move_targets=move_targets,
+            page_warning=page_warning,
         )
 
     @login_required

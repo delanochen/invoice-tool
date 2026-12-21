@@ -145,7 +145,7 @@
                 {% if has_menu_permission("contracts") and can_view_contracts() %}
                   {{ nav_link("contracts", "合同", contract_endpoints, icon="contract") }}
                 {% endif %}
-                {% if has_menu_permission("client_docs") and has_action_permission("client_docs", "view") and is_internal_user() %}
+                {% if can_access_client_docs() %}
                   {{ nav_link("client_docs", "客户往来文档", client_docs_endpoints, icon="client-docs") }}
                 {% endif %}
                 {% if has_menu_permission("quotations") and can_view_quotations() %}
