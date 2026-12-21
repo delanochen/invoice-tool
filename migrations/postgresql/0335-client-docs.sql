@@ -103,4 +103,36 @@ BEGIN
     END IF;
 END $do$;
 
+-- New tables are owned by the migration role. Production connects as invoice_app
+-- (tests as invoice_test); without these grants GET /client-docs fails with
+-- permission denied. Sequence USAGE is required for identity inserts.
+DO $$
+DECLARE app_role text;
+BEGIN
+    FOREACH app_role IN ARRAY ARRAY['invoice_app', 'invoice_test'] LOOP
+        IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = app_role) THEN
+            EXECUTE format(
+                'GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.client_doc_folders TO %I',
+                app_role
+            );
+            EXECUTE format(
+                'GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.client_doc_files TO %I',
+                app_role
+            );
+            IF to_regclass('public.client_doc_folders_id_seq') IS NOT NULL THEN
+                EXECUTE format(
+                    'GRANT USAGE, SELECT ON SEQUENCE public.client_doc_folders_id_seq TO %I',
+                    app_role
+                );
+            END IF;
+            IF to_regclass('public.client_doc_files_id_seq') IS NOT NULL THEN
+                EXECUTE format(
+                    'GRANT USAGE, SELECT ON SEQUENCE public.client_doc_files_id_seq TO %I',
+                    app_role
+                );
+            END IF;
+        END IF;
+    END LOOP;
+END $$;
+
 COMMIT;

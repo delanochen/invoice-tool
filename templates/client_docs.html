@@ -18,6 +18,9 @@
   </header>
 
   <div class="erp-body">
+    {% if page_warning %}
+      <div class="flash warning" role="alert" style="margin-bottom: 8px;">{{ page_warning }}</div>
+    {% endif %}
     <div class="client-docs-layout">
       <aside class="client-docs-tree" aria-label="客户往来文档目录">
         <a href="{{ url_for('client_docs') }}" class="{{ 'active' if not folder and not query else '' }}">客户往来文档</a>
