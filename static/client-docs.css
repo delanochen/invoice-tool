@@ -1,0 +1,103 @@
+/* 客户往来文档：目录树 + 文件列表。操作按钮尺寸仍由 erp-buttons.css 提供。 */
+.client-docs-layout {
+  display: grid;
+  grid-template-columns: minmax(220px, 280px) minmax(0, 1fr);
+  gap: 12px;
+  min-height: 0;
+  flex: 1 1 auto;
+}
+.client-docs-tree,
+.client-docs-main {
+  min-height: 0;
+  overflow: auto;
+  border: 1px solid #d7dee6;
+  background: #fff;
+}
+.client-docs-tree {
+  padding: 8px 0;
+}
+.client-docs-tree a {
+  display: block;
+  padding: 4px 12px;
+  color: inherit;
+  text-decoration: none;
+}
+.client-docs-tree a.active {
+  background: #e8f3f1;
+  font-weight: 600;
+}
+.client-docs-tree .child a {
+  padding-left: 28px;
+  font-size: 12px;
+}
+.client-docs-main {
+  display: flex;
+  flex-direction: column;
+  padding: 10px 12px 12px;
+  gap: 10px;
+}
+.client-docs-breadcrumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  font-size: 13px;
+}
+.client-docs-breadcrumbs span.sep {
+  color: #7b8794;
+}
+.client-docs-actions,
+.client-docs-create,
+.client-docs-upload {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: end;
+}
+.client-docs-actions label,
+.client-docs-create label,
+.client-docs-upload label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+}
+.client-docs-empty {
+  color: #5b6773;
+  padding: 16px 0;
+}
+.client-docs-file-table {
+  width: 100%;
+}
+.client-docs-file-table td:first-child {
+  white-space: normal;
+  word-break: break-word;
+}
+.client-docs-file-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.client-docs-file-table td:last-child {
+  min-width: 280px;
+  white-space: nowrap;
+}
+.client-docs-file-table td:last-child .client-docs-file-actions {
+  flex-wrap: nowrap;
+}
+@media (max-width: 760px) {
+  .client-docs-file-table td:last-child,
+  .client-docs-file-table td:last-child .client-docs-file-actions {
+    white-space: normal;
+    flex-wrap: wrap;
+  }
+}
+@media (max-width: 760px) {
+  .client-docs-layout {
+    grid-template-columns: 1fr;
+  }
+  .client-docs-tree {
+    max-height: 220px;
+  }
+}

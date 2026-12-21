@@ -1,0 +1,242 @@
+{% extends "base.html" %}
+{% block title %}客户往来文档 - 发票工具{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='erp-ui.css', v=app_version) }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='client-docs.css', v=app_version) }}">
+{% endblock %}
+
+{% block content %}
+<div class="erp-app erp-compact">
+  <header class="erp-toolbar no-print">
+    <div class="erp-toolbar-title">
+      客户往来文档
+      <small>协议、资质、函件、报价与现场 SOP</small>
+    </div>
+    <span class="erp-badge">{{ customer_folders|length }} 个客户文件夹</span>
+    <span class="erp-toolbar-spacer"></span>
+  </header>
+
+  <div class="erp-body">
+    <div class="client-docs-layout">
+      <aside class="client-docs-tree" aria-label="客户往来文档目录">
+        <a href="{{ url_for('client_docs') }}" class="{{ 'active' if not folder and not query else '' }}">客户往来文档</a>
+        {% for node in tree %}
+          <a href="{{ url_for('client_docs', folder_id=node.folder.id) }}"
+             class="{{ 'active' if folder and folder.id == node.folder.id else '' }}">
+            {{ node.folder.name }}
+            <small>({{ node.folder.file_count }})</small>
+          </a>
+          {% for child in node.children %}
+            <div class="child">
+              <a href="{{ url_for('client_docs', folder_id=child.id) }}"
+                 class="{{ 'active' if folder and folder.id == child.id else '' }}">{{ child.name }}
+                <small>({{ child.file_count }})</small>
+              </a>
+            </div>
+          {% endfor %}
+        {% else %}
+          <div class="client-docs-empty" style="padding: 8px 12px;">还没有客户文件夹。</div>
+        {% endfor %}
+      </aside>
+
+      <section class="client-docs-main">
+        <nav class="client-docs-breadcrumbs" aria-label="当前位置">
+          {% for crumb in breadcrumbs %}
+            {% if not loop.first %}<span class="sep">/</span>{% endif %}
+            {% if crumb.folder_id %}
+              <a href="{{ url_for('client_docs', folder_id=crumb.folder_id) }}">{{ crumb.label }}</a>
+            {% else %}
+              <a href="{{ url_for('client_docs') }}">{{ crumb.label }}</a>
+            {% endif %}
+          {% endfor %}
+        </nav>
+
+        <form method="get" class="erp-filter">
+          {% if folder %}<input type="hidden" name="folder_id" value="{{ folder.id }}">{% endif %}
+          <label class="erp-field">搜索
+            <input type="search" name="q" value="{{ query }}" placeholder="文件名、客户或文件夹">
+          </label>
+          <div class="erp-filter-actions">
+            <button class="erp-btn primary" type="submit">查询</button>
+            <a class="erp-btn" href="{{ url_for('client_docs', folder_id=folder.id if folder else none) }}">重置</a>
+          </div>
+        </form>
+
+        {% if can_create %}
+        <div class="client-docs-create">
+          <form method="post" action="{{ url_for('create_client_doc_folder') }}" class="client-docs-create">
+            <input type="hidden" name="kind" value="client">
+            <label>从客户档案创建
+              <select name="client_id" required {% if not unlinked_clients %}disabled{% endif %}>
+                <option value="">{% if unlinked_clients %}选择客户{% else %}没有待建档客户{% endif %}</option>
+                {% for client in unlinked_clients %}
+                  <option value="{{ client.id }}">{{ client.client_number }} · {{ client.short_name or client.name }}</option>
+                {% endfor %}
+              </select>
+            </label>
+            <button class="erp-btn primary" type="submit" {% if not unlinked_clients %}disabled{% endif %}>创建客户文件夹</button>
+          </form>
+          <form method="post" action="{{ url_for('create_client_doc_folder') }}" class="client-docs-create">
+            <input type="hidden" name="kind" value="prospect">
+            <label>潜在客户简称
+              <input name="name" maxlength="120" placeholder="例如 Motivair" required>
+            </label>
+            <button class="erp-btn" type="submit">创建潜在客户文件夹</button>
+          </form>
+        </div>
+        {% endif %}
+
+        {% if folder %}
+          <div class="client-docs-actions">
+            {% if can_edit %}
+              <form method="post" action="{{ url_for('rename_client_doc_folder', folder_id=folder.id) }}" class="client-docs-actions">
+                <label>重命名
+                  <input name="name" value="{{ folder.name }}" maxlength="120" required>
+                </label>
+                <button class="erp-btn" type="submit">保存名称</button>
+              </form>
+            {% endif %}
+            {% if can_edit and folder.folder_level == 2 and not folder.client_id %}
+              <form method="post" action="{{ url_for('link_client_doc_folder', folder_id=folder.id) }}" class="client-docs-actions">
+                <label>关联客户档案
+                  <select name="client_id" required {% if not unlinked_clients %}disabled{% endif %}>
+                    <option value="">{% if unlinked_clients %}选择客户{% else %}没有可关联客户{% endif %}</option>
+                    {% for client in unlinked_clients %}
+                      <option value="{{ client.id }}">{{ client.client_number }} · {{ client.short_name or client.name }}</option>
+                    {% endfor %}
+                  </select>
+                </label>
+                <button class="erp-btn" type="submit">关联</button>
+              </form>
+            {% endif %}
+            {% if can_delete %}
+              <form method="post" action="{{ url_for('delete_client_doc_folder', folder_id=folder.id) }}"
+                    onsubmit="return confirm('确定删除这个空文件夹吗？');">
+                <button class="erp-btn danger" type="submit">删除文件夹</button>
+              </form>
+            {% endif %}
+          </div>
+
+          {% if customer_folder and can_create %}
+            <div class="client-docs-actions">
+              {% if existing_preset_keys|length < presets|length %}
+              <form method="post" action="{{ url_for('create_client_doc_folder') }}">
+                <input type="hidden" name="kind" value="presets">
+                <input type="hidden" name="folder_id" value="{{ customer_folder.id }}">
+                <button class="erp-btn" type="submit">创建标准子文件夹</button>
+              </form>
+              {% endif %}
+              {% for preset_key, preset_label in presets %}
+                {% if preset_key not in existing_preset_keys %}
+                <form method="post" action="{{ url_for('create_client_doc_folder') }}">
+                  <input type="hidden" name="kind" value="subfolder">
+                  <input type="hidden" name="folder_id" value="{{ customer_folder.id }}">
+                  <input type="hidden" name="preset_key" value="{{ preset_key }}">
+                  <button class="erp-btn" type="submit">{{ preset_label }}</button>
+                </form>
+                {% endif %}
+              {% endfor %}
+              <form method="post" action="{{ url_for('create_client_doc_folder') }}" class="client-docs-actions">
+                <input type="hidden" name="kind" value="subfolder">
+                <input type="hidden" name="folder_id" value="{{ customer_folder.id }}">
+                <label>自定义子文件夹
+                  <input name="name" maxlength="120" placeholder="子文件夹名称">
+                </label>
+                <button class="erp-btn" type="submit">创建子文件夹</button>
+              </form>
+            </div>
+          {% endif %}
+
+          {% if can_create %}
+            <form method="post" action="{{ url_for('upload_client_doc_files') }}" enctype="multipart/form-data" class="client-docs-upload">
+              <input type="hidden" name="folder_id" value="{{ folder.id }}">
+              <label>上传到当前文件夹
+                <input type="file" name="attachments" aria-label="客户往来文档" multiple required
+                       accept=".pdf,.png,.jpg,.jpeg,.webp,.gif,.doc,.docx,.xls,.xlsx">
+              </label>
+              <button class="erp-btn primary" type="submit">确认上传</button>
+            </form>
+          {% endif %}
+        {% endif %}
+
+        {% set rows = search_hits if query else files %}
+        {% if not rows %}
+          <div class="client-docs-empty">
+            {% if query %}
+              没有匹配的往来文件。
+            {% elif folder %}
+              当前文件夹还没有文件。可以直接上传，不必先建子文件夹。
+            {% else %}
+              请选择左侧客户文件夹，或先创建一个客户文件夹。
+            {% endif %}
+          </div>
+        {% else %}
+        <div class="erp-grid-wrap">
+          <table class="list-table client-docs-file-table" data-no-system-grid>
+            <thead>
+              <tr>
+                <th>文件名</th>
+                <th>所在文件夹</th>
+                <th>来源</th>
+                <th>上传人</th>
+                <th>上传时间</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for file in rows %}
+                <tr>
+                  <td>
+                    <a href="{{ url_for('preview_client_doc_file', file_id=file.id) }}"
+                       {% if (file.content_type or '').startswith('image/') %}
+                         data-image-preview
+                       {% else %}
+                         data-document-preview
+                       {% endif %}
+                       data-preview-name="{{ file.original_filename }}"
+                       title="{{ file.original_filename }}">{{ file.original_filename }}</a>
+                    {% if file.notes %}<div class="muted-line">{{ file.notes }}</div>{% endif %}
+                  </td>
+                  <td>
+                    {% if query %}
+                      {{ file.customer_folder_name }}{% if file.folder_level == 3 %} / {{ file.folder_name }}{% endif %}
+                    {% elif folder %}
+                      {{ folder.name }}
+                    {% endif %}
+                  </td>
+                  <td>{{ "合同附件" if file.source_kind == "contract_attachment" else "手工上传" }}</td>
+                  <td>{{ file.uploader_name or "—" }}</td>
+                  <td>{{ file.uploaded_at|local_datetime }}</td>
+                  <td>
+                    <div class="client-docs-file-actions">
+                    <a class="erp-btn" href="{{ url_for('download_client_doc_file', file_id=file.id) }}">下载</a>
+                    {% if can_edit and (folder or query) %}
+                      <form method="post" action="{{ url_for('move_client_doc_file', file_id=file.id) }}" class="client-docs-file-actions">
+                        <select name="target_folder_id" aria-label="移动到">
+                          {% for target in (move_targets if folder else []) %}
+                            <option value="{{ target.id }}" {% if target.id == file.folder_id %}selected{% endif %}>{{ target.name }}</option>
+                          {% endfor %}
+                        </select>
+                        <button class="erp-btn" type="submit">移动</button>
+                      </form>
+                    {% endif %}
+                    {% if can_delete %}
+                      <form method="post" action="{{ url_for('delete_client_doc_file', file_id=file.id) }}"
+                            onsubmit="return confirm('确定删除这个往来文件吗？合同管理中的原附件会保留。');">
+                        <button class="erp-btn danger" type="submit">删除</button>
+                      </form>
+                    {% endif %}
+                    </div>
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% endif %}
+      </section>
+    </div>
+  </div>
+</div>
+{% endblock %}
