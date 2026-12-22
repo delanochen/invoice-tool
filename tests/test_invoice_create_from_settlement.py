@@ -178,11 +178,9 @@ class InvoiceCreatePostTest(unittest.TestCase):
             customer_reimbursement_id=str(self.reimb_a),
             amount="0",
         )
-        self.assertEqual(response.status_code, 302)
-        location = response.headers["Location"]
-        self.assertIn(f"customer_reimbursement_id={self.reimb_a}", location)
-        self.assertIn("/invoices/new", location)
-        followed = self.client.get(location, follow_redirects=True)
-        page = followed.get_data(as_text=True)
+        self.assertEqual(response.status_code, 200)
+        page = response.get_data(as_text=True)
+        self.assertIn(f'name="customer_reimbursement_id" value="{self.reimb_a}"', page)
+        self.assertIn('value="INV-ZERO-SHOULD-FAIL"', page)
         self.assertIn("发票金额必须大于 0", page)
         self.assertNotIn("请从审核通过的工单结算生成发票。", page)
