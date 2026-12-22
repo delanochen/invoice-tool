@@ -18,9 +18,19 @@ def invoice_items_from_form(*, db, request, to_float):
     if not rows:
         raise ValueError("请至少选择一个项目明细。")
     # 行是 (项目, 金额, 说明)。金额在第二项；不能按两元组拆，否则保存发票会报 too many values to unpack。
+    # 只有 0 行时仍报「必须大于 0」，和原来只填 0 的保存失败提示保持一致。
+    if any(row[1] == 0 for row in rows) and any(row[1] != 0 for row in rows):
+        raise ValueError("发票明细金额不能为 0。")
     if sum(row[1] for row in rows) <= 0:
         raise ValueError("发票金额必须大于 0。")
     return rows
+
+
+def line_tax_rate(project, amount):
+    """Negative deduction lines are stored at 0% tax. Positive lines keep the project rate."""
+    if float(amount) < 0:
+        return 0
+    return project["tax_rate"]
 
 
 def posted_client_id(*, request):

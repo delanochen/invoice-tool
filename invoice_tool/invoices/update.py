@@ -1,5 +1,7 @@
 """Legacy-compatible invoice_update helpers; explicit runtime dependencies."""
 
+from .forms import line_tax_rate
+
 def update_invoice_from_form(invoice_id, *, abort, accounting_base_enabled, can_access_client, db, invoice_items_from_form, posted_client_id, posted_service_order_id, recognize_invoice_if_accounting_enabled, request, save_uploaded_attachment, uploaded_attachments_from_request):
     client_id = posted_client_id()
     if not can_access_client(client_id):
@@ -35,7 +37,7 @@ def update_invoice_from_form(invoice_id, *, abort, accounting_base_enabled, can_
             insert into invoice_items (invoice_id, project_id, description, amount, tax_rate)
             values (?, ?, ?, ?, ?)
             """,
-            (invoice_id, project["id"], description or project["name"], amount, project["tax_rate"]),
+            (invoice_id, project["id"], description or project["name"], amount, line_tax_rate(project, amount)),
         )
     db().execute("update invoices set status = 'completed', return_reason = null where id = ?", (invoice_id,))
     recognize_invoice_if_accounting_enabled(invoice_id)

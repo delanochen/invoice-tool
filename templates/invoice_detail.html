@@ -55,7 +55,8 @@
       {% if has_accounting_voucher and invoice.status == "completed" and not invoice.paid_at and has_action_permission("accounting_corrections", "create") %}
         <a class="button" href="{{ url_for('accounting_invoice_correct', invoice_id=invoice.id) }}">会计更正</a>
       {% endif %}
-      {% if invoice.status == "draft" and (invoice.created_by == g.user.id or g.user.role in ["admin", "manager"]) %}
+      {% if invoice.status == "draft" and not invoice.paid_at and not has_accounting_voucher and (invoice.created_by == g.user.id or g.user.role in ["admin", "manager"]) %}
+        <a class="erp-btn" href="{{ url_for('edit_invoice', invoice_id=invoice.id, deduction=1) }}">添加扣款行</a>
         <button class="primary" type="button" onclick="window.location.href='{{ url_for('edit_invoice', invoice_id=invoice.id) }}'">编辑</button>
       {% endif %}
       {% if invoice.status not in ["void", "completed"] or (accounting_enabled and invoice.status == "completed") %}
@@ -96,6 +97,7 @@
           </select>
         </label>
         <p class="muted-line">未核销前，管理员可以把发票状态改回保存未提交，之后发起人可以继续编辑并重新提交。</p>
+        <p class="muted-line">改回草稿后可在编辑页添加扣款行。发票编号、工单结算行和工单关联保持不变。已核销或已入账的发票不能从这里直接扣款。</p>
         <div class="form-actions">
           <button type="button" onclick="document.querySelector('#adminStatusDialog').close()">取消</button>
           <button class="primary" type="submit">确认修改</button>

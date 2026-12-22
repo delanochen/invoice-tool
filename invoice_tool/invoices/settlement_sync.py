@@ -3,11 +3,26 @@
 from collections import defaultdict
 from decimal import Decimal, ROUND_HALF_UP
 
-from .order_links import invoice_amount_cents, supports_invoice_orders
+from .order_links import supports_invoice_orders
 
 
 def _cents(amount):
     return int((Decimal(str(amount or 0)) * 100).quantize(Decimal('1'), rounding=ROUND_HALF_UP))
+
+
+def _settlement_basis_cents(connection, invoice_id):
+    """Sum of non-negative invoice lines, in cents.
+
+    Customer deduction lines stay on the invoice and are not part of the
+    work-order settlement amount recorded on invoice_orders.
+    """
+    row = connection.execute(
+        "select coalesce(sum(amount), 0) as total from invoice_items "
+        "where invoice_id = ? and coalesce(amount, 0) >= 0",
+        (invoice_id,),
+    ).fetchone()
+    total = row["total"] if row else 0
+    return int(round(float(total or 0) * 100))
 
 
 def _project_amounts(rows):
@@ -35,7 +50,7 @@ def sync_revised_settlement_invoice(api, invoice, previous, revision):
         raise ValueError('发票已解除与本工单的关联，请刷新后重试。')
     before = _cents(previous['total_amount'])
     after = _cents(revision['total_amount'])
-    invoice_before = invoice_amount_cents(invoice_id, db=api['db'])
+    invoice_before = _settlement_basis_cents(connection, invoice_id)
     if (source and (source['amount_cents'] != before or
                     sum(row['amount_cents'] for row in links) != invoice_before)
             or not source and invoice_before != before):
@@ -67,6 +82,8 @@ def _apply_amount_delta(api, connection, invoice_id, previous, revision, expecte
         raise ValueError('修订版的发票项目差额与工单结算差额不一致，请核对发票项目映射。')
     existing = defaultdict(list)
     for row in existing_rows:
+        if _cents(row['amount']) < 0:
+            continue
         existing[(row['project_id'], Decimal(str(row['tax_rate'] or 0)))].append(row)
     for (project_id, tax_rate), delta in sorted(deltas.items()):
         if not delta:
