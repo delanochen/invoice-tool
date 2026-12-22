@@ -1,3 +1,4 @@
+(() => {
 const items = document.querySelector("#items");
 const addLine = document.querySelector("#addLine");
 const attachmentsInput = document.querySelector("#attachmentsInput");
@@ -329,3 +330,4 @@ invoiceForm?.addEventListener("submit", (event) => {
     button.setAttribute("aria-busy", "true");
   });
 });
+})();
