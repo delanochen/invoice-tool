@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const source = fs.readFileSync('static/workspace.js', 'utf8');
 
-function setup(hash = '#%2F') {
+function setup(hash = '#%2F', search = '') {
   const timers = new Map(), windowEvents = {}, elements = {}, frames = [];
   let sequence = 0;
   function node(tag) {
@@ -29,7 +29,7 @@ function setup(hash = '#%2F') {
       querySelector(selector) { return (this.queries ||= {})[selector] ||= node('control'); },
     };
   }
-  const location = { origin: 'https://example.test', pathname: '/workspace', hash };
+  const location = { origin: 'https://example.test', pathname: '/workspace', hash, search, assign(url) { this.assigned = url; } };
   const document = {
     hidden: false, title: 'Workspace', body: node('body'),
     getElementById: id => elements[id] ||= node(id),
@@ -65,7 +65,7 @@ function setup(hash = '#%2F') {
   const window = { uiConfirm: () => true, addEventListener(name, fn) { windowEvents[name] = fn; } };
   const context = {
     window, document, location, navigator: { onLine: true }, URL,
-    history: { replaceState() {} }, queueMicrotask: fn => fn(),
+    history: { replaceState(_state, _title, url) { location.replaced = url; } }, queueMicrotask: fn => fn(),
     setTimeout(fn, delay) { const id = ++sequence; timers.set(id, { fn, delay }); return id; },
     clearTimeout: id => timers.delete(id),
   };
@@ -187,3 +187,15 @@ function setup(hash = '#%2F') {
 }
 
 console.log('Workspace mobile nav: 6 regressions passed');
+
+const fieldLaunch = setup('#%2Fservice-orders', '?source=field');
+fieldLaunch.ready(fieldLaunch.frames[0], 'Work orders', '/service-orders');
+assert.equal(fieldLaunch.location.replaced, '/workspace?source=field#%2Fservice-orders');
+assert.equal(fieldLaunch.elements.workspaceMobileBackLabel.textContent, '现场工作');
+fieldLaunch.openPath('/service-orders/1', 'Order detail');
+assert.equal(fieldLaunch.elements.workspaceMobileBackLabel.textContent, '返回');
+fieldLaunch.elements.workspaceMobileBack.handlers.click[0]();
+assert.equal(fieldLaunch.location.assigned, undefined);
+assert.equal(fieldLaunch.elements.workspaceMobileBackLabel.textContent, '现场工作');
+fieldLaunch.elements.workspaceMobileBack.handlers.click[0]();
+assert.equal(fieldLaunch.location.assigned, '/field/');

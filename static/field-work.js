@@ -2967,11 +2967,16 @@
   }
   async function loadChillerReports(showLinks = true) {
     const order = chosenOrder();
-    if (!order) return;
-    const date = $('fieldReportDate').value || localDate();
+    if (!order) {
+      if (showLinks) notice('请先选择要查看报告的工单。', true);
+      return;
+    }
+    const dateField = $('fieldReportDate');
+    if (!dateField.value) dateField.value = localDate();
+    const date = dateField.value;
     const url = '/api/field/orders/' + order.id + '/chiller-reports?date=' + encodeURIComponent(date);
     const response = await requestAPI(url);
-    if (!response.ok) throw new Error('无法读取当天维修报告。');
+    if (!response.ok) throw new Error('无法读取所选日期的维修报告。');
     const data = await response.json();
     if (chosenOrder()?.id !== order.id || $('fieldReportDate').value !== date) return;
     const total = $('fieldBatchTotal').value;
@@ -2990,7 +2995,7 @@
       link.href = url + '&zip=1';
       link.textContent = '打包下载 ' + data.rows.length + ' 份';
       list.append(link);
-    } else list.textContent = '当天暂无可导出的维修报告。';
+    } else list.textContent = '所选日期暂无可导出的维修报告。';
   }
   $('fieldJobMode').addEventListener('change', () => {
     $('fieldReportDownloads').replaceChildren();
@@ -3003,6 +3008,7 @@
     localStorage.setItem(jobStorageKey(order), $('fieldBatchTotal').value);
     loadChillerReports(false).catch(error => notice(error.message, true));
   });
+  $('fieldReportDate').addEventListener('change', () => $('fieldReportDownloads').replaceChildren());
   $('fieldReportList').addEventListener('click', () => loadChillerReports().catch(error => notice(error.message, true)));
   $('fieldReportAlarm').addEventListener('click', () => {
     $('repairFault').value = $('fieldReportFault').value;

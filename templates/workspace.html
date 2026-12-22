@@ -1,11 +1,11 @@
 {% extends "base.html" %}
 {% block title %}工作区 - 发票工具{% endblock %}
-{% block body_class %}workspace-shell{% endblock %}
+{% block body_class %}workspace-shell{% if request.args.get('source') == 'field' %} workspace-from-field{% endif %}{% endblock %}
 {% block content %}
 <section id="workspace" aria-label="工作区">
   <nav class="workspace-mobile-nav no-print" id="workspaceMobileNav" aria-label="工作区导航">
     <button type="button" id="workspaceMobileBack" class="workspace-mobile-back" aria-label="返回">
-      <span aria-hidden="true">‹</span><span>返回</span>
+      <span aria-hidden="true">‹</span><span id="workspaceMobileBackLabel">返回</span>
     </button>
     <h1 id="workspaceMobileTitle" class="workspace-mobile-title">工作区</h1>
     <button type="button" id="workspaceMobileMenu" class="workspace-mobile-menu mobile-menu-toggle" aria-expanded="false" aria-controls="topnav topbar-account" aria-label="菜单">
