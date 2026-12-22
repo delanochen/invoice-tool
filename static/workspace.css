@@ -175,6 +175,12 @@
   }
   .workspace-mobile-back { justify-content: flex-start; }
   .workspace-mobile-nav .workspace-mobile-menu.mobile-menu-toggle { justify-content: flex-end; justify-self: end; }
+  .workspace-from-field .workspace-mobile-nav {
+    background: #f0f7f4;
+    border-bottom-color: #d3e5dd;
+  }
+  .workspace-from-field .workspace-mobile-back,
+  .workspace-from-field .workspace-mobile-nav .workspace-mobile-menu.mobile-menu-toggle { color: #0f766e; }
   .workspace-mobile-back:disabled { color: #98a2b3; }
   .workspace-mobile-title {
     margin: 0;

@@ -4,6 +4,8 @@
   const notice = document.getElementById('workspaceNotice');
   const mobileTitle = document.getElementById('workspaceMobileTitle');
   const mobileBack = document.getElementById('workspaceMobileBack');
+  const mobileBackLabel = document.getElementById('workspaceMobileBackLabel');
+  const fromField = new URL(location.pathname + (location.search || ''), location.origin).searchParams.get('source') === 'field';
   const mobileMenu = document.getElementById('workspaceMobileMenu');
   const AUTO_RETRY_DELAYS = [1200, 3000, 7000];
   const LOAD_TIMEOUT = 45000;
@@ -40,7 +42,7 @@
       item.button.tabIndex = item === tab ? 0 : -1;
     });
     notice.hidden = !tab.stale || tab.isLoading;
-    history.replaceState(null, '', '/workspace#' + encodeURIComponent(tab.url));
+    history.replaceState(null, '', '/workspace' + (fromField ? '?source=field' : '') + '#' + encodeURIComponent(tab.url));
     document.title = tab.title + ' - ' + T('工作区');
     tab.node.scrollIntoView?.({block: 'nearest', inline: 'nearest'});
     if (!historyLock) recordVisit(tab);
@@ -310,16 +312,21 @@
     document.body?.classList.remove('workspace-menu-open');
     document.querySelectorAll('.mobile-menu-toggle').forEach(toggle => toggle.setAttribute('aria-expanded', 'false'));
   }
+  function hasPreviousVisit() {
+    return Boolean(active && visits.slice(0, -1).some(entry => entry.url !== active.url));
+  }
   function canGoBack() {
+    if (fromField) return true;
     if (!active) return false;
-    const currentKey = key(active.url), currentUrl = active.url;
-    if (visits.some((entry, index) => index < visits.length - 1 && (entry.key !== currentKey || entry.url !== currentUrl))) return true;
-    if (visits.length > 1) return true;
-    return !startedAtHome && currentKey !== '/';
+    return visits.length > 1 || (!startedAtHome && key(active.url) !== '/');
   }
   function goBack() {
-    if (!active) return;
     closeMobileMenu();
+    if (fromField && !hasPreviousVisit()) {
+      location.assign('/field/');
+      return;
+    }
+    if (!active) return;
     const currentKey = key(active.url), currentUrl = active.url;
     while (visits.length > 1) {
       visits.pop();
@@ -343,7 +350,10 @@
     if (mobileTitle) mobileTitle.textContent = active?.title || T('工作区');
     if (mobileBack) {
       const enabled = canGoBack();
+      const label = fromField && !hasPreviousVisit() ? T('现场工作') : T('返回');
+      if (mobileBackLabel) mobileBackLabel.textContent = label;
       mobileBack.disabled = !enabled;
+      mobileBack.setAttribute('aria-label', label);
       mobileBack.setAttribute('aria-disabled', String(!enabled));
     }
     if (active) document.title = active.title + ' - ' + T('工作区');
