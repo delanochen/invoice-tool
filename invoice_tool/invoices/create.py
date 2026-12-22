@@ -1,5 +1,7 @@
 """Legacy-compatible invoice_create helpers; explicit runtime dependencies."""
 
+from .forms import line_tax_rate
+
 
 def _requested_reimbursement_ids(request):
     """合并开票：`customer_reimbursement_ids`（逗号分隔）优先，其次单个 id。"""
@@ -100,7 +102,7 @@ def create_invoice_from_form(save_token=None, *, IntegrityError, abort, can_acce
             insert into invoice_items (invoice_id, project_id, description, amount, tax_rate)
             values (?, ?, ?, ?, ?)
             """,
-            (invoice_id, project["id"], description or project["name"], to_float(amount), project["tax_rate"]),
+            (invoice_id, project["id"], description or project["name"], to_float(amount), line_tax_rate(project, amount)),
         )
     recognize_invoice_if_accounting_enabled(invoice_id)
     for uploaded in uploaded_attachments_from_request():

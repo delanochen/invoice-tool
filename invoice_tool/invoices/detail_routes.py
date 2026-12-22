@@ -27,6 +27,8 @@ def register_invoice_detail_routes(app, *,
     def invoice_detail(invoice_id):
         invoice, client, items = load_invoice(invoice_id)
         if invoice["status"] == "draft" and invoice["created_by"] == g.user["id"]:
+            if request.args.get("deduction") == "1":
+                return redirect(url_for("edit_invoice", invoice_id=invoice_id, deduction=1))
             return redirect(url_for("edit_invoice", invoice_id=invoice_id))
         creator = db().execute("select name, email from users where id = ?", (invoice["created_by"],)).fetchone()
         service_order = invoice_service_order(invoice)

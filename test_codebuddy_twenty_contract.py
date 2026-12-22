@@ -68,8 +68,14 @@ class InvoiceAccessTest(Contract):
 
 class InvoiceTotalsTest(Contract):
     def test_totals_empty_mixed_negative(self):
-        for rows in ([],[{'amount':'100','tax_rate':'10'},{'amount':None,'tax_rate':None}],[{'amount':-100,'tax_rate':5}]):
+        for rows in ([],[{'amount':'100','tax_rate':'10'},{'amount':None,'tax_rate':None}]):
             with self.subTest(rows=rows):self.same('invoice_totals',(7,),setup=lambda tr,fn:dict(db=lambda:self.database(tr,fn,rows=rows)))
+        # A fully negative invoice keeps the real total. Saved invoices still
+        # require a positive total; this only stops the old display clamp.
+        rows=[{'amount':-100,'tax_rate':5}]
+        with patch.multiple(target, db=lambda:self.database([], lambda *a, **k: None, rows=rows)):
+            value=target.invoice_totals(7)
+        self.assertEqual(value, {'subtotal':-100.0,'tax':-5.0,'total':-105.0})
 
 class InvoiceRecognitionTest(Contract):
     def test_accounting_disabled_enabled_and_failure(self):

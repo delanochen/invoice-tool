@@ -93,6 +93,35 @@ class InvoiceRecognitionServiceTest(unittest.TestCase):
              ("2100", Decimal("0"), Decimal("7.25"))],
         )
 
+    def test_negative_deduction_posts_contra_revenue_for_the_net_total(self):
+        self.add_item("1000.00", "10", "Service")
+        self.add_item("-150.00", "0", "Chargeback")
+        result = self.recognize()
+        self.assertEqual(
+            (result.receivable, result.revenue, result.sales_tax),
+            (Decimal("950.00"), Decimal("850.00"), Decimal("100.00")),
+        )
+        entries = self.db.execute(
+            "select a.account_code,e.debit,e.credit from voucher_entries e "
+            "join accounts a on a.id=e.account_id where e.voucher_id=? order by e.line_no",
+            (result.voucher_id,),
+        ).fetchall()
+        self.assertEqual(
+            [(row[0], Decimal(str(row[1])), Decimal(str(row[2]))) for row in entries],
+            [("1100", Decimal("950"), Decimal("0")),
+             ("4000", Decimal("0"), Decimal("1000")),
+             ("4000", Decimal("150"), Decimal("0")),
+             ("2100", Decimal("0"), Decimal("100"))],
+        )
+
+    def test_non_positive_invoice_total_is_still_rejected(self):
+        self.add_item("100.00", "0", "Service")
+        self.add_item("-100.00", "0", "Chargeback")
+        with self.assertRaises(InvoiceRecognitionError) as caught:
+            self.recognize()
+        self.assertIn("invoice total must be positive", str(caught.exception))
+        self.assertEqual(self.db.execute("select count(*) from vouchers").fetchone()[0], 0)
+
     def test_tax_is_rounded_per_source_line_then_summed(self):
         self.add_item("0.05", "10", "Line one")
         self.add_item("0.05", "10", "Line two")

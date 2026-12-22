@@ -92,8 +92,118 @@ function projectOptionsHtml() {
 function applyProjectDefaults(select) {
   const option = select.selectedOptions[0];
   const row = select.closest(".item-row");
-  row.querySelector("[name='amount']").value = option?.dataset.amount || "0";
-  row.querySelector("[name='item_tax_rate']").value = option?.dataset.tax || "0";
+  const amount = row.querySelector("[name='amount']");
+  const tax = row.querySelector("[name='item_tax_rate']");
+  if (row.dataset.deduction === "1") {
+    tax.value = "0";
+    updateLiveTotal();
+    return;
+  }
+  amount.value = option?.dataset.amount || "0";
+  tax.value = option?.dataset.tax || "0";
+  if (Number(amount.value) < 0) tax.value = "0";
+  updateLiveTotal();
+}
+
+function rowAmount(row) {
+  const value = Number(row.querySelector("[name='amount']").value);
+  return Number.isFinite(value) ? value : NaN;
+}
+
+function formatLiveMoney(value) {
+  const text = Math.abs(value).toLocaleString("en-US", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+  return `${value < 0 ? "-$" : "$"}${text}`;
+}
+
+function updateLiveTotal(message) {
+  const target = document.querySelector("#invoiceLiveTotal");
+  if (!target) return;
+  if (message) {
+    target.textContent = message;
+    return;
+  }
+  let net = 0;
+  let ready = true;
+  document.querySelectorAll(".item-row").forEach((row) => {
+    const amount = rowAmount(row);
+    if (!Number.isFinite(amount)) {
+      ready = false;
+      return;
+    }
+    const tax = Number(row.querySelector("[name='item_tax_rate']").value) || 0;
+    net += amount * (1 + tax / 100);
+  });
+  target.textContent = ready ? `发票合计：${formatLiveMoney(net)}` : "发票合计：请填写每一行金额";
+}
+
+function bindAmountInputs() {
+  document.querySelectorAll(".item-row [name='amount']").forEach((input) => {
+    input.oninput = () => {
+      const row = input.closest(".item-row");
+      const value = Number(input.value);
+      if (row.dataset.deduction === "1" || (Number.isFinite(value) && value < 0)) {
+        row.querySelector("[name='item_tax_rate']").value = "0";
+      }
+      updateLiveTotal();
+    };
+  });
+}
+
+function invoiceLinesValid() {
+  const rows = Array.from(document.querySelectorAll(".item-row"));
+  if (!rows.length) {
+    updateLiveTotal("请至少选择一个项目明细。");
+    return false;
+  }
+  let amountSum = 0;
+  for (const row of rows) {
+    const amount = rowAmount(row);
+    if (!Number.isFinite(amount) || amount === 0) {
+      updateLiveTotal("发票明细金额不能为 0。");
+      return false;
+    }
+    if (row.dataset.deduction === "1" && amount >= 0) {
+      updateLiveTotal("扣款行金额必须小于 0。");
+      return false;
+    }
+    amountSum += amount;
+  }
+  if (amountSum <= 0) {
+    updateLiveTotal("发票金额必须大于 0。");
+    return false;
+  }
+  updateLiveTotal();
+  return true;
+}
+
+function descriptionField(deduction) {
+  if (deduction) {
+    return '<input name="item_description" placeholder="扣款原因，例如客户扣款" aria-label="扣款原因" required>';
+  }
+  return '<input type="hidden" name="item_description" value="">';
+}
+
+function appendItemRow(deduction) {
+  const row = document.createElement("tr");
+  row.className = deduction ? "item-row deduction-line" : "item-row";
+  if (deduction) row.dataset.deduction = "1";
+  const amountAttrs = deduction
+    ? 'placeholder="-1500.00" aria-label="扣款金额" required'
+    : 'value="0" aria-label="金额"';
+  row.innerHTML = `
+    <td>${descriptionField(deduction)}<select name="project_id" class="project-select" required>${projectOptionsHtml()}</select></td>
+    <td><input name="amount" type="number" step="0.01" ${amountAttrs}></td>
+    <td><input name="item_tax_rate" type="number" step="0.01" min="0" value="0" aria-label="税率" readonly></td>
+    <td><button type="button" class="ghost remove-line">删除</button></td>
+  `;
+  items.appendChild(row);
+  bindRemoveButtons();
+  bindProjectSelects();
+  bindAmountInputs();
+  updateLiveTotal();
 }
 
 function bindProjectSelects() {
@@ -107,6 +217,7 @@ function bindRemoveButtons() {
     button.onclick = () => {
       if (document.querySelectorAll(".item-row").length > 1) {
         button.closest(".item-row").remove();
+        updateLiveTotal();
       }
     };
   });
@@ -161,22 +272,18 @@ function renderAttachmentList() {
   });
 }
 
-addLine?.addEventListener("click", () => {
-  const row = document.createElement("tr");
-  row.className = "item-row";
-  row.innerHTML = `
-    <td><select name="project_id" class="project-select" required>${projectOptionsHtml()}</select></td>
-    <td><input name="amount" type="number" step="0.01" min="0.01" value="0" aria-label="金额"></td>
-    <td><input name="item_tax_rate" type="number" step="0.01" min="0" value="0" aria-label="税率" readonly></td>
-    <td><button type="button" class="ghost remove-line">删除</button></td>
-  `;
-  items.appendChild(row);
-  bindRemoveButtons();
-  bindProjectSelects();
-});
+const addDeduction = document.querySelector("#addDeduction");
+
+addLine?.addEventListener("click", () => appendItemRow(false));
+addDeduction?.addEventListener("click", () => appendItemRow(true));
 
 bindRemoveButtons();
 bindProjectSelects();
+bindAmountInputs();
+updateLiveTotal();
+if (new URLSearchParams(window.location.search).get("deduction") === "1") {
+  appendItemRow(true);
+}
 
 if (attachmentsInput && attachmentList) {
   attachmentsInput.addEventListener("change", () => {
@@ -200,6 +307,10 @@ closeSelectedAttachment?.addEventListener("click", () => {
 
 invoiceForm?.addEventListener("submit", (event) => {
   if (invoiceSubmitting) {
+    event.preventDefault();
+    return;
+  }
+  if (!invoiceLinesValid()) {
     event.preventDefault();
     return;
   }

@@ -82,20 +82,26 @@ class InvoiceRecognitionService:
             raise InvoiceRecognitionError("invoice has no recognition lines")
 
         snapshot_items = []
-        revenue = Decimal("0.00")
-        sales_tax = Decimal("0.00")
+        positive_revenue = Decimal("0.00")
+        negative_revenue = Decimal("0.00")
+        positive_tax = Decimal("0.00")
+        negative_tax = Decimal("0.00")
         for item in items:
             base = _money(item["amount"])
-            if base < 0:
-                raise InvoiceRecognitionError("invoice line amount cannot be negative")
             rate = Decimal(str(item["tax_rate"] or 0))
             if rate < 0:
                 raise InvoiceRecognitionError("invoice tax rate cannot be negative")
             tax = (base * rate / Decimal("100")).quantize(
                 CENT, rounding=ROUND_HALF_UP
             )
-            revenue += base
-            sales_tax += tax
+            if base > 0:
+                positive_revenue += base
+            elif base < 0:
+                negative_revenue += -base
+            if tax > 0:
+                positive_tax += tax
+            elif tax < 0:
+                negative_tax += -tax
             snapshot_items.append({
                 "id": int(item["id"]),
                 "project_id": int(item["project_id"]),
@@ -104,23 +110,38 @@ class InvoiceRecognitionService:
                 "tax_rate": format(rate, "f"),
                 "tax": format(tax, ".2f"),
             })
+        revenue = positive_revenue - negative_revenue
+        sales_tax = positive_tax - negative_tax
         receivable = revenue + sales_tax
         if receivable <= 0:
             raise InvoiceRecognitionError("invoice total must be positive")
         posting_date = date.fromisoformat(
             str(accounting_date or invoice["issue_date"])
         ).isoformat()
+        memo = invoice["invoice_number"]
         lines = [PostingLine(
             "1100", debit=receivable, source_line_type="invoice",
-            source_line_id=invoice_id, memo=invoice["invoice_number"],
-        ), PostingLine(
-            "4000", credit=revenue, source_line_type="invoice",
-            source_line_id=invoice_id, memo=invoice["invoice_number"],
+            source_line_id=invoice_id, memo=memo,
         )]
-        if sales_tax:
+        if positive_revenue:
             lines.append(PostingLine(
-                "2100", credit=sales_tax, source_line_type="invoice",
-                source_line_id=invoice_id, memo=invoice["invoice_number"],
+                "4000", credit=positive_revenue, source_line_type="invoice",
+                source_line_id=invoice_id, memo=memo,
+            ))
+        if negative_revenue:
+            lines.append(PostingLine(
+                "4000", debit=negative_revenue, source_line_type="invoice",
+                source_line_id=invoice_id, memo=f"{memo} deduction",
+            ))
+        if positive_tax:
+            lines.append(PostingLine(
+                "2100", credit=positive_tax, source_line_type="invoice",
+                source_line_id=invoice_id, memo=memo,
+            ))
+        if negative_tax:
+            lines.append(PostingLine(
+                "2100", debit=negative_tax, source_line_type="invoice",
+                source_line_id=invoice_id, memo=f"{memo} deduction",
             ))
         snapshot = {
             "invoice_id": invoice_id,
