@@ -49,3 +49,5 @@ evidence_probe.png
 # Local spreadsheet API exports may contain employee/customer business data.
 sheets/
 
+# Customer workbook stays in private runtime storage.
+/invoice_tool/service_reports/chiller_service_report.xlsx

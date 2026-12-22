@@ -406,6 +406,7 @@ def _apply_client_docs_schema(conn):
         encoding="utf-8"
     )
     conn.execute(sql)
+    conn.execute((PROJECT_ROOT / 'migrations/postgresql/0336-field-service-report.sql').read_text(encoding='utf-8'))
 
 
 def reset_for_class():

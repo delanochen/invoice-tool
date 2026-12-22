@@ -75,6 +75,7 @@
     // Rewriting value while an IME is composing cancels the Chinese character.
     if (field.dataset.composing === '1') return;
     if (field.value.length > FAULT_TEXT_LIMIT) field.value = field.value.slice(0, FAULT_TEXT_LIMIT);
+    if (activeRepair && !$('fieldRepairDetails').hidden) $('fieldReportFault').value = field.value;
     field.style.height = 'auto';
     field.style.height = Math.min(Math.max(field.scrollHeight, 136), 360) + 'px';
   }
@@ -272,8 +273,10 @@
     const el = $('cameraDeviceInfo');
     if (!el) return;
     const text = batch && batch.type === 'equipment' ? currentDeviceInfoText() : '';
-    el.textContent = fieldText(text);
-    el.hidden = !text;
+    const step = activeRepair?.service_steps?.find(item => item.id === activeServiceStep);
+    const header = [text, step?.text || (step ? '维修步骤' : '')].filter(Boolean).join(' · ');
+    el.textContent = fieldText(header);
+    el.hidden = !header;
     renderPreviewWatermark();
   }
   let previewWatermarkGen = 0;
@@ -1016,7 +1019,14 @@
       const tx = db.transaction('photos', 'readwrite');
       const store = tx.objectStore('photos');
       if (remove) store.delete(photo.client_id); else store.put(saved);
-      tx.oncomplete = resolve;
+      tx.oncomplete = () => {
+        if (!remove && photo.service_step && activeRepair?.id === photo.equipment_session) {
+          activeRepair.service_step_photos ||= {};
+          activeRepair.service_step_photos[photo.client_id] = photo.service_step;
+          saveRepairDraft();
+        }
+        resolve();
+      };
       tx.onerror = () => reject(tx.error);
       tx.onabort = () => reject(tx.error || new Error('手机存储写入失败'));
     }));
@@ -1162,12 +1172,15 @@
     if (profile) localStorage.setItem(orderStorageKey(), String(currentOrder?.id || ''));
     if (previous !== currentOrder?.id) {
       saveRepairDraft();
+      $('fieldReportDownloads').replaceChildren();
+      $('fieldBatchProgress').textContent = '';
       showRepair(null);
       batch = null;
       clearFaultPhotos();
       $('repairFault').value = '';
       resetDevice();
       refreshPendingRepairs().catch(() => {});
+      if ($('fieldJobMode').value === 'batch') loadChillerReports(false).catch(() => {});
       setCaptureMode('camera');
       locationNote = '';
       lastWarning = 0;
@@ -1286,6 +1299,7 @@
     cameraClockTimer = setInterval(tick, 250);
   }
   function stopCamera() {
+    activeServiceStep = '';
     clearInterval(cameraClockTimer);
     cameraClockTimer = null;
     $('cameraWatermarkClock').hidden = true;
@@ -1786,7 +1800,7 @@
     if (Number.isNaN(watermark.getTime())) throw new Error('请选择有效的水印开始时间。');
     const technician = profile.technicians.find(person => String(person.id) === $('technicianSelect').value);
     if (!technician) throw new Error('请选择施工员。');
-    return {client_id:key(),user_id:profile.user.id,employee_name:technician.name,technician_user_id:technician.id,
+    return {client_id:key(),service_step:activeServiceStep,user_id:profile.user.id,employee_name:technician.name,technician_user_id:technician.id,
       order_id:selected.id,order_number:selected.order_number,site_name:selected.client_name,site_address:selected.site_address,
       filename_time:source === 'camera' ? photoFilenameTime(actual) : '',
       captured_at:actual.toISOString(),watermark_at:watermark.toISOString(),batch_id:captureBatchId,photo_type:photoType,timezone_name:timezoneName,
@@ -2566,6 +2580,11 @@
     $('draftDialog').classList.toggle('controller-photo-preview', Boolean(photo.stagedFault));
     $('retryFaultDraft').hidden = !photo.stagedFault || Boolean(activeRepair);
     $('deleteDraft').hidden = uploaded;
+    const stepPicker = $('fieldDraftStep');
+    const steps = activeRepair?.id === photo.equipment_session ? activeRepair?.service_steps || [] : [];
+    stepPicker.replaceChildren(new Option('只归本台设备', ''), ...steps.map((step, index) => new Option('步骤 ' + (index + 1) + ' · ' + step.text, step.id)));
+    stepPicker.value = activeRepair?.service_step_photos?.[photo.client_id] || '';
+    $('fieldDraftStepLabel').hidden = !steps.length;
     draftSelection=photo; if (previewURL) URL.revokeObjectURL(previewURL); previewURL=URL.createObjectURL(photo.blob);
     const statusLabel = uploaded ? '' : draftStatusLabel(photo);
     const statusPart = statusLabel && statusLabel !== '本机草稿' ? ' · ' + fieldText(statusLabel) : '';
@@ -2856,6 +2875,149 @@
     catch(error) { notice(error.message,true); } finally { button.disabled = false; }
   });
   $('cancelRequest').addEventListener('click', () => $('requestDialog').close());
+  const serviceFields = {
+    analysis: 'fieldReportAnalysis', parts: 'fieldReportParts',
+    warranty: 'fieldReportWarranty', supplier: 'fieldReportSupplier',
+    start: 'fieldReportStart', stop: 'fieldReportStop'
+  };
+  function localDate() {
+    const date = new Date();
+    return [date.getFullYear(), date.getMonth() + 1, date.getDate()]
+      .map(value => String(value).padStart(2, '0')).join('-');
+  }
+  let activeServiceStep = '';
+  function renderServiceSteps() {
+    const list = $('fieldReportSteps');
+    list.replaceChildren();
+    const steps = activeRepair?.service_steps || [];
+    steps.forEach((step, index) => {
+      const card = document.createElement('div');
+      card.className = 'field-step-card';
+      const description = document.createElement('textarea');
+      description.rows = 2;
+      description.maxLength = 500;
+      description.setAttribute('aria-label', '步骤 ' + (index + 1));
+      description.placeholder = '步骤 ' + (index + 1);
+      description.value = step.text;
+      description.addEventListener('input', () => { step.text = description.value; saveRepairDraft(); });
+      const actions = document.createElement('div');
+      actions.className = 'field-step-actions';
+      const action = (label, handler, disabled = false) => {
+        const button = textNode('button', label);
+        button.type = 'button';
+        button.disabled = disabled;
+        button.addEventListener('click', handler);
+        actions.append(button);
+      };
+      action('拍这一步', () => {
+        if (taking || processingFiles || captureContext || syncing) return;
+        setCaptureMode('camera');
+        activeServiceStep = step.id;
+        openCamera().catch(() => { activeServiceStep = ''; });
+      });
+      action('上移', () => {
+        [steps[index - 1], steps[index]] = [steps[index], steps[index - 1]];
+        renderServiceSteps();
+        saveRepairDraft();
+      }, index === 0);
+      action('删除步骤', () => {
+        if (!window.confirm('删除此步骤？照片会保留在本台设备。')) return;
+        steps.splice(index, 1);
+        renderServiceSteps();
+        saveRepairDraft();
+      });
+      card.append(description, actions);
+      list.append(card);
+    });
+  }
+  $('fieldAddStep').addEventListener('click', () => {
+    if (!activeRepair) return;
+    activeRepair.service_steps ||= [];
+    if (activeRepair.service_steps.length >= 30) return;
+    activeRepair.service_steps.push({id:key(), text:''});
+    renderServiceSteps();
+    saveRepairDraft();
+    $('fieldReportSteps').querySelector('.field-step-card:last-child textarea')?.focus();
+  });
+  function serviceDetails() {
+    const mode = activeRepair ? activeRepair.job_mode || '' : $('fieldJobMode').value;
+    if (!mode) return {};
+    const steps = (activeRepair?.service_steps || []).filter(step => step.text.trim());
+    const selected = new Set(steps.map(step => step.id));
+    return {mode,
+      steps:steps.map(step => step.text.trim()).join('\n'),
+      step_photos:Object.fromEntries(Object.entries(activeRepair?.service_step_photos || {})
+        .filter(([, stepId]) => selected.has(stepId)).map(([photoId, stepId]) =>
+          [photoId, 'Step ' + (steps.findIndex(step => step.id === stepId) + 1)])),
+      ...Object.fromEntries(Object.entries(serviceFields).map(([name, id]) => [name, $(id).value.trim()]))};
+  }
+  function jobStorageKey(order) {
+    return 'field-job:' + profile?.user.id + ':' + order.id;
+  }
+  function updateJobMode() {
+    const order = chosenOrder();
+    const mode = activeRepair ? activeRepair.job_mode || '' : $('fieldJobMode').value;
+    $('fieldBatchPlan').hidden = mode !== 'batch';
+    $('fieldReportLinks').hidden = mode === '';
+    $('fieldRepairDetails').hidden = !activeRepair || mode !== 'repair';
+    $('fieldJobMode').disabled = Boolean(activeRepair);
+    if (!$('fieldReportDate').value) $('fieldReportDate').value = localDate();
+    if (order) $('fieldBatchTotal').value = localStorage.getItem(jobStorageKey(order)) || '';
+    $('completeRepair').textContent = mode === 'batch' ? '保存并下一台' : mode === 'repair' ? '结案并生成报告' : '结案';
+  }
+  async function loadChillerReports(showLinks = true) {
+    const order = chosenOrder();
+    if (!order) return;
+    const date = $('fieldReportDate').value || localDate();
+    const url = '/api/field/orders/' + order.id + '/chiller-reports?date=' + encodeURIComponent(date);
+    const response = await requestAPI(url);
+    if (!response.ok) throw new Error('无法读取当天维修报告。');
+    const data = await response.json();
+    if (chosenOrder()?.id !== order.id || $('fieldReportDate').value !== date) return;
+    const total = $('fieldBatchTotal').value;
+    $('fieldBatchProgress').textContent = '已完成 ' + data.batch_count + (total ? ' / ' + total : '') + ' 台';
+    if (!showLinks) return;
+    const list = $('fieldReportDownloads');
+    list.replaceChildren();
+    for (const row of data.rows) {
+      const link = document.createElement('a');
+      link.href = url + '&repair=' + encodeURIComponent(row.id);
+      link.textContent = row.label + ' · 下载 Excel';
+      list.append(link);
+    }
+    if (data.rows.length) {
+      const link = document.createElement('a');
+      link.href = url + '&zip=1';
+      link.textContent = '打包下载 ' + data.rows.length + ' 份';
+      list.append(link);
+    } else list.textContent = '当天暂无可导出的维修报告。';
+  }
+  $('fieldJobMode').addEventListener('change', () => {
+    $('fieldReportDownloads').replaceChildren();
+    updateJobMode();
+    if ($('fieldJobMode').value === 'batch') loadChillerReports(false).catch(error => notice(error.message, true));
+  });
+  $('fieldBatchTotal').addEventListener('change', () => {
+    const order = chosenOrder();
+    if (!order || !$('fieldBatchTotal').checkValidity()) return;
+    localStorage.setItem(jobStorageKey(order), $('fieldBatchTotal').value);
+    loadChillerReports(false).catch(error => notice(error.message, true));
+  });
+  $('fieldReportList').addEventListener('click', () => loadChillerReports().catch(error => notice(error.message, true)));
+  $('fieldReportAlarm').addEventListener('click', () => {
+    $('repairFault').value = $('fieldReportFault').value;
+    if (readyForController()) openCamera(true, true);
+  });
+  $('fieldReportFault').addEventListener('input', () => {
+    $('repairFault').value = $('fieldReportFault').value;
+    saveRepairDraft();
+  });
+  $('fieldReportResult').addEventListener('input', () => {
+    $('repairResult').value = $('fieldReportResult').value;
+    saveRepairDraft();
+  });
+  for (const id of Object.values(serviceFields)) $(id).addEventListener('input', saveRepairDraft);
+
   function showRepair(repair, phase = 'before') {
     const previousRepairId = activeRepair?.id;
     const typedWork = $('repairWork').value.trim();
@@ -2887,7 +3049,15 @@
     $('repairWork').value = sameRepair && typedWork ? typedWork : storedHandling;
     $('repairResult').value = sameRepair && typedResult ? typedResult : (repair?.result || '');
     if (repair) $('repairFault').value = repair.fault || '';
+    if (!sameRepair) {
+      activeServiceStep = '';
+      renderServiceSteps();
+      for (const [name, id] of Object.entries(serviceFields)) $(id).value = repair?.service_details?.[name] || '';
+    }
+    $('fieldReportFault').value = repair ? $('repairFault').value : '';
+    $('fieldReportResult').value = repair ? $('repairResult').value : '';
     updateRepairPhase();
+    updateJobMode();
     if (repair) {
       $('equipmentNumber').closest('fieldset').classList.remove('locked');
       $('equipmentNumber').value = repair.equipment_number;
@@ -2982,7 +3152,7 @@
   async function saveRepair(initialSetup = false) {
     const order = chosenOrder();
     if (!order || !profile || $('startRepair').disabled || taking || processingFiles || captureContext || syncing) return;
-    const repair = {id:activeRepair?.id || repairStartId || (repairStartId = key()), order_id:order.id,
+    const repair = {job_mode: activeRepair?.job_mode || $('fieldJobMode').value, id:activeRepair?.id || repairStartId || (repairStartId = key()), order_id:order.id,
       equipment_number:$('equipmentNumber').value.trim(), equipment_model:$('equipmentModel').value.trim(),
       position_number:$('positionNumber').value.trim(), container_number:$('containerNumber').value.trim(),
       fault:$('repairFault').value.trim(), no_equipment_number:$('noEquipmentNumber').checked};
@@ -3009,6 +3179,9 @@
       }
       clearFaultPhotos();
       showRepair({...activeRepair, ...repair}, activeRepair?.repair_phase || 'before');
+      if (!activeRepair.service_details && activeRepair.job_mode === 'repair' && !$('fieldReportStart').value) {
+        $('fieldReportStart').value = new Date().toTimeString().slice(0, 5);
+      }
       saveRepairDraft();
       notice(initialSetup ? '设备已保存，可以记录初始状态。' : '已保存初始状态。');
       await renderQueue();
@@ -3024,7 +3197,7 @@
   function saveRepairDraft() {
     if (!activeRepair || !profile) return;
     const draft = {batch, repair: {...activeRepair, fault:$('repairFault').value,
-      fault_handling:$('repairWork').value, work_content:$('repairWork').value, result:$('repairResult').value}};
+      fault_handling:$('repairWork').value, work_content:$('repairWork').value, result:$('repairResult').value, service_details:serviceDetails()}};
     localStorage.setItem(repairDraftKey(activeRepair), JSON.stringify(draft));
   }
   for (const id of ['repairFault', 'repairWork', 'repairResult']) {
@@ -3053,7 +3226,17 @@
   async function closeRepairGroup() {
     const repair = activeRepair, order = chosenOrder(), button = $('completeRepair');
     if (!repair || !order || taking || processingFiles || syncing || button.disabled) return;
-    const handling = $('repairWork').value.trim(), result = $('repairResult').value.trim();
+    const mode = activeRepair.job_mode || '';
+    if (mode === 'repair' && !$('fieldReportStop').value) $('fieldReportStop').value = new Date().toTimeString().slice(0, 5);
+    const details = serviceDetails();
+    const handling = mode === 'batch' ? '更换 5 个保险丝' : mode === 'repair'
+      ? [details.analysis, details.steps].filter(Boolean).join('\n') : $('repairWork').value.trim();
+    const result = $('repairResult').value.trim();
+    if (mode === 'repair' && ![$('repairFault').value.trim(), details.analysis, details.steps, details.warranty, result].every(Boolean)) {
+      notice('请填写故障、分析、维修步骤、复测结果和质保初判。', true);
+      return;
+    }
+    if (mode === 'repair') $('repairWork').value = handling;
     repairClosing = true;
     button.disabled = true;
     try {
@@ -3069,7 +3252,11 @@
       // 结案是状态动作，不要求本组照片全部传完：先尝试上传本组草稿，未传成功的留在本机，
       // 稍后随普通上传通道（重试上传）补传，后端按会话挂回这条记录，结案不影响后续上传。
       await syncQueue(null, repair.id);
-      await repairRequest(order, {id:repair.id, action:'complete', fault_handling:handling, work_content:handling, result});
+      if (mode === 'repair' && (await queued()).some(photo => photo.equipment_session === repair.id)) {
+        notice('仍有照片待上传。维修记录已暂存，上传后即可结案。', true);
+        return;
+      }
+      await repairRequest(order, {id:repair.id, action:'complete', fault_handling:handling, work_content:handling, result, service_report:details});
       localStorage.removeItem(repairDraftKey(repair));
       showRepair(null);
       batch = null;
@@ -3078,6 +3265,11 @@
       const tagInputRow = $('cameraTagInputRow'); if (tagInputRow) tagInputRow.hidden = true;
       $('repairFault').value = '';
       await refreshPendingRepairs();
+      if (mode) {
+        try { await loadChillerReports(mode === 'repair'); }
+        catch (error) { notice(error.message, true); }
+      }
+      if (mode === 'batch') $('nextDevice').click();
       notice('本台设备已结案。');
     } catch (error) { notice(error.message, true); }
     finally { repairClosing = false; button.disabled = !activeRepair; }
@@ -3361,6 +3553,19 @@
   });
   $('closeDraft').addEventListener('click',()=>$('draftDialog').close());
   $('deleteDraft').addEventListener('click',async()=>{if(!draftSelection || $('deleteDraft').hidden)return;await storePhoto(draftSelection,true);draftSelection=null;$('draftDialog').close();await renderQueue();notice('已删除本机草稿照片。');});
+  $('fieldDraftStep').addEventListener('change', async event => {
+    const photo = draftSelection;
+    if (!photo || activeRepair?.id !== photo.equipment_session) return;
+    const replacement = {...photo, service_step:event.currentTarget.value};
+    try {
+      await storePhoto(replacement);
+      if (!replacement.service_step && activeRepair?.service_step_photos) {
+        delete activeRepair.service_step_photos[photo.client_id];
+        saveRepairDraft();
+      }
+      draftSelection = replacement;
+    } catch (error) { notice(error.message, true); }
+  });
   $('shareDraft').addEventListener('click',()=>{ if(draftSelection) savePhotoToAlbum(draftSelection); });
 
   // 通用双指捏合缩放：按两指距离比在当前基准缩放上乘算，回调各自的缩放模型。

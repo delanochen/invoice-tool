@@ -21,6 +21,7 @@ from werkzeug.utils import secure_filename
 from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
 from image_processing import compress_image, create_thumbnail
 from photo_capture_date import resolve_capture_date
+from invoice_tool.service_reports.chiller_workbook import build_chiller_workbook
 from invoice_tool.service_reports.field_capture import (
     earliest_watermark, fields_for_watermark, position_token, read_container_image, shifted_watermark,
     should_server_watermark, stamp_group_watermark, validate_container_llm, validate_position_llm,
@@ -1778,7 +1779,10 @@ def register_field_routes(app, api):
                    order by field_repairs.created_at desc""",
                 (order_id,),
             ).fetchall()
-            return json_utf8({'rows': [dict(row) | {'is_mine': row['user_id'] == user_id} for row in rows]})
+            return json_utf8({'rows': [dict(row) | {
+                'is_mine': row['user_id'] == user_id,
+                'job_mode': json.loads(dict(row).get('service_report_data') or '{}').get('mode', ''),
+            } for row in rows]})
 
         check_write()
         data = request.get_json(silent=True) or {}
@@ -1818,6 +1822,23 @@ def register_field_routes(app, api):
             return json_utf8({'ok': True, 'id': repair_id})
 
         if data.get('action') == 'complete':
+            details = data.get('service_report', {})
+            if not isinstance(details, dict) or details.get('mode') not in (None, 'batch', 'repair'):
+                return jsonify(error='作业方式无效。'), 422
+            mode = details.get('mode')
+            limits = {'analysis': 2000, 'steps': 4000, 'parts': 2000, 'warranty': 40,
+                      'supplier': 200, 'start': 20, 'stop': 20}
+            report = {key: str(details.get(key) or '').strip()[:limit] for key, limit in limits.items()}
+            if mode == 'repair' and not all((
+                report['analysis'], report['steps'], report['warranty'], value('result', REPAIR_RESULT_TEXT_LIMIT)
+            )):
+                return jsonify(error='请填写分析、步骤、复测结果和质保初判。'), 422
+            step_photos = details.get('step_photos', {})
+            if isinstance(step_photos, dict):
+                report['step_photos'] = {key: label for key, label in list(step_photos.items())[:300]
+                                         if re.fullmatch(r'[0-9a-f]{32}', key)
+                                         and isinstance(label, str) and re.fullmatch(r'Step [0-9]{1,2}', label)}
+            report['mode'] = mode
             work = value('work_content', REPAIR_WORK_TEXT_LIMIT)
             handling = value('fault_handling', FAULT_HANDLING_TEXT_LIMIT)
             photos = connection.execute(
@@ -1831,9 +1852,10 @@ def register_field_routes(app, api):
             # 否则 completed_date 落空，记录会一直留在未结案维修列表里。
             completed_date = dates.get('after') or dates.get('before') or api['now']()[:10]
             row = connection.execute(
-                """update field_repairs set work_content = ?, fault_handling = ?, result = ?, completed_date = ?
+                """update field_repairs set work_content = ?, fault_handling = ?, result = ?, completed_date = ?, service_report_data = ?
                    where id = ? and order_id = ? and completed_date is null returning id""",
-                (work, handling, value('result', REPAIR_RESULT_TEXT_LIMIT), completed_date, repair_id, order_id),
+                (work, handling, value('result', REPAIR_RESULT_TEXT_LIMIT), completed_date,
+                 json.dumps(report, ensure_ascii=False) if mode else '', repair_id, order_id),
             ).fetchone()
             if not row:
                 return jsonify(error='维修记录不存在或已完成。'), 409
@@ -1842,6 +1864,9 @@ def register_field_routes(app, api):
                 'select 1 from customer_reimbursements where service_order_id = ? limit 1', (order_id,),
             ).fetchone():
                 return jsonify(error='工单已关闭或已开始结算。'), 409
+            job_mode = value('job_mode', 10)
+            if job_mode not in ('', 'batch', 'repair'):
+                return jsonify(error='作业方式无效。'), 422
             number = value('equipment_number', 200)
             if not number and data.get('no_equipment_number') is not True:
                 return jsonify(error='请输入设备编号或确认无编号。'), 422
@@ -1855,8 +1880,9 @@ def register_field_routes(app, api):
                     """select id from field_repairs
                        where order_id = ? and completed_date is null
                          and upper(trim(equipment_number)) = upper(trim(?))
+                         and coalesce(nullif(service_report_data, '')::jsonb ->> 'mode', '') = ?
                        order by created_at asc limit 1""",
-                    (order_id, number),
+                    (order_id, number, job_mode),
                 ).fetchone()
             else:
                 existing = connection.execute(
@@ -1866,18 +1892,21 @@ def register_field_routes(app, api):
                          and coalesce(trim(position_number), '') = ?
                          and upper(coalesce(trim(container_number), '')) = upper(trim(?))
                          and coalesce(trim(equipment_model), '') = ?
+                         and coalesce(nullif(service_report_data, '')::jsonb ->> 'mode', '') = ?
                        order by created_at asc limit 1""",
-                    (order_id, position, container, model),
+                    (order_id, position, container, model, job_mode),
                 ).fetchone()
             if existing:
                 repair_id = existing['id']
             else:
                 row = connection.execute(
                     """insert into field_repairs (id, order_id, user_id, equipment_number, equipment_model,
-                       position_number, container_number, fault, created_at) values (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                       position_number, container_number, fault, created_at, service_report_data)
+                       values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                        on conflict (id) do nothing returning id""",
                     (repair_id, order_id, user_id, number, model, position, container,
-                     value('fault', FAULT_TEXT_LIMIT), api['now']()),
+                     value('fault', FAULT_TEXT_LIMIT), api['now'](),
+                     json.dumps({'mode': job_mode}) if job_mode else ''),
                 ).fetchone()
                 if not row and not connection.execute(
                     'select 1 from field_repairs where id = ? and order_id = ? and completed_date is null',
@@ -1886,6 +1915,73 @@ def register_field_routes(app, api):
                     return jsonify(error='维修记录编号已使用。'), 409
         connection.commit()
         return jsonify(ok=True, id=repair_id)
+
+    @app.get('/api/field/orders/<int:order_id>/chiller-reports')
+    @access
+    def field_chiller_reports(order_id):
+        order = api['require_service_order'](order_id)
+        try:
+            day = datetime.strptime(request.args.get('date', ''), '%Y-%m-%d').date().isoformat()
+        except ValueError:
+            return jsonify(error='请选择报告日期。'), 422
+        connection = api['db']()
+        rows = connection.execute(
+            """select r.*, users.name as owner_name from field_repairs r
+               join users on users.id = r.user_id
+               where r.order_id = ? and r.completed_date = ? and r.service_report_data <> ''
+               order by r.created_at, r.id""", (order_id, day),
+        ).fetchall()
+        jobs = [(row, json.loads(row['service_report_data'])) for row in rows]
+        repairs = [(row, details) for row, details in jobs if details['mode'] == 'repair']
+        batch_rows = connection.execute(
+            """select equipment_number, position_number, container_number, equipment_model
+               from field_repairs where order_id = ? and completed_date is not null
+               and nullif(service_report_data, '')::jsonb ->> 'mode' = 'batch'""", (order_id,),
+        ).fetchall()
+        count = len({
+            (row['equipment_number'].strip().upper(),) if row['equipment_number'].strip() else
+            (row['position_number'], row['container_number'], row['equipment_model'])
+            for row in batch_rows
+        })
+        requested = request.args.get('repair')
+        if not requested and request.args.get('zip') != '1':
+            return jsonify(batch_count=count, rows=[
+                {'id': row['id'], 'label': row['equipment_number'] or row['position_number'] or row['id'][:8]}
+                for row, _ in repairs
+            ])
+        if requested:
+            repairs = [(row, details) for row, details in repairs if row['id'] == requested]
+        if not repairs:
+            abort(404)
+        template_path = Path(api['DATA_DIR']) / 'report-templates' / 'chiller_service_report.xlsx'
+        if not template_path.is_file() or not os.access(template_path, os.R_OK):
+            return jsonify(error='维修报告模板尚未配置，请联系管理员。'), 503
+        output = BytesIO()
+        with zipfile.ZipFile(output, 'w', zipfile.ZIP_DEFLATED) as archive:
+            for row, details in repairs:
+                evidence = connection.execute(
+                    'select * from field_photos where order_id = ? and equipment_session = ? order by captured_at, id',
+                    (order_id, row['id']),
+                ).fetchall()
+                photos = [{
+                    'path': photo_file(photo), 'technician': photo['technician_name'],
+                    'caption': ' · '.join(value for value in (
+                        details.get('step_photos', {}).get(photo['client_id'], ''),
+                        '' if photo['client_id'] in details.get('step_photos', {}) else
+                        {'before': 'Before repair', 'after': 'After repair'}.get(photo['repair_phase'], ''),
+                        photo['note'],
+                    ) if value),
+                } for photo in evidence]
+                stem = secure_filename(row['equipment_number'] or row['position_number']) or 'device'
+                name = f'{day}-{stem}-{row["id"][:8]}.xlsx'
+                workbook = build_chiller_workbook(row, details, order, photos, template_path=template_path)
+                if requested:
+                    return send_file(workbook, as_attachment=True, download_name=name,
+                                     mimetype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+                archive.writestr(name, workbook.getvalue())
+        output.seek(0)
+        return send_file(output, as_attachment=True, download_name=f'{day}-chiller-reports.zip',
+                         mimetype='application/zip')
 
     @app.get('/api/field/photos')
     @access
