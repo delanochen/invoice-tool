@@ -2994,10 +2994,21 @@
     const list = $('fieldReportDownloads');
     list.replaceChildren();
     for (const row of data.rows) {
+      const item = document.createElement('div');
+      item.className = 'field-report-row';
       const link = document.createElement('a');
       link.href = url + '&repair=' + encodeURIComponent(row.id);
       link.textContent = row.label + ' · 下载 Excel';
-      list.append(link);
+      item.append(link);
+      if (row.delete_token) {
+        const del = document.createElement('button');
+        del.type = 'button';
+        del.className = 'field-report-delete';
+        del.textContent = '删除';
+        del.addEventListener('click', () => confirmDeleteRepairRecord(row.delete_token, row.label, date));
+        item.append(del);
+      }
+      list.append(item);
     }
     if (data.rows.length) {
       const link = document.createElement('a');
@@ -3006,6 +3017,37 @@
       list.append(link);
     } else list.textContent = '所选日期暂无可导出的维修报告。';
   }
+  let pendingDeleteRepair = null;
+  function confirmDeleteRepairRecord(token, label, date) {
+    pendingDeleteRepair = token;
+    $('deleteRepairRecordLabel').textContent = label;
+    $('deleteRepairRecordDate').textContent = date;
+    $('deleteRepairRecordDialog').showModal();
+  }
+  $('cancelDeleteRepairRecord').addEventListener('click', () => $('deleteRepairRecordDialog').close());
+  $('confirmDeleteRepairRecord').addEventListener('click', async () => {
+    const token = pendingDeleteRepair;
+    if (!token) return;
+    const button = $('confirmDeleteRepairRecord');
+    button.disabled = true;
+    try {
+      const response = await requestAPI('/api/field/repairs/record/delete', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json', 'X-Field-Token': profile.csrf},
+        body: JSON.stringify({token}),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || !result.ok) throw new Error(result.error || '删除失败，请刷新后重试。');
+      $('deleteRepairRecordDialog').close();
+      pendingDeleteRepair = null;
+      notice('维修报告已删除。');
+      autoLoadChillerReports();
+    } catch (error) {
+      notice(error.message, true);
+    } finally {
+      button.disabled = false;
+    }
+  });
   function autoLoadChillerReports() {
     if (!selectedJobMode || !chosenOrder()) return;
     loadChillerReports(selectedJobMode === 'repair', true, true).catch(() => {});

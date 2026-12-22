@@ -1945,8 +1945,11 @@ def register_field_routes(app, api):
         })
         requested = request.args.get('repair')
         if not requested and request.args.get('zip') != '1':
+            can_delete = api['has_action_permission']('service_reports', 'delete')
+            signer = URLSafeTimedSerializer(app.secret_key, salt='delete-field-repair-record')
             return jsonify(batch_count=count, rows=[
-                {'id': row['id'], 'label': row['equipment_number'] or row['position_number'] or row['id'][:8]}
+                {'id': row['id'], 'label': row['equipment_number'] or row['position_number'] or row['id'][:8],
+                 'delete_token': signer.dumps({'user': g.user['id'], 'repair': row['id']}) if can_delete else None}
                 for row, _ in repairs
             ])
         if requested:
@@ -2473,6 +2476,41 @@ def register_field_routes(app, api):
         if staging is not None and not cleanup_pending:
             staging.rmdir()
         return jsonify(ok=True, deleted=len(rows), cleanup_pending=cleanup_pending)
+
+    @app.post('/api/field/repairs/record/delete')
+    @access
+    def delete_field_repair_record():
+        check_write()
+        if not api['has_action_permission']('service_reports', 'delete'):
+            abort(403)
+        signer = URLSafeTimedSerializer(app.secret_key, salt='delete-field-repair-record')
+        try:
+            selection = signer.loads((request.get_json(silent=True) or {}).get('token', ''), max_age=7200)
+        except (BadSignature, SignatureExpired, TypeError):
+            return jsonify(error='删除确认已失效，请刷新报告列表后重试。'), 409
+        repair_id = selection.get('repair')
+        if selection.get('user') != g.user['id'] or not isinstance(repair_id, str) or not re.fullmatch('[0-9a-f]{32}', repair_id):
+            abort(403)
+        db = api['db']()
+        row = db.execute(
+            'select id, order_id, completed_date, service_report_data, equipment_number, position_number '
+            'from field_repairs where id = ?', (repair_id,),
+        ).fetchone()
+        if not row:
+            return jsonify(ok=True, deleted=0)
+        api['require_service_order'](row['order_id'])
+        if row['completed_date'] is None:
+            return jsonify(error='仅可删除已结案的维修报告记录。'), 409
+        details = json.loads(row['service_report_data'] or '{}')
+        if details.get('mode') != 'repair':
+            return jsonify(error='该维修报告已删除。'), 409
+        details['mode'] = 'void'
+        db.execute('update field_repairs set service_report_data = ? where id = ?',
+                   (json.dumps(details, ensure_ascii=False), repair_id))
+        api['log_action']('delete', 'field_repair', repair_id, '现场维修报告',
+                          '删除维修报告记录：' + (row['equipment_number'] or row['position_number'] or repair_id[:8]))
+        db.commit()
+        return jsonify(ok=True, deleted=1)
 
     @app.post('/api/field/photos/delete')
     @access
