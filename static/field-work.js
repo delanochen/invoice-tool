@@ -1181,7 +1181,7 @@
       $('repairFault').value = '';
       resetDevice();
       refreshPendingRepairs().catch(() => {});
-      if (selectedJobMode === 'batch') loadChillerReports(false).catch(() => {});
+      autoLoadChillerReports();
       setCaptureMode('camera');
       locationNote = '';
       lastWarning = 0;
@@ -2975,10 +2975,10 @@
     if (order) $('fieldBatchTotal').value = localStorage.getItem(jobStorageKey(order)) || '';
     $('completeRepair').textContent = mode === 'batch' ? '保存并下一台' : mode === 'repair' ? '结案并生成报告' : '结案';
   }
-  async function loadChillerReports(showLinks = true) {
+  async function loadChillerReports(showLinks = true, silent = false, auto = false) {
     const order = chosenOrder();
     if (!order) {
-      if (showLinks) notice('请先选择要查看报告的工单。', true);
+      if (showLinks && !silent) notice('请先选择要查看报告的工单。', true);
       return;
     }
     const date = syncReportDate();
@@ -2990,6 +2990,7 @@
     const total = $('fieldBatchTotal').value;
     $('fieldBatchProgress').textContent = '已完成 ' + data.batch_count + (total ? ' / ' + total : '') + ' 台';
     if (!showLinks) return;
+    if (auto && selectedJobMode !== 'repair') return;
     const list = $('fieldReportDownloads');
     list.replaceChildren();
     for (const row of data.rows) {
@@ -3005,13 +3006,17 @@
       list.append(link);
     } else list.textContent = '所选日期暂无可导出的维修报告。';
   }
+  function autoLoadChillerReports() {
+    if (!selectedJobMode || !chosenOrder()) return;
+    loadChillerReports(selectedJobMode === 'repair', true, true).catch(() => {});
+  }
   $('fieldJobMode').addEventListener('click', event => {
     const button = event.target.closest('button[data-job-mode]');
     if (!button || button.disabled || activeRepair) return;
     selectedJobMode = button.dataset.jobMode;
     $('fieldReportDownloads').replaceChildren();
     updateJobMode();
-    if (selectedJobMode === 'batch') loadChillerReports(false).catch(error => notice(error.message, true));
+    autoLoadChillerReports();
   });
   $('fieldBatchTotal').addEventListener('change', () => {
     const order = chosenOrder();
@@ -3022,6 +3027,7 @@
   $('fieldReportDate').addEventListener('input', () => {
     $('fieldReportDateText').textContent = $('fieldReportDate').value;
     $('fieldReportDownloads').replaceChildren();
+    autoLoadChillerReports();
   });
   $('fieldReportList').addEventListener('click', () => loadChillerReports().catch(error => notice(error.message, true)));
   $('fieldReportAlarm').addEventListener('click', () => {
