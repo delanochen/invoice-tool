@@ -80,7 +80,7 @@ body[data-panel="camera"] .no-number-option{flex-shrink:0;min-height:44px;gap:4p
 .upload-type-seg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:4px;background:#eef3f1;border-radius:12px}
 .upload-type-seg button{display:flex;align-items:center;justify-content:center;gap:4px;min-height:38px;min-width:0;border:0;border-radius:9px;background:transparent;color:var(--muted);font-size:13px;font-weight:700;padding:6px}
 .upload-type-seg .seg-icon{flex:0 0 auto;opacity:.75}
-.upload-type-seg button[aria-pressed=true]{background:#15604e;color:#fff;box-shadow:0 2px 4px #11382b44}
+.upload-type-seg button[aria-pressed=true]{background:#11634d;color:#fff;box-shadow:inset 0 0 0 2px #83d8ac,0 2px 4px #11382b44}
 .upload-type-seg button[aria-pressed=true]::after{content:"✓";font-size:.78em;flex:none}
 html:not([lang^="zh"]) .upload-type-seg button[aria-pressed=true]::after{display:none}
 .upload-type-seg button[aria-pressed=true] .seg-icon{opacity:1}
@@ -641,7 +641,6 @@ body[data-panel="ledger"] #ledgerList .photo-card{border:0;border-radius:0;backg
 .field-job-card [hidden], .field-job-card[hidden] { display:none; }
 #fieldBatchPlan:not([hidden]) { display:flex; align-items:end; gap:10px; flex-wrap:wrap; }
 .field-job-mode-row { display:flex; flex-wrap:wrap; align-items:center; gap:7px 10px; }
-.field-job-mode-row > strong { font-size:13px; }
 .field-job-switch { display:inline-flex; flex-wrap:wrap; max-width:100%; gap:3px; padding:3px; border-radius:9px; background:#e4eeea; }
 .field-job-switch button { margin:0; min-height:36px; padding:4px 8px; border:0; border-radius:7px; background:transparent; color:#36564e; font-size:13px; font-weight:650; white-space:nowrap; }
 .field-job-switch button[aria-pressed=true] { background:#15604e; color:#fff; }

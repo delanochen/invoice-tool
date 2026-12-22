@@ -3172,7 +3172,12 @@
   async function saveRepair(initialSetup = false) {
     const order = chosenOrder();
     if (!order || !profile || $('startRepair').disabled || taking || processingFiles || captureContext || syncing) return;
-    const repair = {job_mode: activeRepair?.job_mode || selectedJobMode, id:activeRepair?.id || repairStartId || (repairStartId = key()), order_id:order.id,
+    if (!activeRepair && !selectedJobMode) {
+      notice('请先选择批改任务或设备维修。', true);
+      $('fieldJobMode').querySelector('button')?.focus();
+      return;
+    }
+    const repair = {job_mode: activeRepair ? activeRepair.job_mode || '' : selectedJobMode, id:activeRepair?.id || repairStartId || (repairStartId = key()), order_id:order.id,
       equipment_number:$('equipmentNumber').value.trim(), equipment_model:$('equipmentModel').value.trim(),
       position_number:$('positionNumber').value.trim(), container_number:$('containerNumber').value.trim(),
       fault:$('repairFault').value.trim(), no_equipment_number:$('noEquipmentNumber').checked};
