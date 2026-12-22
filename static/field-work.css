@@ -77,10 +77,10 @@ body[data-panel="camera"] .no-number-option{flex-shrink:0;min-height:44px;gap:4p
 .upload-mode-card[aria-pressed=true]{border:2px solid var(--green);background:#f0faf6}
 .upload-mode-card[aria-pressed=true]::after{content:"✓";position:absolute;right:10px;top:10px;width:20px;height:20px;border-radius:50%;background:var(--green);color:#fff;font-size:12px;display:grid;place-items:center}
 .upload-type-label{font-size:14px;font-weight:600;margin:14px 0 8px}.required-mark{color:#a33624}
-.upload-type-seg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:4px;background:#eef3f1;border-radius:12px}
-.upload-type-seg button{display:flex;align-items:center;justify-content:center;gap:4px;min-height:38px;min-width:0;border:0;border-radius:9px;background:transparent;color:var(--muted);font-size:13px;font-weight:700;padding:6px}
+.upload-type-seg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;padding:3px;background:#e4eeea;border-radius:9px}
+.upload-type-seg button{display:flex;align-items:center;justify-content:center;gap:4px;min-height:36px;min-width:0;border:0;border-radius:7px;background:transparent;color:#36564e;font-size:13px;font-weight:650;padding:4px 8px;white-space:nowrap}
 .upload-type-seg .seg-icon{flex:0 0 auto;opacity:.75}
-.upload-type-seg button[aria-pressed=true]{background:#11634d;color:#fff;box-shadow:inset 0 0 0 2px #83d8ac,0 2px 4px #11382b44}
+.upload-type-seg button[aria-pressed=true]{background:#11634d;color:#fff;box-shadow:inset 0 0 0 2px #83d8ac}
 .upload-type-seg button[aria-pressed=true]::after{content:"✓";font-size:.78em;flex:none}
 html:not([lang^="zh"]) .upload-type-seg button[aria-pressed=true]::after{display:none}
 .upload-type-seg button[aria-pressed=true] .seg-icon{opacity:1}
@@ -130,8 +130,8 @@ body[data-panel="camera"]:not(.camera-active) .card legend{font-size:12px;font-w
 #captureSource .kind-actions button{min-height:36px!important;padding:5px 8px!important;border:0;border-radius:8px;background:transparent;color:var(--muted);font-weight:700}
 #captureSource .kind-actions button[aria-pressed=true]{background:#fff;color:var(--green);box-shadow:0 1px 3px #0002}
 /* 照片类型一行四个 */
-body[data-panel="camera"] .upload-type-seg{padding:3px;gap:3px;border-radius:11px}
-body[data-panel="camera"]:not(.camera-active) .upload-type-seg button{min-height:36px;padding:4px 6px;border-radius:8px}
+body[data-panel="camera"] .upload-type-seg{padding:3px;gap:3px;border-radius:9px}
+body[data-panel="camera"]:not(.camera-active) .upload-type-seg button{min-height:36px;padding:4px 8px;border-radius:7px}
 body[data-panel="camera"] .upload-type-hint{margin:4px 0 0;font-size:12px}
 /* 上传方式卡片：单行 */
 body[data-panel="camera"] .upload-header{margin:2px 0 4px}
@@ -642,16 +642,52 @@ body[data-panel="ledger"] #ledgerList .photo-card{border:0;border-radius:0;backg
 #fieldBatchPlan:not([hidden]) { display:flex; align-items:end; gap:10px; flex-wrap:wrap; }
 .field-job-mode-row { display:flex; flex-wrap:wrap; align-items:center; gap:7px 10px; }
 .field-job-switch { display:inline-flex; flex-wrap:wrap; max-width:100%; gap:3px; padding:3px; border-radius:9px; background:#e4eeea; }
-.field-job-switch button { margin:0; min-height:36px; padding:4px 8px; border:0; border-radius:7px; background:transparent; color:#36564e; font-size:13px; font-weight:650; white-space:nowrap; }
-.field-job-switch button[aria-pressed=true] { background:#15604e; color:#fff; }
+.field-job-switch button { display:inline-flex; align-items:center; justify-content:center; gap:4px; margin:0; min-height:36px; padding:4px 8px; border:0; border-radius:7px; background:transparent; color:#36564e; font-size:13px; font-weight:650; white-space:nowrap; }
+.field-job-switch button[aria-pressed=true] { background:#11634d; color:#fff; box-shadow:inset 0 0 0 2px #83d8ac; }
+.field-job-switch button[aria-pressed=true]::after { content:"✓"; font-size:.78em; flex:none; }
+html:not([lang^="zh"]) .field-job-switch button[aria-pressed=true]::after { display:none; }
 .field-job-switch button[aria-pressed=true]:disabled { opacity:1; }
 #fieldReportLinks:not([hidden]) { display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding-top:8px; border-top:1px solid #d8e5df; }
-#fieldReportLinks .field-report-date { position:relative; display:inline-flex; align-items:center; gap:7px; min-height:40px; margin:0; padding:0 10px; border:1px solid #c4d8d0; border-radius:9px; background:white; color:#244c41; font-size:14px; font-variant-numeric:tabular-nums; }
+#fieldReportLinks .field-report-date { position:relative; display:inline-flex; align-items:center; gap:7px; min-height:36px; margin:0; padding:0 10px; border:1px solid #b9d4c9; border-radius:8px; background:#fff; color:#105642; font-size:13px; font-weight:650; font-variant-numeric:tabular-nums; white-space:nowrap; }
 .field-report-date svg { width:17px; height:17px; flex:none; }
-.field-report-date:focus-within { outline:2px solid #15604e; outline-offset:2px; }
+.field-report-date:focus-within { outline:2px solid #11634d; outline-offset:2px; }
 #fieldReportDate { position:absolute; inset:0; width:100%; height:100%; margin:0; opacity:0; cursor:pointer; }
-#fieldReportList { min-height:40px; margin:0; padding:6px 12px; border:1px solid #b5d9ca; border-radius:9px; background:#e0f2eb; color:#105642; font-size:14px; font-weight:650; white-space:nowrap; }
+body[data-panel="camera"] #fieldReportList { min-height:36px; height:36px; margin:0; padding:0 12px; border:1px solid #b9d4c9; border-radius:8px; background:#fff; color:#105642; font-size:13px; font-weight:650; white-space:nowrap; }
 #fieldReportDownloads:empty { display:none; }
 .field-step-card { display:grid; gap:5px; margin-block:6px; }
 .field-step-actions { display:flex; flex-wrap:wrap; gap:6px; }
 #fieldReportDownloads a { display:block; padding-block:6px; overflow-wrap:anywhere; }
+
+/* 现场工作页操作按钮统一几何与色阶：分段切换(36px/7px/13px)、普通按钮(36px/8px/13px)。
+   主操作深绿实心，次要操作白底描边，辅助文字操作保留透明但对齐高度与字号。 */
+body[data-panel="camera"]:not(.camera-active) :is(
+  #deviceSession.repair-workspace #loadPendingRepairs,
+  #deviceSession.repair-workspace #nextDevice,
+  #timeSettings #adjustWatermarkTime
+) {
+  box-sizing:border-box;
+  height:36px;
+  min-height:36px;
+  margin:0;
+  padding:0 10px;
+  border:1px solid #b9d4c9;
+  border-radius:8px;
+  background:#fff;
+  color:#105642;
+  font-size:13px;
+  font-weight:650;
+  line-height:1.2;
+  white-space:nowrap;
+}
+body[data-panel="camera"]:not(.camera-active) #deviceSession.repair-workspace #nextDevice {
+  padding:0 12px;
+  border-color:#11634d;
+  background:#11634d;
+  color:#fff;
+}
+body[data-panel="camera"] .repair-card .repair-link,
+body[data-panel="camera"] .repair-watermark .repair-link {
+  min-height:36px;
+  font-size:13px;
+  font-weight:650;
+}
