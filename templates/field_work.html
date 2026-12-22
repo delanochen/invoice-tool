@@ -42,6 +42,12 @@
         <div id="captureDetails">
         <fieldset id="captureKind" class="capture-kind photo-type-block"><legend>本组照片类型</legend><div id="photoTypeSeg" class="upload-type-seg" role="group" aria-label="照片类型"><button id="arrivalKind" type="button" data-kind="arrival" aria-pressed="false"><svg class="seg-icon" width="15" height="15" aria-hidden="true"><use href="#pt-arrival"/></svg>进场</button><button id="safetyKind" type="button" data-kind="safety" aria-pressed="false"><svg class="seg-icon" width="15" height="15" aria-hidden="true"><use href="#pt-safety"/></svg>自检</button><button id="equipmentKind" type="button" data-kind="equipment" aria-pressed="false"><svg class="seg-icon" width="15" height="15" aria-hidden="true"><use href="#pt-equipment"/></svg>设备</button><button id="departureKind" type="button" data-kind="departure" aria-pressed="false"><svg class="seg-icon" width="15" height="15" aria-hidden="true"><use href="#pt-departure"/></svg>离场</button></div><p id="kindStatus" class="muted upload-type-hint">先选类型再拍，也可以拍完在照片上选。</p></fieldset>
         <fieldset id="deviceSession" class="device-session repair-workspace" aria-label="设备维修">
+          <section class="field-job-card" aria-label="现场作业">
+            <label>作业方式<select id="fieldJobMode"><option value="">原有设备作业</option><option value="batch">批改任务</option><option value="repair">设备维修</option></select></label>
+            <div id="fieldBatchPlan" hidden><label>计划台数<input id="fieldBatchTotal" type="number" min="1" max="99999" inputmode="numeric"></label><output id="fieldBatchProgress"></output></div>
+            <div id="fieldReportLinks" hidden><label>报告日期<input id="fieldReportDate" type="date"></label><button id="fieldReportList" type="button">今日维修报告</button></div>
+            <div id="fieldReportDownloads" aria-live="polite"></div>
+          </section>
           <div id="repairPending" class="repair-list">
             <div class="repair-list-heading">
               <label for="pendingRepairs">维修中的设备</label>
@@ -90,6 +96,19 @@
               <div><dt>设备型号</dt><dd id="repairSummaryModel"></dd></div>
             </dl>
             </details>
+            <section id="fieldRepairDetails" class="field-job-card" hidden>
+              <label>故障现象<textarea id="fieldReportFault" rows="2" maxlength="4000"></textarea></label>
+              <button id="fieldReportAlarm" type="button">拍告警 · AI 识别</button>
+              <label>分析与方案<textarea id="fieldReportAnalysis" rows="2" maxlength="2000"></textarea></label>
+              <div id="fieldReportSteps" aria-label="维修步骤"></div>
+              <button id="fieldAddStep" type="button">＋记一步</button>
+              <label>试机结果或无法复测的原因<textarea id="fieldReportResult" rows="2" maxlength="1000"></textarea></label>
+              <label>备件（每行一项：名称 | 是否客户提供 | 数量）<textarea id="fieldReportParts" rows="2" maxlength="2000"></textarea></label>
+              <label>供应商<input id="fieldReportSupplier" maxlength="200"></label>
+              <label>开始时间<input id="fieldReportStart" type="time"></label>
+              <label>结束时间<input id="fieldReportStop" type="time"></label>
+              <label>质保初判<select id="fieldReportWarranty"><option value="">请选择</option><option value="Within warranty">质保内</option><option value="Beyond warranty">质保外</option><option value="Pending confirmation">待确认</option></select></label>
+            </section>
             <div id="repairOutcomeFields" hidden>
             <label>复测结果或待处理事项<textarea id="repairResult" rows="2" maxlength="1000"></textarea></label>
             <label>故障现象及处理（结案时一次填写，日报自动读取）<textarea id="repairWork" rows="3" maxlength="4000" lang="zh-CN" placeholder="例如：机组异响报警，检查发现轴承磨损，已更换轴承并复测正常"></textarea></label>
@@ -181,7 +200,7 @@
   <h2 id="controllerVisionMessage"></h2><p id="controllerVisionFallback"></p>
   <form method="dialog"><button class="primary" type="submit" autofocus>知道了</button></form>
 </dialog>
-<dialog id="draftDialog" class="ledger-photo-dialog" aria-labelledby="draftTitle"><div class="ledger-photo-head"><strong id="draftTitle">照片预览</strong><div class="ledger-preview-tools"><button type="button" data-draft-zoom="fit">自适应</button><button type="button" data-draft-zoom="out">缩小</button><button type="button" data-draft-zoom="original">原图</button><button type="button" data-draft-zoom="in">放大</button></div></div><div id="draftPhotoStage" class="ledger-photo-stage"><img id="draftLarge" alt="草稿照片"></div><p id="draftDetail" class="ledger-photo-detail"></p><div class="dialog-actions"><button id="retryFaultDraft" type="button" hidden>重新识别</button><button id="shareDraft" type="button">保存 / 分享</button><button id="deleteDraft" type="button">删除这张</button><button id="closeDraft" class="primary" type="button">关闭</button></div></dialog>
+<dialog id="draftDialog" class="ledger-photo-dialog" aria-labelledby="draftTitle"><div class="ledger-photo-head"><strong id="draftTitle">照片预览</strong><div class="ledger-preview-tools"><button type="button" data-draft-zoom="fit">自适应</button><button type="button" data-draft-zoom="out">缩小</button><button type="button" data-draft-zoom="original">原图</button><button type="button" data-draft-zoom="in">放大</button></div></div><div id="draftPhotoStage" class="ledger-photo-stage"><img id="draftLarge" alt="草稿照片"></div><p id="draftDetail" class="ledger-photo-detail"></p><label id="fieldDraftStepLabel" hidden>照片归属<select id="fieldDraftStep"></select></label><div class="dialog-actions"><button id="retryFaultDraft" type="button" hidden>重新识别</button><button id="shareDraft" type="button">保存 / 分享</button><button id="deleteDraft" type="button">删除这张</button><button id="closeDraft" class="primary" type="button">关闭</button></div></dialog>
 <dialog aria-labelledby="ledgerPhotoTitle" id="ledgerPhotoDialog" class="ledger-photo-dialog"><div class="ledger-photo-head"><div><strong id="ledgerPhotoTitle"></strong><span id="ledgerPhotoCounter"></span></div><div class="ledger-preview-tools"><button type="button" data-image-preview-fit>自适应</button><button type="button" data-image-preview-out>缩小</button><button type="button" data-image-preview-original>原图</button><button type="button" data-image-preview-in>放大</button></div><button id="closeLedgerPhoto" type="button" aria-label="关闭">关闭</button></div><div id="ledgerPhotoStage" class="ledger-photo-stage"><button id="previousLedgerPhoto" class="ledger-photo-arrow previous" type="button" aria-label="上一张">‹</button><img id="ledgerPhotoImage" alt="工单照片"><button id="nextLedgerPhoto" class="ledger-photo-arrow next" type="button" aria-label="下一张">›</button></div><p id="ledgerPhotoDetail" class="ledger-photo-detail"></p><div class="ledger-photo-type-edit" id="ledgerPhotoTypeEdit" hidden><label for="ledgerPhotoTypeSelect"><span class="field-label"><svg class="seg-icon" width="15" height="15" aria-hidden="true"><use href="#pt-nameplate"/></svg>照片类型</span></label><select id="ledgerPhotoTypeSelect"></select><button type="button" id="saveLedgerPhotoType" class="primary">保存类型</button><button type="button" id="editGroupWatermark">更正本组水印</button><button type="button" id="saveLedgerPhoto">保存照片</button><button type="button" id="deleteLedgerPhoto" class="danger" hidden>删除照片</button></div></dialog>
 <dialog id="recognitionDialog" class="recognition-dialog"><h2>请确认设备铭牌</h2><p>设备编号：<span id="recognizedNumber"></span></p><p>设备型号：<span id="recognizedModel"></span></p><p class="muted">请与设备铭牌逐位核对，确认后才会用于后续照片。</p><div class="dialog-actions"><button id="confirmRecognizedNumber" class="primary" type="button">确认使用</button><button id="retrySamePhoto" type="button">用这张再识别</button><span class="album-launch"><button id="retryRecognition" type="button">重新拍照</button><input id="retryRecognitionFile" class="ios-file-input" type="file" accept="image/*,.heic,.heif,.avif" capture="environment"></span><span class="album-launch"><button id="retryAlbumRecognition" type="button">从相册选择</button><input id="retryAlbumFile" class="ios-file-input" type="file" accept="image/*,.heic,.heif,.avif"></span><button id="manualRecognition" type="button">手工输入</button></div></dialog>
 <dialog id="tagDialog" class="tag-dialog">
