@@ -3,10 +3,14 @@
 def invoice_items_from_form(*, db, request, to_float):
     rows = []
     descriptions = request.form.getlist("item_description")
-    pairs = list(zip(request.form.getlist("project_id"), request.form.getlist("amount")))
+    projects = request.form.getlist("project_id")
+    amounts = request.form.getlist("amount")
+    if len(projects) != len(amounts):
+        raise ValueError("发票明细不完整，请检查每一行项目和金额。")
+    pairs = list(zip(projects, amounts))
     for index, (project_id, amount) in enumerate(pairs):
         if not project_id:
-            continue
+            raise ValueError(f"第 {index + 1} 行：请选择发票项目。")
         project = db().execute(
             "select * from projects where id = ? and project_type = 'invoice' and is_active = 1",
             (project_id,),
@@ -54,3 +58,21 @@ def posted_service_order_id(require_start_date=False, required=False, *, request
     if require_start_date and not order["start_date"]:
         raise ValueError("所选工单还没有开始日期，请先编辑工单并维护开始日期。")
     return order_id
+
+
+def invoice_retry_values(form, defaults):
+    """Redisplay posted values after failed validation; never use them as trusted saved data."""
+    fields = ("invoice_number", "client_id", "service_order_id", "issue_date", "due_date",
+              "currency", "notes", "customer_reimbursement_id", "customer_reimbursement_ids")
+    values = {**defaults, **{field: form.get(field) for field in fields if field in form}}
+    projects, amounts, taxes, descriptions = (
+        form.getlist(field) for field in ("project_id", "amount", "item_tax_rate", "item_description")
+    )
+    def at(items, index, fallback=""):
+        return items[index] if index < len(items) else fallback
+    rows = [
+        {"project_id": at(projects, index), "amount": at(amounts, index),
+         "tax_rate": at(taxes, index, "0"), "description": at(descriptions, index)}
+        for index in range(max(map(len, (projects, amounts, taxes, descriptions)), default=0))
+    ]
+    return values, rows

@@ -1,6 +1,7 @@
 """Business routes with explicit current-app resolvers; no reverse import."""
 
 from invoice_tool.invoices.merge_items import merge_items_by_project
+from invoice_tool.invoices.forms import invoice_retry_values
 
 
 def register_invoice_editor_routes(app, *,
@@ -167,43 +168,47 @@ def register_invoice_editor_routes(app, *,
             uploads = _cb_resolve_uploaded_attachments_from_request()()
             if not _cb_resolve_validate_attachment_uploads()(uploads):
                 _cb_resolve_db()().rollback()
-                return redirect_new_invoice()
-            try:
-                invoice_id = _cb_resolve_create_invoice_from_form()(save_token=save_token)
-            except ValueError as error:
-                _cb_resolve_db()().rollback()
-                _cb_resolve_flash()(str(error), "error")
-                return redirect_new_invoice()
-            except _cb_resolve_IntegrityError():
-                _cb_resolve_db()().rollback()
-                _cb_resolve_flash()("保存发票时发生数据库冲突，请重新提交。", "error")
-                return redirect_new_invoice()
-            _cb_resolve_flash()("发票已生成。", "success")
-            return _cb_resolve_redirect()(_cb_resolve_url_for()("invoice_detail", invoice_id=invoice_id))
-        today = _cb_resolve_app_today()()
-        selected_client_id = source_order["client_id"] if source_order else clients_rows[0]["id"]
-        selected_client = next((row for row in clients_rows if row["id"] == selected_client_id), clients_rows[0])
-        selected_term = _cb_resolve_db()().execute(
-            "select * from payment_terms where id = ?",
-            (selected_client["payment_term_id"],),
-        ).fetchone()
-        defaults = {
-            "invoice_number": _cb_resolve_next_invoice_number()(),
-            "issue_date": today.isoformat(),
-            "due_date": _cb_resolve_calculate_payment_due_date()(today.isoformat(), selected_term).isoformat(),
-            "service_order_id": int(requested_order_id) if requested_order_id.isdigit() else None,
-            "customer_reimbursement_id": source_reimbursement["id"] if source_reimbursement else None,
-            "customer_reimbursement_ids": ",".join(str(i) for i in merge_ids) if merge_ids else "",
-            "client_id": source_order["client_id"] if source_order else None,
-        }
+            else:
+                try:
+                    invoice_id = _cb_resolve_create_invoice_from_form()(save_token=save_token)
+                except ValueError as error:
+                    _cb_resolve_db()().rollback()
+                    _cb_resolve_flash()(str(error), "error")
+                except _cb_resolve_IntegrityError():
+                    _cb_resolve_db()().rollback()
+                    _cb_resolve_flash()("保存发票时发生数据库冲突，请重新提交。", "error")
+                else:
+                    _cb_resolve_flash()("发票已生成。", "success")
+                    return _cb_resolve_redirect()(_cb_resolve_url_for()("invoice_detail", invoice_id=invoice_id))
+            if uploads:
+                _cb_resolve_flash()("发票内容已保留，请重新选择本次上传的附件。", "error")
+            defaults, prefilled_items = invoice_retry_values(_cb_resolve_request().form, {})
+        else:
+            today = _cb_resolve_app_today()()
+            selected_client_id = source_order["client_id"] if source_order else clients_rows[0]["id"]
+            selected_client = next((row for row in clients_rows if row["id"] == selected_client_id), clients_rows[0])
+            selected_term = _cb_resolve_db()().execute(
+                "select * from payment_terms where id = ?",
+                (selected_client["payment_term_id"],),
+            ).fetchone()
+            defaults = {
+                "invoice_number": _cb_resolve_next_invoice_number()(),
+                "issue_date": today.isoformat(),
+                "due_date": _cb_resolve_calculate_payment_due_date()(today.isoformat(), selected_term).isoformat(),
+                "service_order_id": int(requested_order_id) if requested_order_id.isdigit() else None,
+                "customer_reimbursement_id": source_reimbursement["id"] if source_reimbursement else None,
+                "customer_reimbursement_ids": ",".join(str(i) for i in merge_ids) if merge_ids else "",
+                "client_id": source_order["client_id"] if source_order else None,
+            }
         return _cb_resolve_render_template()(
             "invoice_form.html",
             clients=clients_rows,
             projects=projects_rows,
             service_orders=service_orders_rows,
             defaults=defaults,
-            form_title="合并多个工单结算生成一张发票" if merge_ids else ("根据工单结算生成发票" if source_reimbursement else "新建发票"),
+            form_title="合并多个工单结算生成一张发票" if defaults.get("customer_reimbursement_ids") else ("根据工单结算生成发票" if defaults.get("customer_reimbursement_id") else "新建发票"),
             form_items=prefilled_items,
+            form_retry=_cb_resolve_request().method == "POST",
             is_edit=False,
             attachments=[],
             save_token=_cb_resolve_secrets().token_urlsafe(24),
@@ -242,21 +247,22 @@ def register_invoice_editor_routes(app, *,
             uploads = _cb_resolve_uploaded_attachments_from_request()()
             if not _cb_resolve_validate_attachment_uploads()(uploads, invoice_id):
                 _cb_resolve_db()().rollback()
-                return _cb_resolve_redirect()(_cb_resolve_url_for()("edit_invoice", invoice_id=invoice_id))
-            try:
-                _cb_resolve_update_invoice_from_form()(invoice_id)
-                _cb_resolve_log_action()("update", "invoice", invoice_id, invoice["invoice_number"], "修改发票内容")
-            except ValueError as error:
-                _cb_resolve_db()().rollback()
-                _cb_resolve_flash()(str(error), "error")
-                return _cb_resolve_redirect()(_cb_resolve_url_for()("edit_invoice", invoice_id=invoice_id))
-            except _cb_resolve_IntegrityError():
-                _cb_resolve_db()().rollback()
-                _cb_resolve_flash()("发票编号已经存在，请更换一个发票编号后再保存。", "error")
-                return _cb_resolve_redirect()(_cb_resolve_url_for()("edit_invoice", invoice_id=invoice_id))
-            _cb_resolve_db()().commit()
-            _cb_resolve_flash()("发票已保存。", "success")
-            return _cb_resolve_redirect()(_cb_resolve_url_for()("invoice_detail", invoice_id=invoice_id))
+            else:
+                try:
+                    _cb_resolve_update_invoice_from_form()(invoice_id)
+                    _cb_resolve_log_action()("update", "invoice", invoice_id, invoice["invoice_number"], "修改发票内容")
+                except ValueError as error:
+                    _cb_resolve_db()().rollback()
+                    _cb_resolve_flash()(str(error), "error")
+                except _cb_resolve_IntegrityError():
+                    _cb_resolve_db()().rollback()
+                    _cb_resolve_flash()("发票编号已经存在，请更换一个发票编号后再保存。", "error")
+                else:
+                    _cb_resolve_db()().commit()
+                    _cb_resolve_flash()("发票已保存。", "success")
+                    return _cb_resolve_redirect()(_cb_resolve_url_for()("invoice_detail", invoice_id=invoice_id))
+            if uploads:
+                _cb_resolve_flash()("发票内容已保留，请重新选择本次上传的附件。", "error")
         defaults = {
             "id": invoice["id"],
             "invoice_number": invoice["invoice_number"],
@@ -269,6 +275,9 @@ def register_invoice_editor_routes(app, *,
             "notes": invoice["notes"],
             "service_order_id": invoice["service_order_id"],
         }
+        if _cb_resolve_request().method == "POST":
+            defaults, items = invoice_retry_values(_cb_resolve_request().form, defaults)
+            defaults["invoice_number"] = invoice["invoice_number"]
         return _cb_resolve_render_template()(
             "invoice_form.html",
             clients=clients_rows,
@@ -277,6 +286,7 @@ def register_invoice_editor_routes(app, *,
             defaults=defaults,
             form_title="编辑发票",
             form_items=items,
+            form_retry=_cb_resolve_request().method == "POST",
             is_edit=True,
             attachments=_cb_resolve_get_invoice_attachments()(invoice_id),
             save_token=_cb_resolve_secrets().token_urlsafe(24),

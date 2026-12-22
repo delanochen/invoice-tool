@@ -51,6 +51,14 @@ class DeductionFormTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "发票金额必须大于 0"):
             self._rows(project_id=["4"], amount=["0"])
 
+    def test_nonzero_unselected_line_is_not_silently_dropped(self):
+        with self.assertRaisesRegex(ValueError, "第 2 行"):
+            self._rows(project_id=["4", ""], amount=["230", "37.50"])
+
+    def test_misaligned_fields_are_rejected(self):
+        with self.assertRaisesRegex(ValueError, "发票明细不完整"):
+            self._rows(project_id=["4"], amount=["230", "37.50"])
+
     def test_non_positive_total_is_rejected(self):
         with self.assertRaisesRegex(ValueError, "发票金额必须大于 0"):
             self._rows(project_id=["4", "4"], amount=["10", "-10"])

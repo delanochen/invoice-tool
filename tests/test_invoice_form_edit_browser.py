@@ -133,24 +133,26 @@ class InvoiceFormBrowserTest(unittest.TestCase):
             edit.click("#addLine")
             edit.wait_for_timeout(300)
             self.assertEqual(edit.locator("#items .item-row").count(), before + 1)
-            self.assertEqual(edit.locator(".tabulator-table .tabulator-row").count(), before + 1)
+            added = edit.locator("#items .item-row").nth(before)
+            self.assertTrue(added.locator("select").is_visible())
+            self.assertGreater(added.locator("select option").count(), 1)
+            # An incomplete row must not navigate or destroy the amount just entered.
+            added.locator("[name=amount]").fill("37.50")
+            edit.locator("[data-invoice-submit]").click()
+            self.assertEqual(added.locator("[name=amount]").input_value(), "37.50")
+            self.assertEqual(edit.locator("#items .item-row").count(), before + 1)
+            added.locator("select").select_option(str(self.project_id))
+            added.locator("[name=amount]").fill("37.50")
             edit.click("#addDeduction")
             edit.wait_for_timeout(300)
             self.assertEqual(edit.locator("#items .item-row").count(), before + 2)
             deduction = edit.locator("#items .item-row[data-deduction='1']")
             self.assertEqual(deduction.count(), 1)
             self.assertEqual(deduction.locator("[name=item_tax_rate]").input_value(), "0")
-            # The grid hides the source table and mirrors its controls, so edit the visible copy.
-            visible = edit.locator(".system-grid")
-            visible_row = visible.locator(".tabulator-row").filter(has=edit.locator("input[aria-label='扣款金额']"))
-            visible_row.locator("select").select_option(str(self.project_id))
-            visible_row.locator("input[aria-label='扣款金额']").fill("-15")
-            visible_row.locator("input[aria-label='扣款原因']").fill("客户扣款")
-            edit.wait_for_timeout(200)
-            self.assertIn("$215.00", edit.locator("#invoiceLiveTotal").inner_text())
-            # The blank project row still has amount 0, which the form refuses to save.
-            visible.locator("button.remove-line").nth(1).click()
-            edit.wait_for_timeout(200)
+            deduction.locator("select").select_option(str(self.project_id))
+            deduction.locator("input[aria-label='扣款金额']").fill("-15")
+            deduction.locator("input[aria-label='扣款原因']").fill("客户扣款")
+            self.assertIn("$252.50", edit.locator("#invoiceLiveTotal").inner_text())
             edit.locator("[data-invoice-submit]").click()
             page.wait_for_timeout(800)
             self.assertEqual(errors, [])
@@ -166,6 +168,7 @@ class InvoiceFormBrowserTest(unittest.TestCase):
         self.assertEqual(invoice["status"], "completed")
         self.assertEqual([(row["description"], float(row["amount"]), float(row["tax_rate"])) for row in rows], [
             ("Form Labor", 230.0, 0.0),
+            ("Form Labor", 37.5, 0.0),
             ("客户扣款", -15.0, 0.0),
         ])
 
@@ -195,6 +198,11 @@ class InvoiceFormBrowserTest(unittest.TestCase):
             before = form.locator("#items .item-row").count()
             form.click("#addLine")
             form.wait_for_timeout(300)
+            added = form.locator("#items .item-row").nth(before)
+            self.assertTrue(added.locator("select").is_visible())
+            added.locator("select").select_option(str(self.project_id))
+            added.locator("[name=amount]").fill("37.50")
+            self.assertEqual(added.locator("[name=amount]").input_value(), "37.50")
             form.click("#addDeduction")
             form.wait_for_timeout(300)
             self.assertEqual(form.locator("#items .item-row").count(), before + 2)

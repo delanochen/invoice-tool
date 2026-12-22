@@ -71,24 +71,9 @@ invoiceClientId?.addEventListener("change", () => syncInvoiceDueDate(true));
 invoiceIssueDate?.addEventListener("change", () => syncInvoiceDueDate(true));
 syncInvoiceDueDate(!window.invoiceIsEdit);
 
-function escapeHtml(value) {
-  return String(value).replace(/[&<>"']/g, (char) => ({
-    "&": "&amp;",
-    "<": "&lt;",
-    ">": "&gt;",
-    '"': "&quot;",
-    "'": "&#39;",
-  })[char]);
-}
-
-function projectOptionsHtml() {
-  return [
-    '<option value="">选择项目</option>',
-    ...(window.invoiceProjects || []).map((project) => (
-      `<option value="${project.id}" data-tax="${project.taxRate}" data-amount="${project.defaultAmount}">${escapeHtml(project.name)}</option>`
-    )),
-  ].join("");
-}
+// Use the same server-rendered catalog for existing and newly added rows.
+const projectOptionTemplates = Array.from(items?.querySelector(".project-select")?.options || [])
+  .map(option => option.cloneNode(true));
 
 function applyProjectDefaults(select) {
   const option = select.selectedOptions[0];
@@ -128,7 +113,7 @@ function updateLiveTotal(message) {
   }
   let net = 0;
   let ready = true;
-  document.querySelectorAll(".item-row").forEach((row) => {
+  items.querySelectorAll(".item-row").forEach((row) => {
     const amount = rowAmount(row);
     if (!Number.isFinite(amount)) {
       ready = false;
@@ -141,7 +126,7 @@ function updateLiveTotal(message) {
 }
 
 function bindAmountInputs() {
-  document.querySelectorAll(".item-row [name='amount']").forEach((input) => {
+  items.querySelectorAll(".item-row [name='amount']").forEach((input) => {
     input.oninput = () => {
       const row = input.closest(".item-row");
       const value = Number(input.value);
@@ -154,13 +139,19 @@ function bindAmountInputs() {
 }
 
 function invoiceLinesValid() {
-  const rows = Array.from(document.querySelectorAll(".item-row"));
+  const rows = Array.from(items.querySelectorAll(".item-row"));
   if (!rows.length) {
     updateLiveTotal("请至少选择一个项目明细。");
     return false;
   }
   let amountSum = 0;
-  for (const row of rows) {
+  for (const [index, row] of rows.entries()) {
+    const project = row.querySelector("[name='project_id']");
+    if (!project.value) {
+      updateLiveTotal(`第 ${index + 1} 行：请选择发票项目，已填写内容保留。`);
+      project.focus();
+      return false;
+    }
     const amount = rowAmount(row);
     if (!Number.isFinite(amount) || amount === 0) {
       updateLiveTotal("发票明细金额不能为 0。");
@@ -195,11 +186,14 @@ function appendItemRow(deduction) {
     ? 'placeholder="-1500.00" aria-label="扣款金额" required'
     : 'value="0" aria-label="金额"';
   row.innerHTML = `
-    <td>${descriptionField(deduction)}<select name="project_id" class="project-select" required>${projectOptionsHtml()}</select></td>
+    <td>${descriptionField(deduction)}<select name="project_id" class="project-select" required></select></td>
     <td><input name="amount" type="number" step="0.01" ${amountAttrs}></td>
     <td><input name="item_tax_rate" type="number" step="0.01" min="0" value="0" aria-label="税率" readonly></td>
     <td><button type="button" class="ghost remove-line">删除</button></td>
   `;
+  const select = row.querySelector(".project-select");
+  projectOptionTemplates.forEach(option => select.appendChild(option.cloneNode(true)));
+  select.value = "";
   items.appendChild(row);
   bindRemoveButtons();
   bindProjectSelects();
@@ -208,15 +202,15 @@ function appendItemRow(deduction) {
 }
 
 function bindProjectSelects() {
-  document.querySelectorAll(".project-select").forEach((select) => {
+  items.querySelectorAll(".project-select").forEach((select) => {
     select.onchange = () => applyProjectDefaults(select);
   });
 }
 
 function bindRemoveButtons() {
-  document.querySelectorAll(".remove-line").forEach((button) => {
+  items.querySelectorAll(".remove-line").forEach((button) => {
     button.onclick = () => {
-      if (document.querySelectorAll(".item-row").length > 1) {
+      if (items.querySelectorAll(".item-row").length > 1) {
         button.closest(".item-row").remove();
         updateLiveTotal();
       }
@@ -305,6 +299,13 @@ closeSelectedAttachment?.addEventListener("click", () => {
   selectedAttachmentFrame.src = "about:blank";
   selectedAttachmentDialog.close();
 });
+
+invoiceForm?.addEventListener("invalid", (event) => {
+  const row = event.target.closest(".item-row");
+  if (row && event.target.name === "project_id") {
+    updateLiveTotal(`第 ${Array.from(items.rows).indexOf(row) + 1} 行：请选择发票项目，已填写内容保留。`);
+  }
+}, true);
 
 invoiceForm?.addEventListener("submit", (event) => {
   if (invoiceSubmitting) {
