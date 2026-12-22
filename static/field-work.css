@@ -80,7 +80,9 @@ body[data-panel="camera"] .no-number-option{flex-shrink:0;min-height:44px;gap:4p
 .upload-type-seg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:4px;background:#eef3f1;border-radius:12px}
 .upload-type-seg button{display:flex;align-items:center;justify-content:center;gap:4px;min-height:38px;min-width:0;border:0;border-radius:9px;background:transparent;color:var(--muted);font-size:13px;font-weight:700;padding:6px}
 .upload-type-seg .seg-icon{flex:0 0 auto;opacity:.75}
-.upload-type-seg button[aria-pressed=true]{background:#fff;color:var(--green);box-shadow:0 1px 3px #0002}
+.upload-type-seg button[aria-pressed=true]{background:#15604e;color:#fff;box-shadow:0 2px 4px #11382b44}
+.upload-type-seg button[aria-pressed=true]::after{content:"✓";font-size:.78em;flex:none}
+html:not([lang^="zh"]) .upload-type-seg button[aria-pressed=true]::after{display:none}
 .upload-type-seg button[aria-pressed=true] .seg-icon{opacity:1}
 /* 图标雪碧图容器，不占布局 */
 .icon-sprite{position:absolute;width:0;height:0;overflow:hidden}
@@ -638,10 +640,18 @@ body[data-panel="ledger"] #ledgerList .photo-card{border:0;border-radius:0;backg
 .field-job-card textarea, .field-job-card input, .field-job-card select { width:100%; min-width:0; box-sizing:border-box; }
 .field-job-card [hidden], .field-job-card[hidden] { display:none; }
 #fieldBatchPlan:not([hidden]) { display:flex; align-items:end; gap:10px; flex-wrap:wrap; }
-#fieldReportLinks:not([hidden]) { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:4px 10px; align-items:stretch; }
-#fieldReportLinks > label { grid-column:1/-1; margin:0; }
-#fieldReportDate { display:block; margin:0; }
-#fieldReportList { margin:0; white-space:nowrap; }
+.field-job-mode-row { display:flex; flex-wrap:wrap; align-items:center; gap:7px 10px; }
+.field-job-mode-row > strong { font-size:13px; }
+.field-job-switch { display:inline-flex; flex-wrap:wrap; max-width:100%; gap:3px; padding:3px; border-radius:9px; background:#e4eeea; }
+.field-job-switch button { margin:0; min-height:36px; padding:4px 8px; border:0; border-radius:7px; background:transparent; color:#36564e; font-size:13px; font-weight:650; white-space:nowrap; }
+.field-job-switch button[aria-pressed=true] { background:#15604e; color:#fff; }
+.field-job-switch button[aria-pressed=true]:disabled { opacity:1; }
+#fieldReportLinks:not([hidden]) { display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding-top:8px; border-top:1px solid #d8e5df; }
+#fieldReportLinks .field-report-date { position:relative; display:inline-flex; align-items:center; gap:7px; min-height:40px; margin:0; padding:0 10px; border:1px solid #c4d8d0; border-radius:9px; background:white; color:#244c41; font-size:14px; font-variant-numeric:tabular-nums; }
+.field-report-date svg { width:17px; height:17px; flex:none; }
+.field-report-date:focus-within { outline:2px solid #15604e; outline-offset:2px; }
+#fieldReportDate { position:absolute; inset:0; width:100%; height:100%; margin:0; opacity:0; cursor:pointer; }
+#fieldReportList { min-height:40px; margin:0; padding:6px 12px; border:1px solid #b5d9ca; border-radius:9px; background:#e0f2eb; color:#105642; font-size:14px; font-weight:650; white-space:nowrap; }
 #fieldReportDownloads:empty { display:none; }
 .field-step-card { display:grid; gap:5px; margin-block:6px; }
 .field-step-actions { display:flex; flex-wrap:wrap; gap:6px; }

@@ -43,11 +43,21 @@
         <fieldset id="captureKind" class="capture-kind photo-type-block"><legend>本组照片类型</legend><div id="photoTypeSeg" class="upload-type-seg" role="group" aria-label="照片类型"><button id="arrivalKind" type="button" data-kind="arrival" aria-pressed="false"><svg class="seg-icon" width="15" height="15" aria-hidden="true"><use href="#pt-arrival"/></svg>进场</button><button id="safetyKind" type="button" data-kind="safety" aria-pressed="false"><svg class="seg-icon" width="15" height="15" aria-hidden="true"><use href="#pt-safety"/></svg>自检</button><button id="equipmentKind" type="button" data-kind="equipment" aria-pressed="false"><svg class="seg-icon" width="15" height="15" aria-hidden="true"><use href="#pt-equipment"/></svg>设备</button><button id="departureKind" type="button" data-kind="departure" aria-pressed="false"><svg class="seg-icon" width="15" height="15" aria-hidden="true"><use href="#pt-departure"/></svg>离场</button></div><p id="kindStatus" class="muted upload-type-hint">先选类型再拍，也可以拍完在照片上选。</p></fieldset>
         <fieldset id="deviceSession" class="device-session repair-workspace" aria-label="设备维修">
           <section class="field-job-card" aria-label="现场作业">
-            <label>作业方式<select id="fieldJobMode"><option value="">原有设备作业</option><option value="batch">批改任务</option><option value="repair">设备维修</option></select></label>
+            <div class="field-job-mode-row">
+              <strong id="fieldJobModeLabel">作业方式</strong>
+              <div id="fieldJobMode" class="field-job-switch" role="group" aria-labelledby="fieldJobModeLabel">
+                <button type="button" data-job-mode="" aria-pressed="true">原有作业</button>
+                <button type="button" data-job-mode="batch" aria-pressed="false">批改任务</button>
+                <button type="button" data-job-mode="repair" aria-pressed="false">设备维修</button>
+              </div>
+            </div>
             <div id="fieldBatchPlan" hidden><label>计划台数<input id="fieldBatchTotal" type="number" min="1" max="99999" inputmode="numeric"></label><output id="fieldBatchProgress"></output></div>
             <div id="fieldReportLinks" hidden>
-              <label for="fieldReportDate">报告日期</label>
-              <input id="fieldReportDate" type="date">
+              <label class="field-report-date" for="fieldReportDate">
+                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="4" y="6" width="16" height="14" rx="2"/><path d="M8 4v4m8-4v4M4 10h16"/></svg>
+                <span id="fieldReportDateText" aria-hidden="true"></span>
+                <input id="fieldReportDate" type="date" aria-label="报告日期">
+              </label>
               <button id="fieldReportList" type="button" aria-controls="fieldReportDownloads">查看报告</button>
             </div>
             <div id="fieldReportDownloads" aria-live="polite"></div>

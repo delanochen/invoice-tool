@@ -15,6 +15,7 @@
   const captureControls = ['recognizeDevice','scanRepairFault','openCamera','shutterButton','cameraAlbumButton','deviceInfoCamera','deviceInfoAlbum','cameraBarAlbumButton','albumFileWithWatermark','albumFileWithoutWatermark','repairAfterPhoto','repairAlbumButton','takePhoto','readRepairFault'];
   let activeRepair = null, pendingRepairRows = [], repairStartId = null;
   let deviceSession = null, scanTimer = null, ocrTimer = null, ocrStartTimer = null, ocrBusy = false, detector = null;
+  let selectedJobMode = '';
   let batch = null, timeAuthorized = false, useSystemTime = true, draftSelection = null;
   let ledgerPhotos = [], ledgerPhotoIndex = 0, ledgerTouchStart = null;
   let cachedQueuePhotos = [], draftPhotoIndex = 0, draftSwipable = false;
@@ -1180,7 +1181,7 @@
       $('repairFault').value = '';
       resetDevice();
       refreshPendingRepairs().catch(() => {});
-      if ($('fieldJobMode').value === 'batch') loadChillerReports(false).catch(() => {});
+      if (selectedJobMode === 'batch') loadChillerReports(false).catch(() => {});
       setCaptureMode('camera');
       locationNote = '';
       lastWarning = 0;
@@ -2940,7 +2941,7 @@
     $('fieldReportSteps').querySelector('.field-step-card:last-child textarea')?.focus();
   });
   function serviceDetails() {
-    const mode = activeRepair ? activeRepair.job_mode || '' : $('fieldJobMode').value;
+    const mode = activeRepair ? activeRepair.job_mode || '' : selectedJobMode;
     if (!mode) return {};
     const steps = (activeRepair?.service_steps || []).filter(step => step.text.trim());
     const selected = new Set(steps.map(step => step.id));
@@ -2954,14 +2955,23 @@
   function jobStorageKey(order) {
     return 'field-job:' + profile?.user.id + ':' + order.id;
   }
+  function syncReportDate() {
+    const input = $('fieldReportDate');
+    if (!input.value) input.value = localDate();
+    $('fieldReportDateText').textContent = input.value;
+    return input.value;
+  }
   function updateJobMode() {
     const order = chosenOrder();
-    const mode = activeRepair ? activeRepair.job_mode || '' : $('fieldJobMode').value;
+    const mode = activeRepair ? activeRepair.job_mode || '' : selectedJobMode;
     $('fieldBatchPlan').hidden = mode !== 'batch';
     $('fieldReportLinks').hidden = mode === '';
     $('fieldRepairDetails').hidden = !activeRepair || mode !== 'repair';
-    $('fieldJobMode').disabled = Boolean(activeRepair);
-    if (!$('fieldReportDate').value) $('fieldReportDate').value = localDate();
+    $('fieldJobMode').querySelectorAll('button[data-job-mode]').forEach(button => {
+      button.setAttribute('aria-pressed', String(button.dataset.jobMode === mode));
+      button.disabled = Boolean(activeRepair);
+    });
+    syncReportDate();
     if (order) $('fieldBatchTotal').value = localStorage.getItem(jobStorageKey(order)) || '';
     $('completeRepair').textContent = mode === 'batch' ? '保存并下一台' : mode === 'repair' ? '结案并生成报告' : '结案';
   }
@@ -2971,9 +2981,7 @@
       if (showLinks) notice('请先选择要查看报告的工单。', true);
       return;
     }
-    const dateField = $('fieldReportDate');
-    if (!dateField.value) dateField.value = localDate();
-    const date = dateField.value;
+    const date = syncReportDate();
     const url = '/api/field/orders/' + order.id + '/chiller-reports?date=' + encodeURIComponent(date);
     const response = await requestAPI(url);
     if (!response.ok) throw new Error('无法读取所选日期的维修报告。');
@@ -2997,10 +3005,13 @@
       list.append(link);
     } else list.textContent = '所选日期暂无可导出的维修报告。';
   }
-  $('fieldJobMode').addEventListener('change', () => {
+  $('fieldJobMode').addEventListener('click', event => {
+    const button = event.target.closest('button[data-job-mode]');
+    if (!button || button.disabled || activeRepair) return;
+    selectedJobMode = button.dataset.jobMode;
     $('fieldReportDownloads').replaceChildren();
     updateJobMode();
-    if ($('fieldJobMode').value === 'batch') loadChillerReports(false).catch(error => notice(error.message, true));
+    if (selectedJobMode === 'batch') loadChillerReports(false).catch(error => notice(error.message, true));
   });
   $('fieldBatchTotal').addEventListener('change', () => {
     const order = chosenOrder();
@@ -3008,7 +3019,10 @@
     localStorage.setItem(jobStorageKey(order), $('fieldBatchTotal').value);
     loadChillerReports(false).catch(error => notice(error.message, true));
   });
-  $('fieldReportDate').addEventListener('change', () => $('fieldReportDownloads').replaceChildren());
+  $('fieldReportDate').addEventListener('input', () => {
+    $('fieldReportDateText').textContent = $('fieldReportDate').value;
+    $('fieldReportDownloads').replaceChildren();
+  });
   $('fieldReportList').addEventListener('click', () => loadChillerReports().catch(error => notice(error.message, true)));
   $('fieldReportAlarm').addEventListener('click', () => {
     $('repairFault').value = $('fieldReportFault').value;
@@ -3158,7 +3172,7 @@
   async function saveRepair(initialSetup = false) {
     const order = chosenOrder();
     if (!order || !profile || $('startRepair').disabled || taking || processingFiles || captureContext || syncing) return;
-    const repair = {job_mode: activeRepair?.job_mode || $('fieldJobMode').value, id:activeRepair?.id || repairStartId || (repairStartId = key()), order_id:order.id,
+    const repair = {job_mode: activeRepair?.job_mode || selectedJobMode, id:activeRepair?.id || repairStartId || (repairStartId = key()), order_id:order.id,
       equipment_number:$('equipmentNumber').value.trim(), equipment_model:$('equipmentModel').value.trim(),
       position_number:$('positionNumber').value.trim(), container_number:$('containerNumber').value.trim(),
       fault:$('repairFault').value.trim(), no_equipment_number:$('noEquipmentNumber').checked};
