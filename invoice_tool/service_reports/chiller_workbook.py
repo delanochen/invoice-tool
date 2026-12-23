@@ -2,6 +2,7 @@
 from copy import deepcopy
 from datetime import date as calendar_date
 from io import BytesIO
+import re
 from zipfile import ZIP_DEFLATED, ZipFile
 
 from lxml import etree
@@ -68,36 +69,75 @@ def fill_parts(sheet, workbook, parts):
         print_area.text = print_area.text.rsplit("$", 1)[0] + f"${last}"
 
 
-def add_photos(package, drawing, relationships, photos):
-    slots = sorted(
-        (anchor for anchor in drawing if anchor.find(q(XDR, "pic")) is not None),
-        key=lambda anchor: int(anchor.find(f"./{q(XDR, 'from')}/{q(XDR, 'col')}").text),
-    )
+def chiller_report_filename(repair, details, order):
+    def part(value, fallback):
+        cleaned = re.sub(r'[<>:"/\\|?*\x00-\x1f]', '-', str(value or '').strip()).strip(' .')
+        return cleaned[:48].rstrip(' .') or fallback
+
+    manufacturer = part(details.get("supplier"), "厂家未填写")
+    date = calendar_date.fromisoformat(str(repair["completed_date"])).strftime("%y%m%d")
+    site = part(dict(order).get("client_name"), "站点未填写")
+    position = part(repair["position_number"], "位置号未填写")
+    return f"{manufacturer}_{date}_{site}_{position}.xlsx"
+
+
+def add_photos(package, sheet, drawing, relationships, photos):
+    template_anchor = next(anchor for anchor in drawing if anchor.find(q(XDR, "pic")) is not None)
+    picture_template = template_anchor.find(q(XDR, "pic"))
+    original_offset = picture_template.find(f"./{q(XDR, 'spPr')}/{q(DRAW, 'xfrm')}/{q(DRAW, 'off')}")
+    original_row_offset = template_anchor.findtext(f"./{q(XDR, 'from')}/{q(XDR, 'rowOff')}")
+    photo_area_top = int(original_offset.get("y")) - int(original_row_offset)
     for anchor in list(drawing):
         drawing.remove(anchor)
     for relationship in list(relationships):
         relationships.remove(relationship)
-    rows = (len(photos) + len(slots) - 1) // len(slots)
+    if not photos:
+        return
+
+    # Use the full A–H photo area, with at most two photos per row. Excel
+    # column widths are character units and row heights are points.
+    columns = 1 if len(photos) == 1 else 2
+    rows = (len(photos) + columns - 1) // columns
+    sheet_columns = sheet.find(q(MAIN, "cols"))
+    photo_columns = [int(float(col.get("width")) * 7) * 9525 for col in sheet_columns
+                     if int(col.get("min")) <= 8]
+    sheet_rows = sheet.find(q(MAIN, "sheetData"))
+    photo_rows = [round(float(sheet_rows.find(f"{q(MAIN, 'row')}[@r='{row}']").get("ht")) * 12700)
+                  for row in (19, 20)]
+    padding = 12 * 9525
+    cell_height = sum(photo_rows) // rows
+
     for index, photo in enumerate(photos):
-        slot = slots[index % len(slots)]
-        marker = deepcopy(slot.find(q(XDR, "from")))
-        picture = deepcopy(slot.find(q(XDR, "pic")))
-        size = picture.find(f"./{q(XDR, 'spPr')}/{q(DRAW, 'xfrm')}/{q(DRAW, 'ext')}")
-        max_width, slot_height = int(size.get("cx")), int(size.get("cy"))
-        available_height = slot_height // rows
+        column = (index % columns) * 4
+        max_width = sum(photo_columns[column:column + (8 if columns == 1 else 4)]) - 2 * padding
+        available_height = max(1, cell_height - 2 * padding)
+        picture = deepcopy(picture_template)
+        transform = picture.find(f"./{q(XDR, 'spPr')}/{q(DRAW, 'xfrm')}")
+        size = transform.find(q(DRAW, "ext"))
         with Image.open(photo["path"]) as source:
             image = ImageOps.exif_transpose(source).convert("RGB")
             image.thumbnail((1200, 1200))
             factor = min(max_width / image.width, available_height / image.height)
-            width, height = int(image.width * factor), int(image.height * factor)
+            width, height = max(1, int(image.width * factor)), max(1, int(image.height * factor))
             name = f"repair-{index + 1}.png"
             stream = BytesIO()
             image.save(stream, format="PNG")
             package.writestr(f"xl/media/{name}", stream.getvalue())
-        marker_col = marker.find(q(XDR, "colOff"))
-        marker_row = marker.find(q(XDR, "rowOff"))
-        marker_col.text = str(int(marker_col.text) + (max_width - width) // 2)
-        marker_row.text = str(int(marker_row.text) + (index // len(slots)) * available_height)
+        x = sum(photo_columns[:column]) + (max_width - width) // 2 + padding
+        y = (index // columns) * cell_height + (cell_height - height) // 2
+        marker = etree.Element(q(XDR, "from"))
+        col_index = 0
+        col_offset = x
+        while col_offset >= photo_columns[col_index]:
+            col_offset -= photo_columns[col_index]
+            col_index += 1
+        row_index = 18 + int(y >= photo_rows[0])
+        row_offset = y - (photo_rows[0] if row_index == 19 else 0)
+        for key, value in (("col", col_index), ("colOff", col_offset), ("row", row_index), ("rowOff", row_offset)):
+            etree.SubElement(marker, q(XDR, key)).text = str(value)
+        offset = transform.find(q(DRAW, "off"))
+        offset.set("x", str(x))
+        offset.set("y", str(photo_area_top + y))
         size.set("cx", str(width))
         size.set("cy", str(height))
         identity = picture.find(f"./{q(XDR, 'nvPicPr')}/{q(XDR, 'cNvPr')}")
@@ -149,7 +189,7 @@ def build_chiller_workbook(repair, details, order, photos, *, template_path):
         for address in ("A25", "D25", "G25"):
             set_cell(cells[address], None)
         fill_parts(sheet, workbook, parts)
-        add_photos(package, drawing, relationships, photos)
+        add_photos(package, sheet, drawing, relationships, photos)
         replacements = dict(zip((SHEET, WORKBOOK, DRAWING, DRAWING_RELS), (sheet, workbook, drawing, relationships)))
         shared_path = "xl/sharedStrings.xml"
         shared = etree.fromstring(template.read(shared_path))
