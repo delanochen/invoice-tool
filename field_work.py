@@ -869,6 +869,9 @@ def group_repair_photos(photos):
         equipment_number = (photo['equipment_number'] or '').strip()
         position_number = (photo['position_number'] or '').strip()
         container_number = (photo['container_number'] or '').strip()
+        # An unassigned photo can appear in the photo ledger but is not a device repair.
+        if not (equipment_number or position_number or container_number or photo.get('repair_id')):
+            continue
         repair_phase = photo.get('repair_phase')
         session = (photo['equipment_session'] or '').strip()
         fault_value = (photo.get('fault') or photo.get('repair_fault') or '').strip()
@@ -2388,7 +2391,7 @@ def register_field_routes(app, api):
             where_day = ' and coalesce(cast(r.completed_date as text), p.capture_date) = ?'
             day_params = [report_date]
         sql = '''
-            select p.*, r.equipment_model, r.fault, r.fault_handling, r.work_content, r.completed_date, service_orders.order_number, users.name as employee_name
+            select p.*, r.id as repair_id, r.equipment_model, r.fault, r.fault_handling, r.work_content, r.completed_date, service_orders.order_number, users.name as employee_name
             from field_photos p join service_orders on service_orders.id = p.order_id
             join users on users.id = p.user_id
             left join field_repairs r on r.id = p.equipment_session and r.order_id = p.order_id
