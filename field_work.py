@@ -1982,7 +1982,7 @@ def register_field_routes(app, api):
             can_delete = api['has_action_permission']('service_reports', 'delete')
             signer = URLSafeTimedSerializer(app.secret_key, salt='delete-field-repair-record')
             return jsonify(batch_count=count, rows=[
-                {'id': row['id'], 'label': row['equipment_number'] or row['position_number'] or row['id'][:8],
+                {'id': row['id'], 'label': row['position_number'] or ('位置号未填写 · ' + row['id'][:8]),
                  'delete_token': signer.dumps({'user': g.user['id'], 'repair': row['id']}) if can_delete else None}
                 for row, _ in repairs
             ])
@@ -1993,6 +1993,11 @@ def register_field_routes(app, api):
         template_path = Path(api['DATA_DIR']) / 'report-templates' / 'chiller_service_report.xlsx'
         if not template_path.is_file() or not os.access(template_path, os.R_OK):
             return jsonify(error='维修报告模板尚未配置，请联系管理员。'), 503
+        manufacturer = connection.execute(
+            """select m.name_en, m.name from service_orders s
+               left join manufacturers m on m.id = s.manufacturer_id where s.id = ?""", (order_id,),
+        ).fetchone()
+        manufacturer_name = ((manufacturer['name_en'] or '').strip() or (manufacturer['name'] or '').strip()) if manufacturer else ''
         output = BytesIO()
         with zipfile.ZipFile(output, 'w', zipfile.ZIP_DEFLATED) as archive:
             for row, details in repairs:
@@ -2009,7 +2014,7 @@ def register_field_routes(app, api):
                         photo['note'],
                     ) if value),
                 } for photo in evidence]
-                name = chiller_report_filename(row, details, order)
+                name = chiller_report_filename(row, manufacturer_name, order)
                 original_name = name
                 suffix = 2
                 while name in archive.NameToInfo:

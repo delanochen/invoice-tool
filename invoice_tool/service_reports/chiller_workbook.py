@@ -69,12 +69,12 @@ def fill_parts(sheet, workbook, parts):
         print_area.text = print_area.text.rsplit("$", 1)[0] + f"${last}"
 
 
-def chiller_report_filename(repair, details, order):
+def chiller_report_filename(repair, manufacturer_name, order):
     def part(value, fallback):
         cleaned = re.sub(r'[<>:"/\\|?*\x00-\x1f]', '-', str(value or '').strip()).strip(' .')
         return cleaned[:48].rstrip(' .') or fallback
 
-    manufacturer = part(details.get("supplier"), "厂家未填写")
+    manufacturer = part(manufacturer_name, "厂家未填写")
     date = calendar_date.fromisoformat(str(repair["completed_date"])).strftime("%y%m%d")
     site = part(dict(order).get("client_name"), "站点未填写")
     position = part(repair["position_number"], "位置号未填写")
