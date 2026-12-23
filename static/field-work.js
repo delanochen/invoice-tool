@@ -2562,9 +2562,15 @@
           thumb.addEventListener('click',()=>openDraft(view.photo));
           const save = textNode('button','保存到手机相册'); save.type = 'button';
           save.addEventListener('click',()=>savePhotoToAlbum(view.photo));
-          row.append(thumb,view.title,view.date,view.watermark,view.tag,view.status,save);
+          const remove = textNode('button','删除这张','danger'); remove.type = 'button';
+          remove.addEventListener('click',()=>deleteLocalDraft(view.photo));
+          const actions = document.createElement('div'); actions.className = 'draft-item-actions';
+          actions.append(save, remove);
+          view.remove = remove;
+          row.append(thumb,view.title,view.date,view.watermark,view.tag,view.status,actions);
         }
         view.photo = photo;
+        view.remove.disabled = syncing || taking || processingFiles || deletingDrafts;
         const update = (node, text) => { const translated = fieldText(text); if (node.textContent !== translated) node.textContent = translated; };
         update(view.title,photoTypeLabel(photo.photo_type)+' · '+(photo.photo_type==='equipment' ? (photo.equipment_number||'N/A')+' · ' : '')+photo.order_number);
         view.tag.textContent = photo.tags ? fieldText('标签：') + photo.tags : '';
@@ -3877,7 +3883,21 @@
     recognizeNameplateFile(blob, {saveDraft:false});
   });
   $('closeDraft').addEventListener('click',()=>$('draftDialog').close());
-  $('deleteDraft').addEventListener('click',async()=>{if(!draftSelection || $('deleteDraft').hidden)return;await storePhoto(draftSelection,true);draftSelection=null;$('draftDialog').close();await renderQueue();notice('已删除本机草稿照片。');});
+  async function deleteLocalDraft(photo) {
+    if (!photo || syncing || taking || processingFiles || deletingDrafts || photo.user_id !== profile?.user.id) return;
+    if (!window.confirm(fieldText('确认删除这张本机草稿照片？'))) return;
+    deletingDrafts = true;
+    try {
+      await storePhoto(photo, true);
+      if (draftSelection?.client_id === photo.client_id) {
+        draftSelection = null;
+        if ($('draftDialog').open) $('draftDialog').close();
+      }
+      notice('已删除本机草稿照片。');
+    } catch (error) { notice('删除失败：'+error.message, true); }
+    finally { deletingDrafts = false; await renderQueue(); }
+  }
+  $('deleteDraft').addEventListener('click',()=>{ if (!$('deleteDraft').hidden) deleteLocalDraft(draftSelection); });
   $('fieldDraftStep').addEventListener('change', async event => {
     const photo = draftSelection;
     if (!photo || activeRepair?.id !== photo.equipment_session) return;
