@@ -210,7 +210,12 @@ body[data-panel="camera"] { --green:#17634a; --ink:#15372b; --line:#c8d9d0; back
 .repair-photo-strip img { width:76px; height:58px; object-fit:cover; border-radius:6px; }
 #repairFault { min-height:8.5rem; line-height:1.5; font-size:16px; }
 #nameplatePending{display:flex;gap:8px;align-items:center;margin:8px 0}
-#nameplatePending #nameplateStatus{flex:1 1 auto;min-width:0}
+#nameplatePending[hidden]{display:none}
+#openNameplatePreview{padding:0;border:0;border-radius:8px;flex:none;overflow:hidden}
+#openNameplatePreview img{display:block}
+.nameplate-pending-actions{display:grid;gap:6px;min-width:0;justify-items:start}
+#nameplateStatus{overflow-wrap:anywhere}
+#nameplatePreviewImage{display:block;width:100%;max-height:65dvh;object-fit:contain}
 #nameplatePendingConfirm{flex:0 0 auto;height:44px;min-height:44px;padding-block:0}
 #nameplateThumb{width:72px;height:72px;object-fit:cover;border-radius:8px;background:#e7eeea}
 .album-launch{position:relative;display:inline-flex;max-width:100%}
@@ -635,6 +640,11 @@ body[data-panel="ledger"] #ledgerList .photo-card{border:0;border-radius:0;backg
 }
 
 /* Keep the camera overlay and shutter clear while the job form is open. */
+.field-action-guide { margin:0; padding:8px 10px; border-radius:8px; background:#e4f1ec; color:#204d40; font-size:13px; }
+.field-action-guide[hidden] { display:none; }
+.field-action-guide.field-action-error { background:#fff2dc; color:#73451a; border-left:3px solid #c17a26; }
+.field-draft-options summary { color:#36564e; cursor:pointer; padding:8px 4px; }
+#fieldUploadGuide { margin-block:6px; }
 .field-job-card { display:grid; gap:10px; padding:12px; background:#f0f7f4; border:1px solid #d3e5dd; border-radius:12px; }
 .field-job-card label { display:grid; gap:4px; min-width:0; }
 .field-job-card textarea, .field-job-card input, .field-job-card select { width:100%; min-width:0; box-sizing:border-box; }

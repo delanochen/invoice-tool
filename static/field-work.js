@@ -11,11 +11,12 @@
   let cameraSelection = null, bootstrapGeneration = 0;
   let cameraFacing = 'environment', switchingCamera = false;
   let faultPhotos = [], nameplateBlob = null, faultBlob = null, nameplatePreview = null, nameplateDrawnUrl = '';
+  let nameplateRetryOptions = {};
   let recognizeAbort = null, recognizeTimer = null, recognizeKind = 'nameplate', recognizeCancelled = false, captureLockSnapshot = null;
   const captureControls = ['recognizeDevice','scanRepairFault','openCamera','shutterButton','cameraAlbumButton','deviceInfoCamera','deviceInfoAlbum','cameraBarAlbumButton','albumFileWithWatermark','albumFileWithoutWatermark','repairAfterPhoto','repairAlbumButton','takePhoto','readRepairFault'];
   let activeRepair = null, pendingRepairRows = [], repairStartId = null;
   let deviceSession = null, scanTimer = null, ocrTimer = null, ocrStartTimer = null, ocrBusy = false, detector = null;
-  let selectedJobMode = '';
+  let selectedJobMode = '', addingAfterModeChoice = null, manualUploadInProgress = false;
   let batch = null, timeAuthorized = false, useSystemTime = true, draftSelection = null;
   let ledgerPhotos = [], ledgerPhotoIndex = 0, ledgerTouchStart = null;
   let cachedQueuePhotos = [], draftPhotoIndex = 0, draftSwipable = false;
@@ -192,6 +193,7 @@
   function resetDevice() {
     deviceSession = null;
     if (activeRepair) return;
+    clearNameplatePreview();
     $('equipmentNumber').closest('fieldset').classList.remove('locked');
     $('equipmentNumber').value = ''; $('equipmentModel').value = '';
     $('positionNumber').value = '';
@@ -690,15 +692,49 @@
     else await keepCapture(source, draft);
     nameplateDrafts.add(file);
   }
-  async function recognizeNameplateFile(file, addWatermark = true) {
-    if (ocrBusy) return;
-    ocrBusy = true;
+  function clearNameplatePreview() {
+    for (const url of [nameplatePreview, nameplateDrawnUrl]) if (url) URL.revokeObjectURL(url);
+    nameplatePreview = null;
+    nameplateDrawnUrl = '';
+    nameplateBlob = null;
+    nameplateRetryOptions = {};
+    $('nameplateThumb').removeAttribute('src');
+    $('nameplatePending').hidden = true;
+    $('nameplatePendingConfirm').hidden = true;
+    $('retryPendingNameplate').hidden = true;
+  }
+  function showPendingNameplate(file, options = {}) {
+    clearNameplatePreview();
     nameplateBlob = file;
-    if (nameplatePreview) URL.revokeObjectURL(nameplatePreview);
+    nameplateRetryOptions = options;
     nameplatePreview = URL.createObjectURL(file);
     $('nameplateThumb').src = nameplatePreview;
     $('nameplatePending').hidden = false;
     $('nameplateStatus').textContent = '正在识别铭牌，请稍候…';
+  }
+  function nameplateFailureText(error, saved) {
+    const explanation = error?.name === 'AbortError' ? '铭牌识别超时。'
+      : error instanceof TypeError ? '无法连接铭牌识别服务。'
+      : error?.message || '铭牌识别失败。';
+    return explanation + (saved ? '照片已暂存，可点缩略图预览或重新识别。' : '可点缩略图预览或重新识别。');
+  }
+  function showPendingNameplateFailure(error, saved) {
+    $('nameplateStatus').textContent = nameplateFailureText(error, saved);
+    $('nameplatePendingConfirm').hidden = true;
+    $('retryPendingNameplate').hidden = false;
+  }
+  function retryPendingNameplate() {
+    if (!nameplateBlob || ocrBusy || activeRepair) return;
+    const dialog = $('nameplatePreviewDialog');
+    if (dialog.open) dialog.close();
+    recognizeNameplateFile(nameplateBlob, nameplateRetryOptions);
+  }
+  async function recognizeNameplateFile(file, options = {}) {
+    const addWatermark = typeof options === 'boolean' ? options : options.addWatermark !== false;
+    const saveDraft = options.saveDraft !== false;
+    if (ocrBusy) return;
+    ocrBusy = true;
+    showPendingNameplate(file, {addWatermark, saveDraft});
     showRecognizeProgress('nameplate', nameplatePreview);
     stopCamera();
     ocrBusy = true;
@@ -717,7 +753,7 @@
         if (useSystemTime) context.watermark_at = context.captured_at;
       }
       if (context && !addWatermark) Object.assign(context, originalAlbumContext());
-      await keepNameplateDraft(file, drawn.image, context);
+      if (saveDraft) await keepNameplateDraft(file, drawn.image, context);
       const data = new FormData(); data.append('photo', drawn.blob, 'nameplate.jpg');
       const response = await requestAPI('/api/field/recognize-equipment', {method:'POST', headers:{'X-Field-Token':profile.csrf}, body:data, signal:recognizeAbort.signal});
       const result = await response.json().catch(()=>({}));
@@ -732,9 +768,10 @@
       hideRecognizeProgress();
       if (!$('recognitionDialog').open) $('recognitionDialog').showModal();
     } catch (error) {
-      $('nameplateStatus').textContent = error.message || '铭牌识别失败';
-      $('nameplatePendingConfirm').hidden = true;
-      recognitionFailure(error);
+      if (!recognizeCancelled) {
+        showPendingNameplateFailure(error, !saveDraft || nameplateDrafts.has(file));
+        hideRecognizeProgress();
+      }
     } finally { ocrBusy = false; }
   }
   function showFaultAlbumStatus(message) {
@@ -922,9 +959,17 @@
       const video = $('viewfinder');
       const takenAt = new Date();
       const blob = faultMode ? await canvasStill(video, 16 / 9) : await captureStill(video);
-      if (faultMode) faultBlob = blob; else nameplateBlob = blob;
+      if (faultMode) faultBlob = blob;
+      else if (!automatic) showPendingNameplate(blob);
       preview = URL.createObjectURL(blob);
       if (!automatic) showRecognizeProgress(faultMode ? 'fault' : 'nameplate', preview);
+      if (!faultMode && !automatic) {
+        const context = await makeContext('camera', null, takenAt);
+        if (!context || stream !== captureStream) { hideRecognizeProgress(); return; }
+        const drawn = await uprightDrawable(blob);
+        try { await keepNameplateDraft(blob, drawn.image, context); }
+        finally { URL.revokeObjectURL(drawn.url); }
+      }
       recognizeAbort = new AbortController();
       const data = new FormData(); data.append('photo',blob,'nameplate.jpg');
       if (faultMode) data.append('mode', 'controller_fault');
@@ -963,11 +1008,20 @@
       finally { URL.revokeObjectURL(drawn.url); }
       hideRecognizeProgress();
       stopCamera();
+      if (automatic) showPendingNameplate(blob);
       $('recognizedNumber').textContent = result.candidates?.[0] || '';
       $('recognizedModel').textContent = result.equipment_model || '';
       applyRecognizedDevice(result.candidates?.[0], result.equipment_model);
+      $('nameplateStatus').textContent = '识别完成，请核对。';
+      $('nameplatePendingConfirm').hidden = false;
       $('recognitionDialog').showModal();
-    } catch(error) { if (!automatic) recognitionFailure(error); }
+    } catch(error) {
+      if (!automatic && !faultMode && nameplateBlob && !recognizeCancelled) {
+        showPendingNameplateFailure(error, nameplateDrafts.has(nameplateBlob));
+        hideRecognizeProgress();
+        stopCamera();
+      } else if (!automatic) recognitionFailure(error);
+    }
     finally { if (preview) URL.revokeObjectURL(preview); ocrBusy = false; button.disabled = false; }
   }
 
@@ -1376,6 +1430,11 @@
   async function openCamera(recognitionOnly = false, faultMode = false) {
     if (!identityReady || !profile?.can_capture || taking || ocrBusy || syncing || switchingCamera) return;
     if (!recognitionOnly && captureMode !== 'camera') return;
+    const selectedKind = document.querySelector('#photoTypeSeg button[aria-pressed="true"]')?.dataset.kind;
+    if (!recognitionOnly && selectedKind && selectedKind !== batch?.type) {
+      await chooseKind(selectedKind);
+      if (batch?.type !== selectedKind) return;
+    }
     ensureSession();
     const selectedOrder = chosenOrder();
     const lockedDevice = activeRepair && activeRepair.order_id === selectedOrder?.id ? activeRepair : deviceSession;
@@ -1385,15 +1444,12 @@
     const formDeviceEntered = ['equipmentNumber','equipmentModel','positionNumber','containerNumber']
       .some(id => ($(id)?.value || '').trim());
     const devicePresent = Boolean(lockedDevice) || groupDeviceEntered || formDeviceEntered;
-    // 以界面上真正按下的照片类型为准（进场/离场/自检与设备无关），
-    // 避免 batch.type 与用户选择不同步时错误提示设备。
-    const selectedKind = document.querySelector('#photoTypeSeg button[aria-pressed="true"]')?.dataset.kind;
-    const wantsEquipment = selectedKind ? selectedKind === 'equipment' : batch.type === 'equipment';
+    const wantsEquipment = batch.type === 'equipment';
     if (wantsEquipment && !devicePresent && !addingDevice()) { notice('请先选择或添加设备。', true); return; }
     if (!useSystemTime && !timeAuthorized) { notice('请先验证水印时间调整密码。',true); return; }
     const selected = selectedOrder;
     if (!selected) { notice('请先在上方选择工单。',true); $('orderSelect').focus(); return; }
-    const selection = {order:{...selected}, userId:profile.user.id};
+    const selection = {order:{...selected}, userId:profile.user.id, photoType:batch.type};
     try {
       currentOrder = selected;
       cameraSelection = selection;
@@ -1780,7 +1836,7 @@
     if (!batch.session_id) batch.session_id = batch.id;
     if (batch.type === 'general') throw new Error('请先选择进场、离场或自检照片。');
     // Freeze the shutter-time metadata before asynchronous location checks.
-    const photoType = batch.type, captureBatchId = batch.id;
+    const photoType = (source === 'camera' ? cameraSelection?.photoType : null) || batch.type, captureBatchId = batch.id;
     const device = activeRepair?.order_id === selected.id ? activeRepair : deviceSession;
     const captureDevice = device ? {...device} : null;
     const group = batch?.pending || {};
@@ -2030,10 +2086,8 @@
     catch (_) { stamped = raw; }
     // 沿用拍照前在顶部选定的类型，拍完不再弹出“这张照片是什么”二次选择；
     // 普通设备照片沿用当前设备和拍摄阶段，铭牌通过独立识别入口采集。
-    const role = context.photo_role === 'device_info' ? 'device_info' : batch?.type === 'arrival' ? 'arrival'
-      : batch?.type === 'departure' ? 'departure'
-      : batch?.type === 'safety' ? 'safety'
-      : 'other';
+    const role = ['arrival', 'departure', 'safety'].includes(context.photo_type)
+      ? context.photo_type : context.photo_role === 'device_info' ? 'device_info' : 'other';
     const photo = {...context, blob:stamped, original_blob:raw, awaiting_watermark:stamped === raw, watermark_source:'system', photo_role:role, recognition_status:''};
     applyPhotoRole(photo, role);
     await storePhoto(photo);
@@ -2081,6 +2135,7 @@
         $('recognizedNumber').textContent = pending.equipment_number;
         $('recognizedModel').textContent = pending.equipment_model;
         applyRecognizedDevice(pending.equipment_number, pending.equipment_model);
+        showPendingNameplate(raw, {saveDraft:false});
         $('nameplateStatus').textContent = '识别完成，请确认。';
         $('nameplatePending').hidden = false;
         $('nameplatePendingConfirm').hidden = false;
@@ -2343,7 +2398,7 @@
     if (taking || switchingCamera || !stream) return;
     if (!requireDeviceFields()) return;
     taking = true; $('takePhoto').disabled = true;
-    try { const context = await makeContext('camera'); if (context) await captureRawAndClassify($('viewfinder'), addingDevice() ? deviceInfoContext(context, 'device_info') : context); }
+    try { const context = await makeContext('camera'); if (context) await captureRawAndClassify($('viewfinder'), context.photo_type === 'equipment' && addingDevice() ? deviceInfoContext(context, 'device_info') : context); }
     catch (error) { notice('照片未保存：'+error.message,true); }
     finally { taking = false; $('takePhoto').disabled = false; }
   });
@@ -2509,15 +2564,16 @@
       $('draftCard').hidden = photos.length === 0;
       $('retryUpload').disabled = syncing || deletingDrafts;
       $('deleteAllDrafts').disabled = syncing || taking || processingFiles || deletingDrafts;
-      setFieldText('retryUpload', syncing ? `${fieldText('正在上传')} ${uploadIndex}/${uploadTotal}` : '重试上传');
+      setFieldText('retryUpload', syncing ? `${fieldText('正在上传')} ${uploadIndex}/${uploadTotal}` : '上传照片');
+      updateDeviceGuide();
       const stuckCount = photos.filter(isStuckDraft).length;
       $('reconcileDrafts').hidden = stuckCount === 0;
       $('reconcileDrafts').disabled = syncing || deletingDrafts || taking || processingFiles;
       setFieldText('reconcileDrafts', stuckCount ? `归并旧草稿（${stuckCount} 张）` : '归并旧草稿');
-      const batchCount = batch ? photos.filter(photo=>photo.batch_id===batch.id).length : 0;
-      $('completeBatch').hidden = batchCount === 0 && !processingFiles;
+      const batchCount = batch ? photos.filter(inCurrentDeviceBatch).length : 0;
+      $('completeBatch').hidden = addingDevice() || (batchCount === 0 && !processingFiles);
       $('completeBatch').disabled = deletingDrafts || syncing || processingFiles || batchCount === 0;
-      setFieldText('completeBatch', processingFiles ? `正在处理照片（${processingDone}/${processingTotal}）` : batchCount ? `完成并上传本组照片（${batchCount} 张）` : '请先拍照或选择照片');
+      setFieldText('completeBatch', processingFiles ? `正在处理照片（${processingDone}/${processingTotal}）` : batchCount ? `${activeRepair ? '上传本组照片' : '完成并上传本组照片'}（${batchCount} 张）` : '请先拍照或选择照片');
     } catch(error) { notice('无法读取本机照片存储：'+error.message,true); }
   }
   async function savePhotoToAlbum(photo) {
@@ -2580,6 +2636,8 @@
     draftPhotoStage.scrollTo(0, 0);
     $('draftDialog').classList.toggle('controller-photo-preview', Boolean(photo.stagedFault));
     $('retryFaultDraft').hidden = !photo.stagedFault || Boolean(activeRepair);
+    $('retryNameplateDraft').hidden = uploaded || !isDeviceInfoPhoto(photo) || !addingDevice()
+      || photo.order_id !== chosenOrder()?.id || !inCurrentDeviceBatch(photo);
     $('deleteDraft').hidden = uploaded;
     const stepPicker = $('fieldDraftStep');
     const steps = activeRepair?.id === photo.equipment_session ? activeRepair?.service_steps || [] : [];
@@ -2739,7 +2797,7 @@
     await renderQueue();
   }
   async function completeBatch() {
-    if (activeRepair && batch?.type === 'equipment') return closeRepairGroup();
+    if (addingDevice() || (activeRepair && batch?.type === 'equipment')) return uploadDevicePhotos();
     if (!batch) return;
     const session = batch.session_id || batch.id;
     const inSession = photo => photo.capture_session === session || photo.batch_id === session || String(photo.batch_id || '').startsWith(session + ':');
@@ -2926,6 +2984,7 @@
         steps.splice(index, 1);
         renderServiceSteps();
         saveRepairDraft();
+        updateCloseGuide();
       });
       card.append(description, actions);
       list.append(card);
@@ -2961,6 +3020,35 @@
     $('fieldReportDateText').textContent = input.value;
     return input.value;
   }
+  function showActionGuide(id, message, {error = false, focus = null} = {}) {
+    const box = $(id);
+    box.textContent = message;
+    box.hidden = !message;
+    box.classList.toggle('field-action-error', error);
+    if (focus && message) {
+      const target = typeof focus === 'string' ? $(focus) : focus;
+      target?.scrollIntoView({block:'center', behavior:'smooth'});
+      target?.focus({preventScroll:true});
+    }
+  }
+  function missingDeviceFields() {
+    return [
+      ['positionNumber', '位置号', $('positionNumber').value.trim()],
+      ['containerNumber', '集装箱号', $('containerNumber').value.trim()],
+      ['equipmentNumber', '铭牌号', $('equipmentNumber').value.trim() || $('noEquipmentNumber').checked],
+      ['equipmentModel', '型号', $('equipmentModel').value.trim()],
+    ].filter(([, , value]) => !value);
+  }
+  function updateDeviceGuide() {
+    if (!addingDevice()) return;
+    const fields = missingDeviceFields();
+    const photos = cachedQueuePhotos.some(photo => photo.pending_device
+      && photo.order_id === chosenOrder()?.id && inCurrentDeviceBatch(photo));
+    setFieldText('saveDevice', photos ? '保存设备并上传照片' : '保存设备');
+    showActionGuide('fieldDeviceGuide', fields.length
+      ? '还需填写：' + fields.map(([, label]) => label).join('、') + '。'
+      : photos ? '设备信息已齐，可以一次保存设备并上传照片。' : '设备信息已齐，可以保存。');
+  }
   function updateJobMode() {
     const order = chosenOrder();
     const mode = activeRepair ? activeRepair.job_mode || '' : selectedJobMode;
@@ -2978,14 +3066,18 @@
   async function loadChillerReports(showLinks = true, silent = false, auto = false) {
     const order = chosenOrder();
     if (!order) {
-      if (showLinks && !silent) notice('请先选择要查看报告的工单。', true);
+      if (showLinks && !silent) $('fieldReportDownloads').textContent = '请先选择工单，再查看维修报告。';
       return;
     }
     const date = syncReportDate();
     const url = '/api/field/orders/' + order.id + '/chiller-reports?date=' + encodeURIComponent(date);
     const response = await requestAPI(url);
-    if (!response.ok) throw new Error('无法读取所选日期的维修报告。');
-    const data = await response.json();
+    const data = await response.json().catch(() => null);
+    if (response.status === 401) throw new Error('登录已过期，请重新登录后查看。');
+    if (response.status === 403) throw new Error('没有查看该工单报告的权限。');
+    if (!response.ok || !data || !Array.isArray(data.rows)) {
+      throw new Error(data?.error || '无法读取所选日期的维修报告，请稍后重试。');
+    }
     if (chosenOrder()?.id !== order.id || $('fieldReportDate').value !== date) return;
     const total = $('fieldBatchTotal').value;
     $('fieldBatchProgress').textContent = '已完成 ' + data.batch_count + (total ? ' / ' + total : '') + ' 台';
@@ -3056,9 +3148,13 @@
     const button = event.target.closest('button[data-job-mode]');
     if (!button || button.disabled || activeRepair) return;
     selectedJobMode = button.dataset.jobMode;
+    showActionGuide('fieldJobGuide', '');
+    const resume = addingAfterModeChoice === chosenOrder()?.id;
+    addingAfterModeChoice = null;
     $('fieldReportDownloads').replaceChildren();
     updateJobMode();
     autoLoadChillerReports();
+    if (resume) $('nextDevice').click();
   });
   $('fieldBatchTotal').addEventListener('change', () => {
     const order = chosenOrder();
@@ -3071,7 +3167,23 @@
     $('fieldReportDownloads').replaceChildren();
     autoLoadChillerReports();
   });
-  $('fieldReportList').addEventListener('click', () => loadChillerReports().catch(error => notice(error.message, true)));
+  $('fieldReportList').addEventListener('click', async () => {
+    const button = $('fieldReportList');
+    const list = $('fieldReportDownloads');
+    const orderId = chosenOrder()?.id;
+    const date = syncReportDate();
+    button.disabled = true;
+    list.textContent = '正在查询维修报告…';
+    try {
+      await loadChillerReports();
+    } catch (error) {
+      if (chosenOrder()?.id === orderId && $('fieldReportDate').value === date) {
+        list.textContent = error.message;
+      }
+    } finally {
+      button.disabled = false;
+    }
+  });
   $('fieldReportAlarm').addEventListener('click', () => {
     $('repairFault').value = $('fieldReportFault').value;
     if (readyForController()) openCamera(true, true);
@@ -3126,6 +3238,7 @@
     $('fieldReportResult').value = repair ? $('repairResult').value : '';
     updateRepairPhase();
     updateJobMode();
+    updateCloseGuide();
     if (repair) {
       $('equipmentNumber').closest('fieldset').classList.remove('locked');
       $('equipmentNumber').value = repair.equipment_number;
@@ -3221,9 +3334,16 @@
     const order = chosenOrder();
     if (!order || !profile || $('startRepair').disabled || taking || processingFiles || captureContext || syncing) return;
     if (!activeRepair && !selectedJobMode) {
-      notice('请先选择批改任务或设备维修。', true);
-      $('fieldJobMode').querySelector('button')?.focus();
-      return;
+      addingAfterModeChoice = order.id;
+      showActionGuide('fieldJobGuide', '先选「批改任务」或「设备维修」，再添加设备。',
+        {error:true, focus:$('fieldJobMode').querySelector('button')});
+      return false;
+    }
+    const missing = missingDeviceFields();
+    if (missing.length) {
+      showActionGuide('fieldDeviceGuide', '还需填写：' + missing.map(([, label]) => label).join('、') + '。',
+        {error:true, focus:missing[0][0]});
+      return false;
     }
     const repair = {job_mode: activeRepair ? activeRepair.job_mode || '' : selectedJobMode, id:activeRepair?.id || repairStartId || (repairStartId = key()), order_id:order.id,
       equipment_number:$('equipmentNumber').value.trim(), equipment_model:$('equipmentModel').value.trim(),
@@ -3258,12 +3378,60 @@
       saveRepairDraft();
       notice(initialSetup ? '设备已保存，可以记录初始状态。' : '已保存初始状态。');
       await renderQueue();
-      await refreshPendingRepairs();
-    } catch(error) { notice(error.message,true); }
-    finally { button.disabled = false; }
+      refreshPendingRepairs().catch(() => {});
+      return true;
+    } catch(error) {
+      showActionGuide(initialSetup ? 'fieldDeviceGuide' : 'fieldCloseGuide', error.message, {error:true});
+      return false;
+    } finally { button.disabled = false; }
   }
   $('startRepair').addEventListener('click', () => saveRepair());
-  $('saveDevice').addEventListener('click', () => saveRepair(true));
+  $('saveDevice').addEventListener('click', () => uploadDevicePhotos({save:true}));
+  $('repairEquipment').addEventListener('input', updateDeviceGuide);
+  $('repairEquipment').addEventListener('change', updateDeviceGuide);
+  async function uploadDevicePhotos({save = false, includeOther = false} = {}) {
+    if (manualUploadInProgress || syncing || taking || processingFiles || repairClosing) return;
+    manualUploadInProgress = true;
+    const guide = $('draftCard').hidden ? 'fieldCloseGuide' : 'fieldUploadGuide';
+    try {
+      const order = chosenOrder();
+      const drafts = await queued();
+      const current = drafts.filter(photo => photo.pending_device && order
+        && photo.order_id === order.id && inCurrentDeviceBatch(photo));
+      if (save || (addingDevice() && current.length)) {
+        if (!await saveRepair(true)) return;
+      }
+      const repair = activeRepair;
+      const ready = (await queued()).filter(photo => !photo.pending_device
+        && (includeOther || (repair && photo.equipment_session === repair.id)));
+      if (!ready.length) {
+        if (drafts.some(photo => photo.pending_device) && !(save && !current.length)) {
+          showActionGuide(guide, '有设备照片尚未保存设备。请回到原工单，补齐并保存设备后上传。', {error:true});
+        }
+        return;
+      }
+      if (!navigator.onLine) {
+        showActionGuide(guide, '照片已保存在手机，联网后点「上传照片」。', {error:true});
+        return;
+      }
+      showActionGuide(guide, '正在上传照片，请稍候。');
+      const devicePhotos = repair ? ready.filter(photo => photo.equipment_session === repair.id && photo.awaiting_watermark) : [];
+      if (devicePhotos.length) await applyGroupWatermark(devicePhotos, repair);
+      await syncQueue(null, includeOther ? null : repair.id);
+      const before = new Set(ready.map(photo => photo.client_id));
+      const left = (await queued()).filter(photo => before.has(photo.client_id));
+      if (left.length) {
+        showActionGuide(guide, left.find(photo => photo.error)?.error || '照片仍保存在手机，请重试上传。', {error:true});
+      } else {
+        showActionGuide(guide, '照片已上传。');
+        notice('照片已上传。');
+      }
+    } catch (error) {
+      showActionGuide(guide, '照片仍保存在手机。' + error.message, {error:true});
+    } finally {
+      manualUploadInProgress = false;
+    }
+  }
   function repairDraftKey(repair) {
     return 'field-repair:' + profile.user.id + ':' + repair.order_id + ':' + repair.id;
   }
@@ -3290,11 +3458,33 @@
     batch = saved?.batch || {id:key(), type:'equipment', actual_start:Date.now(), watermark_start:null};
     const current = saved?.repair || repair;
     showRepair(current, current?.repair_phase || 'before');
+    setKindChoiceActive(current ? batch.type : null);
     if (!current) { resetDevice(); $('repairFault').value = ''; }
     $('pendingRepairs').value = current?.id || '';
     renderQueue();
     return true;
   }
+  function missingRepairFields(details, result) {
+    return [
+      ['fieldReportFault', '故障现象', $('repairFault').value.trim()],
+      ['fieldReportAnalysis', '分析与方案', details.analysis],
+      [$('fieldReportSteps').querySelector('textarea') || $('fieldAddStep'), '维修步骤', details.steps],
+      ['fieldReportResult', '试机结果或无法复测的原因', result],
+      ['fieldReportWarranty', '质保初判', details.warranty],
+    ].filter(([, , value]) => !value);
+  }
+  function updateCloseGuide() {
+    if (activeRepair?.job_mode !== 'repair') {
+      showActionGuide('fieldCloseGuide', '');
+      return;
+    }
+    const required = missingRepairFields(serviceDetails(), $('repairResult').value.trim());
+    showActionGuide('fieldCloseGuide', required.length
+      ? '结案前还需填写：' + required.map(([, label]) => label).join('、') + '。'
+      : '必填项已齐，可以结案。');
+  }
+  $('fieldRepairDetails').addEventListener('input', updateCloseGuide);
+  $('fieldRepairDetails').addEventListener('change', updateCloseGuide);
   let repairClosing = false;
   async function closeRepairGroup() {
     const repair = activeRepair, order = chosenOrder(), button = $('completeRepair');
@@ -3305,10 +3495,13 @@
     const handling = mode === 'batch' ? '更换 5 个保险丝' : mode === 'repair'
       ? [details.analysis, details.steps].filter(Boolean).join('\n') : $('repairWork').value.trim();
     const result = $('repairResult').value.trim();
-    if (mode === 'repair' && ![$('repairFault').value.trim(), details.analysis, details.steps, details.warranty, result].every(Boolean)) {
-      notice('请填写故障、分析、维修步骤、复测结果和质保初判。', true);
+    const required = missingRepairFields(details, result);
+    if (mode === 'repair' && required.length) {
+      showActionGuide('fieldCloseGuide', '结案前还需填写：' + required.map(([, label]) => label).join('、') + '。',
+        {error:true, focus:required[0][0]});
       return;
     }
+    showActionGuide('fieldCloseGuide', '');
     if (mode === 'repair') $('repairWork').value = handling;
     repairClosing = true;
     button.disabled = true;
@@ -3326,7 +3519,7 @@
       // 稍后随普通上传通道（重试上传）补传，后端按会话挂回这条记录，结案不影响后续上传。
       await syncQueue(null, repair.id);
       if (mode === 'repair' && (await queued()).some(photo => photo.equipment_session === repair.id)) {
-        notice('仍有照片待上传。维修记录已暂存，上传后即可结案。', true);
+        showActionGuide('fieldCloseGuide', '维修记录已暂存。请先完成照片上传，再结案。', {error:true});
         return;
       }
       await repairRequest(order, {id:repair.id, action:'complete', fault_handling:handling, work_content:handling, result, service_report:details});
@@ -3344,7 +3537,7 @@
       }
       if (mode === 'batch') $('nextDevice').click();
       notice('本台设备已结案。');
-    } catch (error) { notice(error.message, true); }
+    } catch (error) { showActionGuide('fieldCloseGuide', error.message, {error:true}); }
     finally { repairClosing = false; button.disabled = !activeRepair; }
   }
   $('completeRepair').addEventListener('click', closeRepairGroup);
@@ -3367,8 +3560,19 @@
     if (model) $('equipmentModel').value = model;
     deviceSession = null; $('recognitionDialog').close();
     $('nameplatePending').hidden = true; $('nameplatePendingConfirm').hidden = true;
+    updateDeviceGuide();
     notice(value && model ? '已填入设备编号和型号，请核对。' : '已填入识别结果，请补充另一项。');
   });
+  $('openNameplatePreview').addEventListener('click', () => {
+    const src = nameplateDrawnUrl || nameplatePreview;
+    if (!src) return;
+    $('nameplatePreviewImage').src = src;
+    $('retryPreviewNameplate').disabled = !nameplateBlob || Boolean(activeRepair);
+    $('nameplatePreviewDialog').showModal();
+  });
+  $('closeNameplatePreview').addEventListener('click', () => $('nameplatePreviewDialog').close());
+  $('retryPendingNameplate').addEventListener('click', retryPendingNameplate);
+  $('retryPreviewNameplate').addEventListener('click', retryPendingNameplate);
   $('nameplatePendingConfirm').addEventListener('click', () => {
     if ($('recognitionDialog').open) return;
     if (!$('recognizedNumber').textContent.trim() && nameplateBlob) { recognizeNameplateFile(nameplateBlob); return; }
@@ -3377,7 +3581,7 @@
   $('retryRecognitionFile').addEventListener('change', () => { const [file] = chosenFiles($('retryRecognitionFile')); $('recognitionDialog').close(); if (file) recognizeNameplateFile(file); });
   $('retrySamePhoto').addEventListener('click', () => {
     $('recognitionDialog').close();
-    if (nameplateBlob) recognizeNameplateFile(nameplateBlob);
+    retryPendingNameplate();
   });
   $('retryAlbumFile').addEventListener('change', () => { const [file] = chosenFiles($('retryAlbumFile')); $('recognitionDialog').close(); if (file) recognizeNameplateFile(file); });
   let albumDestination = '';
@@ -3509,8 +3713,20 @@
   $('saveLedgerPhoto').addEventListener('click', saveLedgerPhotoToAlbum);
   $('nextDevice').addEventListener('click', async () => {
     if (addingDevice()) return;
+    const order = chosenOrder();
+    if (!order) {
+      showActionGuide('fieldJobGuide', '先选工单，再添加设备。', {error:true, focus:'orderSelect'});
+      return;
+    }
+    if (!selectedJobMode) {
+      addingAfterModeChoice = order.id;
+      showActionGuide('fieldJobGuide', '选「批改任务」或「设备维修」，即可开始添加设备。',
+        {error:true, focus:$('fieldJobMode').querySelector('button')});
+      return;
+    }
     if (await switchRepair(null)) {
       $('repairEquipment').hidden = false;
+      updateDeviceGuide();
       $('positionNumber').focus();
     }
   });
@@ -3603,7 +3819,7 @@
     } catch(error) { notice('删除失败：'+error.message,true); $('confirmDeleteAllDrafts').disabled = false; }
     finally { deletingDrafts = false; await renderQueue(); }
   });
-  $('retryUpload').addEventListener('click', () => { syncQueue(); });
+  $('retryUpload').addEventListener('click', () => uploadDevicePhotos({includeOther:true}));
   $('reconcileDrafts').addEventListener('click', () => { reconcileStuckDrafts(); });
   $('reloadOrders').addEventListener('click',bootstrap);
   $('equipmentKind').addEventListener('click',()=>chooseKind('equipment'));
@@ -3623,6 +3839,14 @@
     if (!file || activeRepair || ocrBusy) return;
     $('draftDialog').close();
     recognizeFaultFile(file);
+  });
+  $('retryNameplateDraft').addEventListener('click', () => {
+    const photo = draftSelection;
+    if (!photo || $('retryNameplateDraft').hidden || ocrBusy) return;
+    const blob = photo.original_blob || photo.blob;
+    if (!(blob instanceof Blob)) return;
+    $('draftDialog').close();
+    recognizeNameplateFile(blob, {saveDraft:false});
   });
   $('closeDraft').addEventListener('click',()=>$('draftDialog').close());
   $('deleteDraft').addEventListener('click',async()=>{if(!draftSelection || $('deleteDraft').hidden)return;await storePhoto(draftSelection,true);draftSelection=null;$('draftDialog').close();await renderQueue();notice('已删除本机草稿照片。');});
