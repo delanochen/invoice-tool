@@ -1302,7 +1302,9 @@
     if (!warning) { locationNote = ''; return true; }
     lastWarning = Date.now();
     locationNote = warning + ' 系统保留员工明确选择的工单。';
-    notice(warning + fieldText(' 照片仍保存到 ') + selected.order_number + fieldText('；如需更换，请先关闭相机。'));
+    if (position.accuracy > 100 || d === null) {
+      notice(warning + fieldText(' 照片仍保存到 ') + selected.order_number + fieldText('；如需更换，请先关闭相机。'));
+    }
     return true;
   }
   function finishWarning(result) { $('locationDialog').close(); const resolve = warningResolve; warningResolve = null; resolve?.(result); }
@@ -2944,8 +2946,7 @@
   $('cancelRequest').addEventListener('click', () => $('requestDialog').close());
   const serviceFields = {
     analysis: 'fieldReportAnalysis', parts: 'fieldReportParts',
-    warranty: 'fieldReportWarranty', supplier: 'fieldReportSupplier',
-    start: 'fieldReportStart', stop: 'fieldReportStop'
+    warranty: 'fieldReportWarranty', supplier: 'fieldReportSupplier'
   };
   function localDate() {
     const date = new Date();
@@ -3394,9 +3395,6 @@
       }
       clearFaultPhotos();
       showRepair({...activeRepair, ...repair}, activeRepair?.repair_phase || 'before');
-      if (!activeRepair.service_details && activeRepair.job_mode === 'repair' && !$('fieldReportStart').value) {
-        $('fieldReportStart').value = new Date().toTimeString().slice(0, 5);
-      }
       saveRepairDraft();
       notice(initialSetup ? '设备已保存，可以记录初始状态。' : '已保存初始状态。');
       await renderQueue();
@@ -3512,7 +3510,6 @@
     const repair = activeRepair, order = chosenOrder(), button = $('completeRepair');
     if (!repair || !order || taking || processingFiles || syncing || button.disabled) return;
     const mode = activeRepair.job_mode || '';
-    if (mode === 'repair' && !$('fieldReportStop').value) $('fieldReportStop').value = new Date().toTimeString().slice(0, 5);
     const details = serviceDetails();
     const handling = mode === 'batch' ? '更换 5 个保险丝' : mode === 'repair'
       ? [details.analysis, details.steps].filter(Boolean).join('\n') : $('repairWork').value.trim();

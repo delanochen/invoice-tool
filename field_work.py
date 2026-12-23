@@ -32,6 +32,30 @@ from invoice_tool.service_reports.field_repairs import (
 )
 
 logger = logging.getLogger("invoice.field_work")
+
+
+def photo_time_range(photos):
+    """Return the local capture times of the earliest and latest valid photos."""
+    moments = []
+    for photo in photos:
+        try:
+            value = photo['captured_at']
+            moment = value if isinstance(value, datetime) else datetime.fromisoformat(str(value).replace('Z', '+00:00'))
+            if moment.tzinfo is None:
+                continue
+            try:
+                zone = ZoneInfo(photo['timezone_name'] or 'UTC')
+            except (ZoneInfoNotFoundError, ValueError, TypeError):
+                zone = timezone.utc
+            moments.append((moment.astimezone(timezone.utc), moment.astimezone(zone).strftime('%H:%M')))
+        except (ValueError, TypeError, OverflowError):
+            continue
+    if not moments:
+        return '', ''
+    moments.sort(key=lambda item: item[0])
+    return moments[0][1], moments[-1][1]
+
+
 NAMEPLATE_LLM_TIMEOUT = 15
 NAMEPLATE_DEBUG_KEEP = 30
 NAMEPLATE_DEBUG_TTL_SECONDS = 48 * 60 * 60
@@ -1832,6 +1856,13 @@ def register_field_routes(app, api):
             limits = {'analysis': 2000, 'steps': 4000, 'parts': 2000, 'warranty': 40,
                       'supplier': 200, 'start': 20, 'stop': 20}
             report = {key: str(details.get(key) or '').strip()[:limit] for key, limit in limits.items()}
+            if mode == 'repair':
+                evidence_times = connection.execute(
+                    """select captured_at, timezone_name from field_photos
+                       where order_id = ? and equipment_session = ? and photo_type = 'equipment'""",
+                    (order_id, repair_id),
+                ).fetchall()
+                report['start'], report['stop'] = photo_time_range(evidence_times)
             if mode == 'repair' and not all((
                 report['analysis'], report['steps'], report['warranty'], value('result', REPAIR_RESULT_TEXT_LIMIT)
             )):
