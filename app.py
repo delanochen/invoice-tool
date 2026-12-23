@@ -290,6 +290,7 @@ from invoice_tool.accounting import (
 )
 from invoice_tool.accounting.routes import register_accounting_routes
 from field_work import register_field_routes
+from invoice_tool.logo_vote import register_logo_vote
 from staff_reports import register_staff_reports
 from customer_report_logic import (
     migrate_historical_customer_reports,
@@ -4674,6 +4675,7 @@ _whatsapp_exports = register_whatsapp_routes(
 )
 
 register_field_routes(app, globals())
+register_logo_vote(app, DATA_DIR, admin_required)
 register_staff_reports(app, globals())
 register_rate_routes(app, globals())
 register_settlement_review_routes(app, globals())

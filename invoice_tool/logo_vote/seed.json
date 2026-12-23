@@ -1,0 +1,128 @@
+[
+  {
+    "id": 1,
+    "name": "极简独立双 P",
+    "name_en": "Independent PP",
+    "filename": "design-01.webp"
+  },
+  {
+    "id": 2,
+    "name": "流线连接双 P",
+    "name_en": "Streamlined PP",
+    "filename": "design-02.webp"
+  },
+  {
+    "id": 3,
+    "name": "动感融合双 P",
+    "name_en": "Dynamic PP",
+    "filename": "design-03.webp"
+  },
+  {
+    "id": 4,
+    "name": "现代动感",
+    "name_en": "Modern motion",
+    "filename": "design-04.webp"
+  },
+  {
+    "id": 5,
+    "name": "工业几何",
+    "name_en": "Industrial geometry",
+    "filename": "design-05.webp"
+  },
+  {
+    "id": 6,
+    "name": "简约科技",
+    "name_en": "Minimal technology",
+    "filename": "design-06.webp"
+  },
+  {
+    "id": 7,
+    "name": "模块化协同",
+    "name_en": "Modular collaboration",
+    "filename": "design-07.webp"
+  },
+  {
+    "id": 8,
+    "name": "清洁能源",
+    "name_en": "Clean energy",
+    "filename": "design-08.webp"
+  },
+  {
+    "id": 9,
+    "name": "向上发展",
+    "name_en": "Forward growth",
+    "filename": "design-09.webp"
+  },
+  {
+    "id": 10,
+    "name": "极简动感",
+    "name_en": "Minimal motion",
+    "filename": "design-10.webp"
+  },
+  {
+    "id": 11,
+    "name": "稳重国际化",
+    "name_en": "Corporate geometry",
+    "filename": "design-11.webp"
+  },
+  {
+    "id": 12,
+    "name": "抽象融合",
+    "name_en": "Abstract fusion",
+    "filename": "design-12.webp"
+  },
+  {
+    "id": 13,
+    "name": "绿色工业科技",
+    "name_en": "Green industry",
+    "filename": "design-13.webp"
+  },
+  {
+    "id": 14,
+    "name": "极简线条",
+    "name_en": "Minimal linework",
+    "filename": "design-14.webp"
+  },
+  {
+    "id": 15,
+    "name": "几何未来感",
+    "name_en": "Future geometry",
+    "filename": "design-15.webp"
+  },
+  {
+    "id": 16,
+    "name": "几何能量连接",
+    "name_en": "Energy connection",
+    "filename": "design-16.webp"
+  },
+  {
+    "id": 17,
+    "name": "双 P 叶片",
+    "name_en": "PP leaf",
+    "filename": "design-17.webp"
+  },
+  {
+    "id": 18,
+    "name": "双 P 轨道",
+    "name_en": "PP orbit",
+    "filename": "design-18.webp"
+  },
+  {
+    "id": 19,
+    "name": "双 P 前后层次",
+    "name_en": "Layered PP",
+    "filename": "design-19.webp"
+  },
+  {
+    "id": 20,
+    "name": "单 P 叶片",
+    "name_en": "P leaf",
+    "filename": "design-20.webp"
+  },
+  {
+    "id": 21,
+    "name": "单 P 能量环",
+    "name_en": "P orbit",
+    "filename": "design-21.webp"
+  }
+]
