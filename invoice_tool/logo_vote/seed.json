@@ -124,5 +124,11 @@
     "name": "单 P 能量环",
     "name_en": "P orbit",
     "filename": "design-21.webp"
+  },
+  {
+    "id": 22,
+    "name": "公司现用 Logo",
+    "name_en": "Current company logo",
+    "filename": "current-company-logo.webp"
   }
 ]

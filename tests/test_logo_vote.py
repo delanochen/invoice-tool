@@ -1,5 +1,6 @@
 """Exercises SQLite in a temporary directory; never contacts the invoice database."""
 import importlib.util
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -19,11 +20,12 @@ class VoteStoreTest(unittest.TestCase):
     def test_seed_is_idempotent_and_initial_limit(self):
         self.store.initialize()
         a=self.store.overview('a')
-        self.assertEqual(len(a['designs']),21)
+        self.assertEqual(len(a['designs']),22)
+        self.assertEqual([d['name'] for d in a['designs'] if d['filename']=='current-company-logo.webp'],['公司现用 Logo'])
         self.assertEqual(a['round']['max_choices'],5)
         self.assertEqual(a['votes'],0)
     def test_selection_update_and_withdraw(self):
-        self.store.save_vote('a',1,[1,2,3,4,5],'Alice','Ops','a@example.com')
+        self.store.save_vote('a',1,[1,2,3,4,5],'Alice','a@example.com')
         self.store.save_vote('b',1,[1,3],'Bob')
         self.assertEqual(self.store.overview('a')['votes'],7)
         self.assertEqual(self.store.overview('a')['people'],2)
@@ -58,7 +60,7 @@ class VoteStoreTest(unittest.TestCase):
         pending=self.store.admin_data()['uploads'][0]
         self.assertIsNone(self.store.image(pending['id']))
         self.store.moderate('design',pending['id'],'approved')
-        self.assertEqual(len(self.store.overview('a')['designs']),22)
+        self.assertEqual(len(self.store.overview('a')['designs']),23)
         self.store.add_comment('u',pending['id'],'Uploader','Nice')
         self.assertEqual(self.store.overview('a')['comments'],[])
         comment=self.store.admin_data()['comments'][0]
@@ -66,6 +68,50 @@ class VoteStoreTest(unittest.TestCase):
         self.assertEqual(len(self.store.overview('a')['comments']),1)
         self.store.moderate('comment',comment['id'],'rejected')
         self.assertEqual(self.store.overview('a')['comments'],[])
+    def test_upgrade_existing_data_and_upload_collision(self):
+        old_seed=Path(self.temp.name)/'old.json'
+        old_seed.write_text(json.dumps([d for d in json.loads(self.store.seed_file.read_text()) if d['id']<=21]),encoding='utf-8')
+        path=Path(self.temp.name)/'old.sqlite3'
+        old=Store(path,old_seed)
+        old.initialize()
+        old.save_vote('alice',1,[1,2],'Alice','alice@example.com')
+        old.upload('u','New upload','User',b'webp')
+        self.assertEqual(old.admin_data()['uploads'][0]['id'],22)
+        old.add_comment('alice',1,'Alice','Great')
+        old.moderate('comment',old.admin_data()['comments'][0]['id'],'approved')
+        with old.connect(True) as db:
+            db.execute("UPDATE participants SET department='Legacy' WHERE id='alice'")
+        upgraded=Store(path)
+        upgraded.initialize()
+        upgraded.initialize()
+        data=upgraded.overview('alice')
+        baseline=[d['id'] for d in data['designs'] if d['filename']=='current-company-logo.webp']
+        self.assertEqual(baseline,[23])
+        self.assertEqual(data['chosen'],[1,2])
+        self.assertEqual(data['votes'],2)
+        self.assertEqual(len(data['comments']),1)
+        self.assertEqual(data['profile'],{'name':'Alice','email':'alice@example.com'})
+        self.assertNotIn('department',upgraded.admin_data()['ballots'][0])
+        upgraded.save_vote('alice',1,[1,23],'Alice','alice@example.com')
+        with upgraded.connect() as db:
+            self.assertEqual(db.execute("SELECT department FROM participants WHERE id='alice'").fetchone()[0],'Legacy')
+        upgraded.set_state(1,'closed')
+        upgraded.next_round(1,'Final',1,1,[])
+        upgraded.initialize()
+        self.assertEqual(len(upgraded.overview('alice')['designs']),1)
+
+    def test_upgrade_preserves_closed_round(self):
+        old_seed=Path(self.temp.name)/'old.json'
+        old_seed.write_text(json.dumps([d for d in json.loads(self.store.seed_file.read_text()) if d['id']<=21]),encoding='utf-8')
+        path=Path(self.temp.name)/'closed.sqlite3'
+        old=Store(path,old_seed)
+        old.initialize()
+        old.set_state(1,'closed')
+        upgraded=Store(path)
+        upgraded.initialize()
+        self.assertEqual(len(upgraded.overview('a')['designs']),21)
+        self.assertEqual(len(upgraded.admin_data()['approved']),22)
+
     def test_pause_and_validations(self):
         for choices in ([1,1],[99],['1'],[True]):
             with self.assertRaises(VoteError):
@@ -111,6 +157,9 @@ class VoteHTTPTest(unittest.TestCase):
         self.url='https://localhost'
         page=self.client.get('/logo-vote',base_url=self.url)
         self.assertEqual(page.status_code,200)
+        self.assertNotIn('id="department"',page.text)
+        self.assertNotIn('collection-1.webp',page.text)
+        self.assertNotIn('collection-2.webp',page.text)
         self.csrf=re.search(r'name="logo-csrf" content="([^"]+)"',page.text).group(1)
     def post(self,path,json):
         return self.client.post('/logo-vote'+path,json=json,headers={'X-Logo-CSRF':self.csrf},base_url=self.url)
@@ -123,6 +172,15 @@ class VoteHTTPTest(unittest.TestCase):
         result=self.client.get('/logo-vote/api/results',base_url=self.url).get_json()
         self.assertEqual(result['chosen'],[1,2,3,4,5])
         self.assertEqual(result['votes'],5)
+        self.assertEqual(result['profile'],{'name':'Alice','email':''})
+        with self.client.get('/static/logo-vote/current-company-logo.webp',base_url=self.url) as response:
+            self.assertEqual(response.status_code,200)
+            self.assertEqual(response.mimetype,'image/webp')
+        from openpyxl import load_workbook
+        exported=self.client.get('/logo-vote/admin/export',headers={'X-Test-Admin':'yes'},base_url=self.url)
+        self.assertEqual(exported.status_code,200)
+        ws=load_workbook(io.BytesIO(exported.data),read_only=True).active
+        self.assertEqual([c.value for c in ws[1]],['Round','Name','Email','Design','Time (Unix)'])
         self.assertEqual(self.post('/api/vote',{'round_id':1,'choices':[]}).status_code,200)
         other=self.client.application.test_client().get('/logo-vote/api/results',base_url=self.url).get_json()
         self.assertEqual(other['profile'],{})
