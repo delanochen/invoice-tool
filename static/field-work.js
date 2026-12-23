@@ -1901,7 +1901,6 @@
     // Do not report success or clear the capture until the IDB transaction commits.
     await storePhoto(photo);
     if (stripSession && stripSession === cameraStripSession && photo.source === 'camera' && photo.batch_id === stripSession.batchId) stripSession.ids.add(photo.client_id);
-    notice('照片已保存为本机草稿：'+photo.order_number+'。完成本组后再统一上传。');
     await renderQueue();
   }
   async function keepOriginalFile(file, context) {
