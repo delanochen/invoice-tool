@@ -25,7 +25,11 @@
   let deletingDrafts = false, deleteDraftSnapshot = null;
   let cameraStripSession = null;
   const queueViews = new Map();
-  let queueRenderGeneration = 0, uploadingPhotoId = null, uploadIndex = 0, uploadTotal = 0;
+  let queueRenderGeneration = 0, uploadingPhotoId = null, uploadIndex = 0, uploadTotal = 0, uploadPhase = '';
+  function uploadProgressText() {
+    if (uploadPhase === 'checking') return fieldText('正在检查上传条件…');
+    return uploadTotal > 0 ? `${fieldText('正在上传')} ${uploadIndex}/${uploadTotal}` : fieldText('正在准备上传…');
+  }
   let processingFiles = false, processingTotal = 0, processingDone = 0;
   const fieldText = value => window.fieldTranslate ? window.fieldTranslate(value) : value;
   const FAULT_TEXT_LIMIT = Number($('repairFault').dataset.maxChars) || 4000;
@@ -2573,7 +2577,7 @@
       $('draftCard').hidden = photos.length === 0;
       $('retryUpload').disabled = syncing || deletingDrafts;
       $('deleteAllDrafts').disabled = syncing || taking || processingFiles || deletingDrafts;
-      setFieldText('retryUpload', syncing ? `${fieldText('正在上传')} ${uploadIndex}/${uploadTotal}` : '上传照片');
+      setFieldText('retryUpload', syncing ? uploadProgressText() : '上传照片');
       updateDeviceGuide();
       const stuckCount = photos.filter(isStuckDraft).length;
       $('reconcileDrafts').hidden = stuckCount === 0;
@@ -2684,9 +2688,15 @@
   $('captureDateDialog').addEventListener('cancel', event => { event.preventDefault(); finishCaptureDate(null); });
   async function syncQueue(batchId = null, repairId = null) {
     if (deletingDrafts || $('deleteAllDraftsDialog').open || syncing || !navigator.onLine || !profile || !identityReady) return;
-    syncing = true; uploadIndex = 0; uploadTotal = 0;
-    await renderQueue();
+    syncing = true; uploadIndex = 0; uploadTotal = 0; uploadPhase = 'checking';
     try {
+      const pending = (await queued(batchId)).filter(photo => {
+        if (photo.pending_device) return false;
+        return !repairId || photo.equipment_session === repairId;
+      });
+      uploadTotal = pending.length;
+      await renderQueue();
+      if (!pending.length) return;
       const sessionResponse = await requestAPI('/api/field/session',{cache:'no-store'});
       if (sessionResponse.status === 401 || sessionResponse.status === 403) { lock('登录已过期或权限已改变。照片仍留在本机，请重新登录拍摄账号。'); return; }
       if (!sessionResponse.ok) throw new Error('登录状态检查失败（HTTP '+sessionResponse.status+'），请稍后重试。');
@@ -2694,13 +2704,7 @@
       if (live.user.id !== profile.user.id) { lock('账号已改变，已暂停原账号的照片上传。'); return; }
       profile.csrf = live.csrf;
       setFieldText('networkStatus', '在线');
-      const pending = (await queued(batchId)).filter(photo => {
-        if (photo.pending_device) return false;
-        if (repairId) return photo.equipment_session === repairId;
-        // 本组完成通道 queued(batchId) 已按批次筛过；普通重试兜底把其余草稿都先传，
-        // 不再强制先结案或先归组，缺编号/会话的照片后端允许先入库后补录。
-        return true;
-      }); uploadTotal = pending.length;
+      uploadPhase = 'uploading';
       for (const photo of pending) {
         if (!identityReady || photo.user_id !== profile?.user.id) break;
         uploadingPhotoId = photo.client_id; uploadIndex++;
@@ -2747,14 +2751,20 @@
           if (recent) { recent.uploaded = true; recent.photo = photo; }
           renderCameraDeviceInfo();
         } catch(error) {
-          photo.error = error.message; await storePhoto(photo);
+          photo.error = error instanceof TypeError || error.name === 'AbortError'
+            ? fieldText('网络连接失败，照片已保留，请重试上传。') : error.message;
+          await storePhoto(photo);
           if (!navigator.onLine || error instanceof TypeError) break;
         }
         uploadingPhotoId = null;
         await renderQueue();
       }
-    } catch(error) { notice('暂时无法上传：'+error.message+' 照片仍保留在本机。',true); }
-    finally { syncing = false; uploadingPhotoId = null; await renderQueue(); }
+    } catch(error) {
+      const reason = error instanceof TypeError || error.name === 'AbortError'
+        ? '网络连接失败，请检查网络后重试。' : error.message;
+      notice('暂时无法上传：'+reason+' 照片仍保留在本机。',true);
+    }
+    finally { syncing = false; uploadingPhotoId = null; uploadPhase = ''; await renderQueue(); }
   }
   async function pushGroupFieldsToRepair(fields) {
     // The repair ledger row is created before the shots, so corrections made in the
