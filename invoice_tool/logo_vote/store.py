@@ -60,10 +60,18 @@ class Store:
         with self.connect() as db:
             db.executescript(SCHEMA)
         with self.connect(True) as db:
-            if db.execute('SELECT 1 FROM rounds LIMIT 1').fetchone():
-                return
             now = int(time.time())
             designs = json.loads(self.seed_file.read_text(encoding='utf-8'))
+            if db.execute('SELECT 1 FROM rounds LIMIT 1').fetchone():
+                # Add the baseline once without changing candidate IDs or historical votes.
+                baseline = next((d for d in designs if d['filename'] == 'current-company-logo.webp'), None)
+                if baseline and not db.execute('SELECT 1 FROM designs WHERE filename=?', (baseline['filename'],)).fetchone():
+                    new_id = db.execute('INSERT INTO designs(name,name_en,filename,created) VALUES(?,?,?,?)',
+                                        (baseline['name'],baseline['name_en'],baseline['filename'],now)).lastrowid
+                    active = db.execute("SELECT id FROM rounds WHERE state IN ('open','paused') ORDER BY id DESC LIMIT 1").fetchone()
+                    if active:
+                        db.execute('INSERT INTO round_designs VALUES(?,?)', (active[0],new_id))
+                return
             db.executemany('INSERT INTO designs(id,name,name_en,filename,created) VALUES(?,?,?,?,?)',
                            [(x['id'],x['name'],x['name_en'],x['filename'],now) for x in designs])
             db.execute("INSERT INTO rounds(id,name,max_choices,state,created) VALUES(1,'初选 / First round',5,'open',?)",(now,))
@@ -88,7 +96,7 @@ class Store:
                 JOIN designs d ON d.id=c.design_id JOIN round_designs rd ON rd.design_id=d.id
                 WHERE rd.round_id=? AND c.status='approved' AND d.status='approved' ORDER BY c.id DESC LIMIT 200""",(rid,))
             chosen = [x[0] for x in db.execute('SELECT design_id FROM votes WHERE round_id=? AND voter=? ORDER BY design_id',(rid,voter))]
-            p = db.execute('SELECT name,department,email FROM participants WHERE id=?',(voter,)).fetchone()
+            p = db.execute('SELECT name,email FROM participants WHERE id=?',(voter,)).fetchone()
             return {'rounds':rounds,'round':current,'designs':designs,'people':count[0],'votes':count[1],
                     'comments':comments,'chosen':chosen,'profile':dict(p) if p else {}}
 
@@ -100,8 +108,8 @@ class Store:
             raise VoteError('Too many requests. Please try again later.')
         db.execute('INSERT INTO actions VALUES(?,?,?)',(voter,kind,now))
 
-    def save_vote(self,voter,rid,ids,name,department='',email=''):
-        name,department,email=clean(name,80,bool(ids)),clean(department,100),clean(email,150)
+    def save_vote(self,voter,rid,ids,name,email=''):
+        name,email=clean(name,80,bool(ids)),clean(email,150)
         if not isinstance(ids,list) or any(type(i) is not int for i in ids) or len(set(ids))!=len(ids):
             raise VoteError('Invalid choices.')
         with self.connect(True) as db:
@@ -115,8 +123,8 @@ class Store:
                 raise VoteError('A selected design is not in this round.')
             self._rate(db,voter,'vote',60,600)
             if ids:
-                db.execute('INSERT INTO participants VALUES(?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name,department=excluded.department,email=excluded.email,updated=excluded.updated',
-                           (voter,name,department,email,int(time.time())))
+                db.execute('INSERT INTO participants VALUES(?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name,email=excluded.email,updated=excluded.updated',
+                           (voter,name,'',email,int(time.time())))
             db.execute('DELETE FROM votes WHERE round_id=? AND voter=?',(rid,voter))
             db.executemany('INSERT INTO votes VALUES(?,?,?,?)',[(rid,i,voter,int(time.time())) for i in ids])
 
@@ -200,5 +208,5 @@ class Store:
         with self.connect() as db:
             return {'approved':self._rows(db,"SELECT id,name FROM designs WHERE status='approved' ORDER BY id"), 'uploads':self._rows(db,"SELECT id,name,submitted_by,created FROM designs WHERE status='pending' ORDER BY id"),
                     'comments':self._rows(db,"SELECT c.id,c.name,c.body,c.status,d.name design_name FROM comments c JOIN designs d ON d.id=c.design_id ORDER BY c.id DESC LIMIT 500"),
-                    'ballots':self._rows(db,"""SELECT r.name round_name,p.name,p.department,p.email,d.name design_name,v.voter,v.created FROM votes v
+                    'ballots':self._rows(db,"""SELECT r.name round_name,p.name,p.email,d.name design_name,v.voter,v.created FROM votes v
                       JOIN rounds r ON r.id=v.round_id JOIN participants p ON p.id=v.voter JOIN designs d ON d.id=v.design_id ORDER BY r.id DESC,p.name,d.id""")}

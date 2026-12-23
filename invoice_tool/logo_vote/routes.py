@@ -81,7 +81,7 @@ def register_logo_vote(app, data_dir, admin_required):
             rid=body.get('round_id')
             if type(rid) is not int:
                 raise VoteError('Invalid round.')
-            store.save_vote(g.logo_voter,rid,body.get('choices',[]),body.get('name'),body.get('department'),body.get('email'))
+            store.save_vote(g.logo_voter,rid,body.get('choices',[]),body.get('name'),email=body.get('email'))
             return jsonify(ok=True)
         except (VoteError,TypeError):
             return jsonify(error='Unable to save. Check your name, selected designs, round status and allowed number of choices.'),400
@@ -162,9 +162,9 @@ def register_logo_vote(app, data_dir, admin_required):
         wb=Workbook()
         ws=wb.active
         ws.title='Logo votes'
-        ws.append(['Round','Name','Department','Email','Design','Time (Unix)'])
+        ws.append(['Round','Name','Email','Design','Time (Unix)'])
         for b in store.admin_data()['ballots']:
-            ws.append([safe(b[k]) for k in ('round_name','name','department','email','design_name','created')])
+            ws.append([safe(b[k]) for k in ('round_name','name','email','design_name','created')])
         ws.freeze_panes='A2'
         out=io.BytesIO()
         wb.save(out)
