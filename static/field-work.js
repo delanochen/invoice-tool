@@ -143,6 +143,10 @@
     } catch (_) {}
     return false;
   }
+  const noticeHome = document.createComment('notice location');
+  $('notice').before(noticeHome);
+  function moveNoticeToCamera() { $('cameraView').prepend($('notice')); }
+  function restoreNotice() { noticeHome.after($('notice')); }
   function clearDistanceNotice() {
     const el = $('notice');
     if (!el.classList.contains('distance-banner')) return;
@@ -1228,7 +1232,9 @@
     if (previous !== currentOrder?.id) {
       saveRepairDraft();
       $('fieldReportDownloads').replaceChildren();
-      $('fieldBatchProgress').textContent = '';
+      $('fieldBatchCount').textContent = '';
+      $('fieldRepairCount').textContent = '';
+      collapseReportFiles();
       showRepair(null);
       batch = null;
       clearFaultPhotos();
@@ -1371,6 +1377,7 @@
     $('flipSafetyCamera').hidden = true;
     $('flipSafetyCamera').disabled = false;
     document.body.classList.remove('camera-active');
+    restoreNotice();
     document.body.classList.remove('recognition-mode', 'controller-camera', 'nameplate-camera');
     $('ocrGuide').hidden = true;
     $('readRepairFault').hidden = true;
@@ -1480,6 +1487,7 @@
       clearRecentCaptures();
       cameraStripSession = recognitionOnly ? null : {batchId:batch.id, ids:new Set()};
       document.body.classList.add('camera-active');
+      moveNoticeToCamera();
       document.body.classList.toggle('recognition-mode', recognitionOnly);
       document.body.classList.toggle('controller-camera', faultMode);
       const nameplate = recognitionOnly && !faultMode;
@@ -3080,7 +3088,8 @@
     }
     if (chosenOrder()?.id !== order.id || $('fieldReportDate').value !== date) return;
     const total = $('fieldBatchTotal').value;
-    $('fieldBatchProgress').textContent = '已完成 ' + data.batch_count + (total ? ' / ' + total : '') + ' 台';
+    $('fieldBatchCount').textContent = data.batch_count + (total ? '/' + total : '');
+    $('fieldRepairCount').textContent = data.rows.length;
     if (!showLinks) return;
     if (auto && selectedJobMode !== 'repair') return;
     const list = $('fieldReportDownloads');
@@ -3141,8 +3150,13 @@
     }
   });
   function autoLoadChillerReports() {
-    if (!selectedJobMode || !chosenOrder()) return;
-    loadChillerReports(selectedJobMode === 'repair', true, true).catch(() => {});
+    if (!chosenOrder()) return;
+    loadChillerReports(false, true, true).catch(() => {});
+  }
+  function collapseReportFiles() {
+    $('fieldReportDownloads').hidden = true;
+    $('fieldReportList').setAttribute('aria-expanded', 'false');
+    $('fieldReportList').textContent = '展开文件';
   }
   $('fieldJobMode').addEventListener('click', event => {
     const button = event.target.closest('button[data-job-mode]');
@@ -3152,6 +3166,7 @@
     const resume = addingAfterModeChoice === chosenOrder()?.id;
     addingAfterModeChoice = null;
     $('fieldReportDownloads').replaceChildren();
+    collapseReportFiles();
     updateJobMode();
     autoLoadChillerReports();
     if (resume) $('nextDevice').click();
@@ -3165,11 +3180,18 @@
   $('fieldReportDate').addEventListener('input', () => {
     $('fieldReportDateText').textContent = $('fieldReportDate').value;
     $('fieldReportDownloads').replaceChildren();
+    $('fieldBatchCount').textContent = '';
+    $('fieldRepairCount').textContent = '';
+    collapseReportFiles();
     autoLoadChillerReports();
   });
   $('fieldReportList').addEventListener('click', async () => {
     const button = $('fieldReportList');
     const list = $('fieldReportDownloads');
+    if (!list.hidden) { collapseReportFiles(); return; }
+    list.hidden = false;
+    button.setAttribute('aria-expanded', 'true');
+    button.textContent = '收起文件';
     const orderId = chosenOrder()?.id;
     const date = syncReportDate();
     button.disabled = true;
