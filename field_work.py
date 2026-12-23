@@ -21,7 +21,7 @@ from werkzeug.utils import secure_filename
 from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
 from image_processing import compress_image, create_thumbnail
 from photo_capture_date import resolve_capture_date
-from invoice_tool.service_reports.chiller_workbook import build_chiller_workbook
+from invoice_tool.service_reports.chiller_workbook import build_chiller_workbook, chiller_report_filename
 from invoice_tool.service_reports.field_capture import (
     earliest_watermark, fields_for_watermark, position_token, read_container_image, shifted_watermark,
     should_server_watermark, stamp_group_watermark, validate_container_llm, validate_position_llm,
@@ -1975,8 +1975,12 @@ def register_field_routes(app, api):
                         photo['note'],
                     ) if value),
                 } for photo in evidence]
-                stem = secure_filename(row['equipment_number'] or row['position_number']) or 'device'
-                name = f'{day}-{stem}-{row["id"][:8]}.xlsx'
+                name = chiller_report_filename(row, details, order)
+                original_name = name
+                suffix = 2
+                while name in archive.NameToInfo:
+                    name = f'{original_name[:-5]}_{suffix}.xlsx'
+                    suffix += 1
                 workbook = build_chiller_workbook(row, details, order, photos, template_path=template_path)
                 if requested:
                     return send_file(workbook, as_attachment=True, download_name=name,
