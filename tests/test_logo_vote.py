@@ -20,8 +20,8 @@ class VoteStoreTest(unittest.TestCase):
     def test_seed_is_idempotent_and_initial_limit(self):
         self.store.initialize()
         a=self.store.overview('a')
-        self.assertEqual(len(a['designs']),26)
-        self.assertEqual([d['filename'] for d in a['designs'] if d['id']>=23],[f'design-{i}.webp' for i in range(23,27)])
+        self.assertEqual(len(a['designs']),41)
+        self.assertEqual([d['filename'] for d in a['designs'] if 23<=d['id']<=26],[f'design-{i}.webp' for i in range(23,27)])
         self.assertEqual([d['name'] for d in a['designs'] if d['filename']=='current-company-logo.webp'],['公司现用 Logo'])
         self.assertEqual(a['round']['max_choices'],5)
         self.assertEqual(a['votes'],0)
@@ -61,7 +61,7 @@ class VoteStoreTest(unittest.TestCase):
         pending=self.store.admin_data()['uploads'][0]
         self.assertIsNone(self.store.image(pending['id']))
         self.store.moderate('design',pending['id'],'approved')
-        self.assertEqual(len(self.store.overview('a')['designs']),27)
+        self.assertEqual(len(self.store.overview('a')['designs']),42)
         self.store.add_comment('u',pending['id'],'Uploader','Nice')
         self.assertEqual(self.store.overview('a')['comments'],[])
         comment=self.store.admin_data()['comments'][0]
@@ -119,7 +119,7 @@ class VoteStoreTest(unittest.TestCase):
         upgraded.initialize()
         upgraded.initialize()
         data=upgraded.overview('a')
-        self.assertEqual(len(data['designs']),27)
+        self.assertEqual(len(data['designs']),42)
         new=[d for d in data['designs'] if d['filename'] in {f'design-{i}.webp' for i in range(23,27)}]
         self.assertEqual([d['id'] for d in new],[24,25,26,27])
         self.assertEqual(data['chosen'],[1,22])
@@ -128,6 +128,36 @@ class VoteStoreTest(unittest.TestCase):
         self.assertEqual(upgraded.overview('b')['chosen'],[23])
         upgraded.save_vote('a',1,[24,25,26,27],'Alice')
         self.assertEqual(upgraded.overview('a')['chosen'],[24,25,26,27])
+
+    def test_add_folder_candidates_without_reset(self):
+        old_seed=Path(self.temp.name)/'v688.json'
+        old_seed.write_text(json.dumps([d for d in json.loads(self.store.seed_file.read_text()) if d['id']<=26]),encoding='utf-8')
+        path=Path(self.temp.name)/'current.sqlite3'
+        old=Store(path,old_seed)
+        old.initialize()
+        old.save_vote('a',1,[17,22,26],'Alice')
+        old.upload('u','Existing upload','User',b'webp')
+        old.moderate('design',old.admin_data()['uploads'][0]['id'],'approved')
+        old.save_vote('b',1,[27],'Bob')
+        old.add_comment('a',22,'Alice','Keep this')
+        old.moderate('comment',old.admin_data()['comments'][0]['id'],'approved')
+        upgraded=Store(path)
+        upgraded.initialize()
+        upgraded.initialize()
+        data=upgraded.overview('a')
+        self.assertEqual(len(data['designs']),42)
+        new=[d for d in data['designs'] if d['filename'] in {f'design-{i}.jpg' for i in range(27,42)}]
+        self.assertEqual([d['id'] for d in new],list(range(28,43)))
+        self.assertEqual(data['chosen'],[17,22,26])
+        self.assertEqual(data['votes'],4)
+        self.assertEqual(len(data['comments']),1)
+        self.assertEqual(upgraded.overview('b')['chosen'],[27])
+        upgraded.save_vote('a',1,[28,42],'Alice')
+        self.assertEqual(upgraded.overview('a')['chosen'],[28,42])
+        upgraded.set_state(1,'closed')
+        upgraded.next_round(1,'Final',1,1,[])
+        upgraded.initialize()
+        self.assertEqual(len(upgraded.overview('a')['designs']),1)
 
     def test_upgrade_preserves_closed_round(self):
         old_seed=Path(self.temp.name)/'old.json'
@@ -139,7 +169,7 @@ class VoteStoreTest(unittest.TestCase):
         upgraded=Store(path)
         upgraded.initialize()
         self.assertEqual(len(upgraded.overview('a')['designs']),21)
-        self.assertEqual(len(upgraded.admin_data()['approved']),26)
+        self.assertEqual(len(upgraded.admin_data()['approved']),41)
 
     def test_pause_and_validations(self):
         for choices in ([1,1],[99],['1'],[True]):

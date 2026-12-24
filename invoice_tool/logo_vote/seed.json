@@ -154,5 +154,95 @@
     "name": "双叶动感 P",
     "name_en": "Dynamic double-leaf P",
     "filename": "design-26.webp"
+  },
+  {
+    "id": 27,
+    "name": "图文组合标",
+    "name_en": "Symbol and wordmark",
+    "filename": "design-27.jpg"
+  },
+  {
+    "id": 28,
+    "name": "字标绿叶弧线",
+    "name_en": "Leaf arc wordmark",
+    "filename": "design-28.jpg"
+  },
+  {
+    "id": 29,
+    "name": "圆形徽章",
+    "name_en": "Circular energy emblem",
+    "filename": "design-29.jpg"
+  },
+  {
+    "id": 30,
+    "name": "电池共形 P",
+    "name_en": "Battery-integrated P",
+    "filename": "design-30.jpg"
+  },
+  {
+    "id": 31,
+    "name": "无限循环能量环",
+    "name_en": "Infinite energy loop",
+    "filename": "design-31.jpg"
+  },
+  {
+    "id": 32,
+    "name": "双 P 字母标",
+    "name_en": "Double-P monogram",
+    "filename": "design-32.jpg"
+  },
+  {
+    "id": 33,
+    "name": "光伏方块",
+    "name_en": "Solar panel square",
+    "filename": "design-33.jpg"
+  },
+  {
+    "id": 34,
+    "name": "服务盾徽",
+    "name_en": "Service shield",
+    "filename": "design-34.jpg"
+  },
+  {
+    "id": 35,
+    "name": "作业人员标",
+    "name_en": "Field technician mark",
+    "filename": "design-35.jpg"
+  },
+  {
+    "id": 36,
+    "name": "工具服务环",
+    "name_en": "Tool service ring",
+    "filename": "design-36.jpg"
+  },
+  {
+    "id": 37,
+    "name": "上门点位标",
+    "name_en": "Field service location pin",
+    "filename": "design-37.jpg"
+  },
+  {
+    "id": 38,
+    "name": "机柜闪电",
+    "name_en": "Cabinet lightning",
+    "filename": "design-38.jpg"
+  },
+  {
+    "id": 39,
+    "name": "连接节点",
+    "name_en": "Connected nodes",
+    "filename": "design-39.jpg"
+  },
+  {
+    "id": 40,
+    "name": "双场景徽记",
+    "name_en": "Dual-scene emblem",
+    "filename": "design-40.jpg"
+  },
+  {
+    "id": 41,
+    "name": "机柜阵列服务环",
+    "name_en": "Cabinet array service loop",
+    "filename": "design-41.jpg"
   }
 ]
