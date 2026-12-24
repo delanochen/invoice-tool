@@ -1955,10 +1955,12 @@ def register_field_routes(app, api):
                 manufacturer['warranty_years'] if manufacturer else None, completed_date,
             )
             row = connection.execute(
-                """update field_repairs set work_content = ?, fault_handling = ?, result = ?, completed_date = ?, service_report_data = ?
+                """update field_repairs set work_content = ?, fault_handling = ?, result = ?, completed_date = ?, service_report_data = ?,
+                   fault = case when ? = '' then fault else ? end
                    where id = ? and order_id = ? and completed_date is null returning id""",
                 (work, handling, value('result', REPAIR_RESULT_TEXT_LIMIT), completed_date,
-                 json.dumps(report, ensure_ascii=False) if mode else '', repair_id, order_id),
+                 json.dumps(report, ensure_ascii=False) if mode else '', value('fault', FAULT_TEXT_LIMIT),
+                 value('fault', FAULT_TEXT_LIMIT), repair_id, order_id),
             ).fetchone()
             if not row:
                 return jsonify(error='维修记录不存在或已完成。'), 409
@@ -2074,11 +2076,20 @@ def register_field_routes(app, api):
             raise RuntimeError('维修报告模板尚未配置，请联系管理员。')
         if progress:
             progress(8)
-        report_texts = [
-            {'fault': row['fault'], 'analysis': details.get('analysis'),
-             'steps': details.get('steps'), 'result': row['result']}
-            for row, details in repairs
-        ]
+        evidence_groups = []
+        report_texts = []
+        for row, details in repairs:
+            evidence = connection.execute(
+                'select * from field_photos where order_id = ? and equipment_session = ? order by captured_at, id',
+                (order_id, row['id']),
+            ).fetchall()
+            evidence_groups.append(evidence)
+            fault = str(row['fault'] or '').strip() or str(details.get('fault') or '').strip()
+            if not fault:
+                notes = dict.fromkeys(str(photo['fault_note'] or '').strip() for photo in evidence)
+                fault = '\n'.join(note for note in notes if note)
+            report_texts.append({'fault': fault, 'analysis': details.get('analysis'),
+                                 'steps': details.get('steps'), 'result': row['result']})
         if translate_to_english:
             try:
                 translated_texts = translate_chiller_report_texts(
@@ -2103,10 +2114,7 @@ def register_field_routes(app, api):
         manufacturer_warranty_info = (manufacturer['warranty_info'] or '').strip() if manufacturer else ''
         report_items = []
         for report_index, (row, details) in enumerate(repairs):
-            evidence = connection.execute(
-                'select * from field_photos where order_id = ? and equipment_session = ? order by captured_at, id',
-                (order_id, row['id']),
-            ).fetchall()
+            evidence = evidence_groups[report_index]
             photos = [{
                 'path': photo_file(photo), 'technician': photo['technician_name'],
                 'caption': ' · '.join(value for value in (
@@ -2127,6 +2135,7 @@ def register_field_routes(app, api):
         workbook = build_combined_chiller_workbook(
             report_items, order, template_path=template_path, manufacturer_name=manufacturer_name,
             manufacturer_warranty_info=manufacturer_warranty_info,
+            missing_fault_label='Fault not recorded' if translate_to_english else '未填写故障现象',
             progress_callback=(lambda done, total: progress(80 + int(16 * done / max(1, total)))) if progress else None,
         )
         if requested:

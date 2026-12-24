@@ -70,7 +70,10 @@ def fit_report_cells(sheet, styles, values):
     defaults = sheet.find(q(MAIN, "sheetFormatPr"))
     default_height = float(defaults.get("defaultRowHeight", 15)) if defaults is not None else 15
     xfs = styles.find(q(MAIN, "cellXfs"))
+    fonts = styles.find(q(MAIN, "fonts"))
     wrapped_styles = {}
+    heights = {}
+    unmerged = {}
     for ref, value in values.items():
         if not isinstance(value, str) or not value or ref not in cells:
             continue
@@ -92,15 +95,30 @@ def fit_report_cells(sheet, styles, values):
         c1, r1, c2, r2 = merged.get(ref, (*coordinates(ref), *coordinates(ref)))
         # Excel cannot reliably autofit merged cells. Estimate display width using
         # double width for Chinese characters and preserve explicit soft breaks.
-        width = max(4, sum(widths.get(col, 8.43) for col in range(c1, c2 + 1)) - 3)
+        font = fonts[int(xfs[style].get("fontId", "0"))] if fonts is not None else None
+        size_node = font.find(q(MAIN, "sz")) if font is not None else None
+        font_size = float(size_node.get("val", 11)) if size_node is not None else 11
+        width = max(4, (sum(widths.get(col, 8.43) for col in range(c1, c2 + 1)) - 3) * min(1, 11 / font_size) * 0.85)
         def display_width(line):
             return sum(2 if unicodedata.east_asian_width(ch) in ("W", "F") else 1 for ch in line)
         lines = sum(max(1, math.ceil(display_width(line) / width)) for line in value.split("\n"))
-        required = 16 * lines + 5
+        required = math.ceil(max(20, font_size * 1.5) * lines + 8)
+        heights[(r1, r2)] = max(heights.get((r1, r2), 0), required)
+        if ref not in merged:
+            unmerged.setdefault((r1, r2), []).append(ref)
+
+    def shift_ref(ref, boundary, count, extend=False):
+        col, row = coordinates(ref)
+        letters = re.match(r"[A-Z]+", ref).group()
+        return f"{letters}{row + count if row > boundary or extend else row}"
+
+    # Work upwards so insertions below a cell do not change its coordinates.
+    # Excel limits a row to 409 points, so long merged cells need extra rows.
+    for (r1, r2), required in sorted(heights.items(), reverse=True):
         span = [rows[r] for r in range(r1, r2 + 1) if r in rows]
         current = sum(float(row.get("ht", default_height)) for row in span)
         remaining = max(0, required - current)
-        for row in reversed(span):
+        for row in span:
             if not remaining:
                 break
             height = float(row.get("ht", default_height))
@@ -108,6 +126,40 @@ def fit_report_cells(sheet, styles, values):
             row.set("ht", str(height + extra))
             row.set("customHeight", "1")
             remaining -= extra
+        if not remaining:
+            continue
+        count = math.ceil(remaining / 409)
+        for row in reversed(data.findall(q(MAIN, "row"))):
+            number = int(row.get("r"))
+            if number <= r2:
+                continue
+            row.set("r", str(number + count))
+            for cell in row.findall(q(MAIN, "c")):
+                cell.set("r", shift_ref(cell.get("r"), r2, count))
+        anchor = rows.get(r2)
+        if anchor is None:
+            anchor = etree.Element(q(MAIN, "row"), r=str(r2))
+            following = next((row for row in data.findall(q(MAIN, "row")) if int(row.get("r")) > r2), None)
+            if following is None:
+                data.append(anchor)
+            else:
+                following.addprevious(anchor)
+        for index in range(count):
+            height = min(409, remaining)
+            new_row = etree.Element(q(MAIN, "row"), r=str(r2 + index + 1), ht=str(height), customHeight="1")
+            anchor.addnext(new_row)
+            anchor = new_row
+            remaining -= height
+        if merges is not None:
+            for item in merges:
+                first, last = item.get("ref").split(":")
+                _, first_row = coordinates(first)
+                _, last_row = coordinates(last)
+                item.set("ref", shift_ref(first, r2, count) + ":" + shift_ref(last, r2, count, extend=first_row <= r2 <= last_row))
+            for ref in unmerged.get((r1, r2), []):
+                etree.SubElement(merges, q(MAIN, "mergeCell"), ref=f"{ref}:{shift_ref(ref, r2, count, extend=True)}")
+            merges.set("count", str(len(merges)))
+        rows = {int(row.get("r")): row for row in data.findall(q(MAIN, "row"))}
     xfs.set("count", str(len(xfs)))
 
 
@@ -283,7 +335,7 @@ def build_chiller_workbook(repair, details, order, photos, *, template_path, man
     )
 
 
-def build_combined_chiller_workbook(reports, order, *, template_path, manufacturer_name="", manufacturer_warranty_info="", progress_callback=None):
+def build_combined_chiller_workbook(reports, order, *, template_path, manufacturer_name="", manufacturer_warranty_info="", missing_fault_label="Fault not recorded", progress_callback=None):
     if not reports:
         raise ValueError("At least one repair report is required")
     output = BytesIO()
@@ -311,7 +363,7 @@ def build_combined_chiller_workbook(reports, order, *, template_path, manufactur
             model = str(item_details.get("product_model") or "15Kw").strip()
             if model and model not in product_models:
                 product_models.append(model)
-            fault = str(item_repair["fault"] or item_details.get("fault") or "").strip().replace("\n", " ")
+            fault = " ".join(str(item_repair["fault"] or item_details.get("fault") or "").split()).strip() or missing_fault_label
             analysis = str(item_details.get("analysis") or "").strip().replace("\n", " ")
             result = " ".join(str(item_repair["result"] or "").splitlines()).strip()
             if fault:
@@ -358,13 +410,19 @@ def build_combined_chiller_workbook(reports, order, *, template_path, manufactur
             "B10": "\n".join(product_models) or "15Kw", "D10": "\n".join(faults), "H10": "\n".join(analyses),
             "B11": "\n\n".join(all_steps), "B12": "\n".join(results), "F16": warranty_summary,
         }
+        if sum(len(group["photos"]) for group in photo_groups) > 4:
+            values["A19"] = "见下方"
         cells = {cell.get("r"): cell for cell in sheet.iter(q(MAIN, "c"))}
+        if "A19" in values and "A19" not in cells:
+            row19 = sheet.find(f".//{q(MAIN, 'row')}[@r='19']")
+            cells["A19"] = etree.Element(q(MAIN, "c"), r="A19")
+            row19.insert(0, cells["A19"])
         for ref, value in values.items():
             set_cell(cells[ref], value)
-        fit_report_cells(sheet, styles, values)
         for address in ("A25", "D25", "G25"):
             set_cell(cells[address], None)
         fill_parts(sheet, workbook, parts)
+        fit_report_cells(sheet, styles, values)
         placements, _ = add_photo_section(sheet, workbook, photo_groups)
         add_photos(package, sheet, drawing, relationships, placements, progress_callback)
         replacements = dict(zip((SHEET, WORKBOOK, DRAWING, DRAWING_RELS), (sheet, workbook, drawing, relationships)))

@@ -3717,7 +3717,7 @@
         showActionGuide('fieldCloseGuide', '维修记录已暂存。请先完成照片上传，再结案。', {error:true});
         return;
       }
-      await repairRequest(order, {id:repair.id, action:'complete', fault_handling:handling, work_content:handling, result, service_report:details});
+      await repairRequest(order, {id:repair.id, action:'complete', fault:fields.fault, fault_handling:handling, work_content:handling, result, service_report:details});
       localStorage.removeItem(repairDraftKey(repair));
       showRepair(null);
       batch = null;
