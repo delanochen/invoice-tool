@@ -43,6 +43,26 @@ def set_cell(cell, value):
         text.text = "".join(char for char in str(value) if ord(char) >= 32 or char in "\n\t\r")
 
 
+def align_report_left(sheet, styles):
+    """Use left alignment throughout without changing other cell formatting."""
+    xfs = styles.find(q(MAIN, "cellXfs"))
+    left_styles = {}
+    for cell in sheet.iter(q(MAIN, "c")):
+        style = int(cell.get("s", "0"))
+        if style not in left_styles:
+            xf = deepcopy(xfs[style])
+            alignment = xf.find(q(MAIN, "alignment"))
+            if alignment is None:
+                alignment = etree.Element(q(MAIN, "alignment"))
+                xf.insert(0, alignment)
+            alignment.set("horizontal", "left")
+            xf.set("applyAlignment", "1")
+            left_styles[style] = len(xfs)
+            xfs.append(xf)
+        cell.set("s", str(left_styles[style]))
+    xfs.set("count", str(len(xfs)))
+
+
 def fit_report_cells(sheet, styles, values):
     """Wrap report values inside their cells and grow rows for merged cells too."""
     def coordinates(ref):
@@ -477,6 +497,7 @@ def build_combined_chiller_workbook(reports, order, *, template_path, manufactur
         fit_report_cells(sheet, styles, values)
         placements, _ = add_photo_section(sheet, workbook, photo_groups)
         add_photos(package, sheet, drawing, relationships, placements, progress_callback)
+        align_report_left(sheet, styles)
         replacements = dict(zip((SHEET, WORKBOOK, DRAWING, DRAWING_RELS), (sheet, workbook, drawing, relationships)))
         replacements[STYLES] = styles
         shared_path = "xl/sharedStrings.xml"
