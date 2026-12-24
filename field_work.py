@@ -2096,10 +2096,11 @@ def register_field_routes(app, api):
         if progress:
             progress(42)
         manufacturer = connection.execute(
-            """select m.name_en, m.name from service_orders s
+            """select m.name_en, m.name, m.warranty_info from service_orders s
                left join manufacturers m on m.id = s.manufacturer_id where s.id = ?""", (order_id,),
         ).fetchone()
         manufacturer_name = ((manufacturer['name_en'] or '').strip() or (manufacturer['name'] or '').strip()) if manufacturer else ''
+        manufacturer_warranty_info = (manufacturer['warranty_info'] or '').strip() if manufacturer else ''
         report_items = []
         for report_index, (row, details) in enumerate(repairs):
             evidence = connection.execute(
@@ -2125,6 +2126,7 @@ def register_field_routes(app, api):
                 progress(45 + int(35 * (report_index + 1) / max(1, len(repairs))))
         workbook = build_combined_chiller_workbook(
             report_items, order, template_path=template_path, manufacturer_name=manufacturer_name,
+            manufacturer_warranty_info=manufacturer_warranty_info,
             progress_callback=(lambda done, total: progress(80 + int(16 * done / max(1, total)))) if progress else None,
         )
         if requested:

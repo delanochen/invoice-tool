@@ -3,6 +3,8 @@ from copy import deepcopy
 from datetime import date as calendar_date
 from io import BytesIO
 import re
+import math
+import unicodedata
 from zipfile import ZIP_DEFLATED, ZipFile
 
 from lxml import etree
@@ -19,6 +21,7 @@ DRAW = "http://schemas.openxmlformats.org/drawingml/2006/main"
 REL = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
 PKG = "http://schemas.openxmlformats.org/package/2006/relationships"
 XML = "http://www.w3.org/XML/1998/namespace"
+STYLES = "xl/styles.xml"
 
 
 def q(namespace, name):
@@ -38,6 +41,72 @@ def set_cell(cell, value):
         text = etree.SubElement(etree.SubElement(cell, q(MAIN, "is")), q(MAIN, "t"))
         text.set(q(XML, "space"), "preserve")
         text.text = "".join(char for char in str(value) if ord(char) >= 32 or char in "\n\t\r")
+
+
+def fit_report_cells(sheet, styles, values):
+    """Wrap report values inside their cells and grow rows for merged cells too."""
+    def coordinates(ref):
+        match = re.fullmatch(r"([A-Z]+)(\d+)", ref)
+        column = 0
+        for char in match.group(1):
+            column = column * 26 + ord(char) - 64
+        return column, int(match.group(2))
+
+    widths = {}
+    columns = sheet.find(q(MAIN, "cols"))
+    if columns is not None:
+        for col in columns:
+            for index in range(int(col.get("min")), int(col.get("max")) + 1):
+                widths[index] = float(col.get("width", 8.43))
+    merged = {}
+    merges = sheet.find(q(MAIN, "mergeCells"))
+    if merges is not None:
+        for item in merges:
+            first, last = item.get("ref").split(":")
+            merged[first] = (*coordinates(first), *coordinates(last))
+    data = sheet.find(q(MAIN, "sheetData"))
+    rows = {int(row.get("r")): row for row in data.findall(q(MAIN, "row"))}
+    cells = {cell.get("r"): cell for cell in sheet.iter(q(MAIN, "c"))}
+    defaults = sheet.find(q(MAIN, "sheetFormatPr"))
+    default_height = float(defaults.get("defaultRowHeight", 15)) if defaults is not None else 15
+    xfs = styles.find(q(MAIN, "cellXfs"))
+    wrapped_styles = {}
+    for ref, value in values.items():
+        if not isinstance(value, str) or not value or ref not in cells:
+            continue
+        cell = cells[ref]
+        style = int(cell.get("s", "0"))
+        if style not in wrapped_styles:
+            xf = deepcopy(xfs[style])
+            alignment = xf.find(q(MAIN, "alignment"))
+            if alignment is None:
+                alignment = etree.Element(q(MAIN, "alignment"))
+                xf.insert(0, alignment)
+            alignment.set("wrapText", "1")
+            xf.set("applyAlignment", "1")
+            wrapped_styles[style] = len(xfs)
+            xfs.append(xf)
+        cell.set("s", str(wrapped_styles[style]))
+        c1, r1, c2, r2 = merged.get(ref, (*coordinates(ref), *coordinates(ref)))
+        # Excel cannot reliably autofit merged cells. Estimate display width using
+        # double width for Chinese characters and preserve explicit soft breaks.
+        width = max(4, sum(widths.get(col, 8.43) for col in range(c1, c2 + 1)) - 3)
+        def display_width(line):
+            return sum(2 if unicodedata.east_asian_width(ch) in ("W", "F") else 1 for ch in line)
+        lines = sum(max(1, math.ceil(display_width(line) / width)) for line in value.split("\n"))
+        required = 16 * lines + 5
+        span = [rows[r] for r in range(r1, r2 + 1) if r in rows]
+        current = sum(float(row.get("ht", default_height)) for row in span)
+        remaining = max(0, required - current)
+        for row in reversed(span):
+            if not remaining:
+                break
+            height = float(row.get("ht", default_height))
+            extra = min(remaining, max(0, 409 - height))
+            row.set("ht", str(height + extra))
+            row.set("customHeight", "1")
+            remaining -= extra
+    xfs.set("count", str(len(xfs)))
 
 
 def fill_parts(sheet, workbook, parts):
@@ -205,14 +274,14 @@ def add_photos(package, sheet, drawing, relationships, placements, progress_call
             progress_callback(index + 1, len(placements))
 
 
-def build_chiller_workbook(repair, details, order, photos, *, template_path, manufacturer_name=""):
+def build_chiller_workbook(repair, details, order, photos, *, template_path, manufacturer_name="", manufacturer_warranty_info=""):
     return build_combined_chiller_workbook(
         [{"repair": repair, "details": details, "photos": photos}], order,
-        template_path=template_path, manufacturer_name=manufacturer_name,
+        template_path=template_path, manufacturer_name=manufacturer_name, manufacturer_warranty_info=manufacturer_warranty_info,
     )
 
 
-def build_combined_chiller_workbook(reports, order, *, template_path, manufacturer_name="", progress_callback=None):
+def build_combined_chiller_workbook(reports, order, *, template_path, manufacturer_name="", manufacturer_warranty_info="", progress_callback=None):
     if not reports:
         raise ValueError("At least one repair report is required")
     output = BytesIO()
@@ -220,11 +289,11 @@ def build_combined_chiller_workbook(reports, order, *, template_path, manufactur
         sheet, workbook, drawing, relationships = (
             etree.fromstring(template.read(part)) for part in (SHEET, WORKBOOK, DRAWING, DRAWING_RELS)
         )
+        styles = etree.fromstring(template.read(STYLES))
         repair = reports[0]["repair"]
         details = reports[0]["details"]
-        equipment_numbers = []
+        positions = []
         product_models = []
-        nameplate_models = []
         faults = []
         analyses = []
         all_steps = []
@@ -236,15 +305,10 @@ def build_combined_chiller_workbook(reports, order, *, template_path, manufactur
         for report in reports:
             item_repair, item_details = report["repair"], report["details"]
             position = str(item_repair["position_number"] or "位置号未填写").strip()
-            equipment_number = str(item_repair["equipment_number"] or "").strip()
-            if equipment_number:
-                equipment_numbers.append(equipment_number)
+            positions.append(position)
             model = str(item_details.get("product_model") or "15Kw").strip()
             if model and model not in product_models:
                 product_models.append(model)
-            nameplate_model = str(item_repair["equipment_model"] or "").strip()
-            if nameplate_model:
-                nameplate_models.append(f"{position}: {nameplate_model}")
             fault = str(item_repair["fault"] or item_details.get("fault") or "").strip().replace("\n", " ")
             analysis = str(item_details.get("analysis") or "").strip().replace("\n", " ")
             result = str(item_repair["result"] or "").strip().replace("\n", " ")
@@ -278,24 +342,26 @@ def build_combined_chiller_workbook(reports, order, *, template_path, manufactur
             "B2": f"{order['order_number']} - {site} - {date}",
             "C4": date, "F4": ", ".join(dict.fromkeys(technicians)) or repair["owner_name"],
             "C5": "Sanhe Tongfei Refrigeration Co., Ltd.",
-            "C6": ", ".join(product_models) or "15Kw",
-            "G6": "\n".join(equipment_numbers), "C7": order["site_address"],
+            "C6": "\n".join(positions),
+            "G6": manufacturer_warranty_info or "", "C7": order["site_address"],
             "E8": next((item["details"].get("start") for item in reports if item["details"].get("start")), ""),
             "H8": next((item["details"].get("stop") for item in reversed(reports) if item["details"].get("stop")), ""),
             # Problem Description comes from the repair record's explicit fault field.
             # Fall back to the report payload for legacy/alternate callers.
-            "B10": "\n".join(nameplate_models), "D10": "\n".join(faults), "H10": "\n".join(analyses),
+            "B10": "\n".join(product_models) or "15Kw", "D10": "\n".join(faults), "H10": "\n".join(analyses),
             "B11": "\n\n".join(all_steps), "B12": "\n".join(results), "F16": "\n".join(warranties),
         }
         cells = {cell.get("r"): cell for cell in sheet.iter(q(MAIN, "c"))}
         for ref, value in values.items():
             set_cell(cells[ref], value)
+        fit_report_cells(sheet, styles, values)
         for address in ("A25", "D25", "G25"):
             set_cell(cells[address], None)
         fill_parts(sheet, workbook, parts)
         placements, _ = add_photo_section(sheet, workbook, photo_groups)
         add_photos(package, sheet, drawing, relationships, placements, progress_callback)
         replacements = dict(zip((SHEET, WORKBOOK, DRAWING, DRAWING_RELS), (sheet, workbook, drawing, relationships)))
+        replacements[STYLES] = styles
         shared_path = "xl/sharedStrings.xml"
         shared = etree.fromstring(template.read(shared_path))
         used = {int(cell.findtext(q(MAIN, "v"))) for cell in sheet.iter(q(MAIN, "c")) if cell.get("t") == "s"}
