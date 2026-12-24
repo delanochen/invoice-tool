@@ -2067,23 +2067,32 @@ def register_field_routes(app, api):
         return send_file(workbook, as_attachment=True, download_name=name,
                          mimetype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
 
-    def make_chiller_report(connection, order, repairs, *, requested=False, progress=None):
+    def make_chiller_report(connection, order, repairs, *, requested=False, progress=None, translate_to_english=True):
         order_id = order['id']
         template_path = Path(api['DATA_DIR']) / 'report-templates' / 'chiller_service_report.xlsx'
         if not template_path.is_file() or not os.access(template_path, os.R_OK):
             raise RuntimeError('维修报告模板尚未配置，请联系管理员。')
         if progress:
             progress(8)
-        try:
-            translated_texts = translate_chiller_report_texts([
-                {'fault': row['fault'], 'analysis': details.get('analysis'),
-                 'steps': details.get('steps'), 'result': row['result']}
-                for row, details in repairs
-            ], call_chat=api['call_deepseek_chat'], settings=api['deepseek_assistant_settings'],
-                progress_callback=(lambda completed, total: progress(8 + int(34 * completed / max(1, total)))) if progress else None)
-        except Exception as error:
-            app.logger.warning('Chiller repair report translation failed', exc_info=True)
-            raise RuntimeError(chiller_translation_export_error(error)) from error
+        report_texts = [
+            {'fault': row['fault'], 'analysis': details.get('analysis'),
+             'steps': details.get('steps'), 'result': row['result']}
+            for row, details in repairs
+        ]
+        if translate_to_english:
+            try:
+                translated_texts = translate_chiller_report_texts(
+                    report_texts, call_chat=api['call_deepseek_chat'], settings=api['deepseek_assistant_settings'],
+                    progress_callback=(lambda completed, total: progress(8 + int(34 * completed / max(1, total)))) if progress else None,
+                )
+            except Exception as error:
+                app.logger.warning('Chiller repair report translation failed', exc_info=True)
+                raise RuntimeError(chiller_translation_export_error(error)) from error
+        else:
+            translated_texts = [
+                {field: str(values.get(field) or '').strip() for field in ('fault', 'analysis', 'steps', 'result')}
+                for values in report_texts
+            ]
         if progress:
             progress(42)
         manufacturer = connection.execute(
@@ -2136,6 +2145,7 @@ def register_field_routes(app, api):
             day = datetime.strptime(str(payload.get('date') or ''), '%Y-%m-%d').date().isoformat()
         except ValueError:
             return jsonify(error='请选择报告日期。'), 422
+        translate_to_english = str(payload.get('language') or 'english').lower() != 'original'
         connection = api['db']()
         rows = connection.execute(
             """select r.id from field_repairs r where r.order_id = ? and r.completed_date = ?
@@ -2174,7 +2184,9 @@ def register_field_routes(app, api):
                         conn.execute('update batch_export_jobs set progress=? where id=?', (int(value), job_id))
                         conn.commit()
 
-                    workbook, filename = make_chiller_report(conn, order, repairs, progress=update_progress)
+                    workbook, filename = make_chiller_report(
+                        conn, order, repairs, progress=update_progress, translate_to_english=translate_to_english,
+                    )
                     root = Path(api['DATA_DIR']) / 'batch-exports'
                     root.mkdir(parents=True, exist_ok=True)
                     stored = root / f'{job_id}.xlsx'

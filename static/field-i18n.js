@@ -139,6 +139,9 @@
   };
   const extraFieldEn = {
   "下载合并维修日报 Excel": "Download combined repair report Excel",
+  "导出语言": "Export language",
+  "原语言": "Original language",
+  "AI 翻译成英文": "Translate to English with AI",
   "生成并下载合并维修日报 Excel": "Generate and download combined repair report Excel",
   "正在创建下载任务…": "Creating download job…",
   "正在生成合并 Excel…": "Generating combined Excel…",

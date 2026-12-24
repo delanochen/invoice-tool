@@ -3148,6 +3148,17 @@
       list.append(item);
     }
     if (data.rows.length) {
+      const controls = document.createElement('div');
+      controls.className = 'field-report-export-controls';
+      const language = document.createElement('select');
+      language.className = 'field-report-language';
+      language.setAttribute('aria-label', fieldText('导出语言'));
+      [['original', '原语言'], ['english', 'AI 翻译成英文']].forEach(([value, label]) => {
+        const option = document.createElement('option');
+        option.value = value;
+        option.textContent = fieldText(label);
+        language.append(option);
+      });
       const button = document.createElement('button');
       button.type = 'button';
       button.className = 'field-report-export';
@@ -3155,11 +3166,12 @@
       button.addEventListener('click', async () => {
         if (button.disabled) return;
         button.disabled = true;
+        language.disabled = true;
         button.textContent = fieldText('正在创建下载任务…');
         try {
           const started = await requestAPI('/api/field/orders/' + order.id + '/chiller-reports/export-jobs', {
             method: 'POST', headers: {'Content-Type':'application/json', 'X-Field-Token':profile.csrf},
-            body: JSON.stringify({date}),
+            body: JSON.stringify({date, language: language.value}),
           });
           const task = await started.json().catch(() => ({}));
           if (!started.ok) throw new Error(task.error || '无法创建下载任务，请稍后重试。');
@@ -3182,11 +3194,13 @@
           }
         } catch (error) {
           button.disabled = false;
+          language.disabled = false;
           button.textContent = fieldText('生成并下载合并维修日报 Excel') + ' · ' + data.rows.length;
           window.alert(fieldText(error.message || '维修日报生成失败，请稍后重试。'));
         }
       });
-      list.append(button);
+      controls.append(language, button);
+      list.append(controls);
     } else list.textContent = '所选日期暂无可导出的维修报告。';
   }
   let pendingDeleteRepair = null;
