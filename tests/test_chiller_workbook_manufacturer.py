@@ -47,8 +47,15 @@ class ChillerWorkbookManufacturerTest(unittest.TestCase):
                 package.writestr("xl/drawings/_rels/drawing1.xml.rels", b'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"/>')
                 package.writestr("xl/sharedStrings.xml", etree.tostring(etree.Element(q(MAIN, "sst"), nsmap={None: MAIN}), xml_declaration=True, encoding="UTF-8"))
 
-            repair = {"completed_date": "2026-12-24", "equipment_model": "Model", "equipment_number": "EQ-1",
-                      "fault": "Fault", "result": "OK", "owner_name": "Tech", "position_number": "P1"}
+            class DatabaseRow:
+                def __init__(self, values):
+                    self.values = values
+
+                def __getitem__(self, key):
+                    return self.values[key]
+
+            repair = DatabaseRow({"completed_date": "2026-12-24", "equipment_model": "Model", "equipment_number": "EQ-1",
+                                  "fault": "Fault", "result": "OK", "owner_name": "Tech", "position_number": "P1"})
             result = build_chiller_workbook(repair, {"steps": "", "parts": ""},
                                             {"order_number": "WO-1", "site_address": "Site", "client_name": "Site"},
                                             [], template_path=template, manufacturer_name="CATL")
