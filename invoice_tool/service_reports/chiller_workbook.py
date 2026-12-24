@@ -70,10 +70,31 @@ def fit_report_cells(sheet, styles, values):
     defaults = sheet.find(q(MAIN, "sheetFormatPr"))
     default_height = float(defaults.get("defaultRowHeight", 15)) if defaults is not None else 15
     xfs = styles.find(q(MAIN, "cellXfs"))
+    borders = styles.find(q(MAIN, "borders"))
+    border_styles = {}
+
+    def border_style(style, remove_top=False, remove_bottom=False):
+        if borders is None or not (remove_top or remove_bottom):
+            return style
+        key = (style, remove_top, remove_bottom)
+        if key not in border_styles:
+            xf = deepcopy(xfs[style])
+            border = deepcopy(borders[int(xf.get("borderId", "0"))])
+            for side, remove in (("top", remove_top), ("bottom", remove_bottom)):
+                edge = border.find(q(MAIN, side))
+                if remove and edge is not None:
+                    edge.attrib.clear()
+                    for child in list(edge):
+                        edge.remove(child)
+            xf.set("borderId", str(len(borders)))
+            xf.set("applyBorder", "1")
+            borders.append(border)
+            border_styles[key] = len(xfs)
+            xfs.append(xf)
+        return border_styles[key]
     fonts = styles.find(q(MAIN, "fonts"))
     wrapped_styles = {}
     heights = {}
-    unmerged = {}
     for ref, value in values.items():
         if not isinstance(value, str) or not value or ref not in cells:
             continue
@@ -104,8 +125,6 @@ def fit_report_cells(sheet, styles, values):
         lines = sum(max(1, math.ceil(display_width(line) / width)) for line in value.split("\n"))
         required = math.ceil(max(20, font_size * 1.5) * lines + 8)
         heights[(r1, r2)] = max(heights.get((r1, r2), 0), required)
-        if ref not in merged:
-            unmerged.setdefault((r1, r2), []).append(ref)
 
     def shift_ref(ref, boundary, count, extend=False):
         col, row = coordinates(ref)
@@ -144,23 +163,56 @@ def fit_report_cells(sheet, styles, values):
                 data.append(anchor)
             else:
                 following.addprevious(anchor)
+        source_row = anchor
+        added_rows = []
         for index in range(count):
             height = min(409, remaining)
             new_row = etree.Element(q(MAIN, "row"), r=str(r2 + index + 1), ht=str(height), customHeight="1")
             anchor.addnext(new_row)
             anchor = new_row
+            added_rows.append(new_row)
             remaining -= height
+        covered_columns = set()
+        merge_sources = {}
         if merges is not None:
             for item in merges:
                 first, last = item.get("ref").split(":")
-                _, first_row = coordinates(first)
-                _, last_row = coordinates(last)
+                first_col, first_row = coordinates(first)
+                last_col, last_row = coordinates(last)
+                if first_row <= r2 <= last_row:
+                    covered_columns.update(range(first_col, last_col + 1))
+                    for column in range(first_col, last_col + 1):
+                        merge_sources[column] = cells.get(first)
                 item.set("ref", shift_ref(first, r2, count) + ":" + shift_ref(last, r2, count, extend=first_row <= r2 <= last_row))
-            for ref in unmerged.get((r1, r2), []):
-                etree.SubElement(merges, q(MAIN, "mergeCell"), ref=f"{ref}:{shift_ref(ref, r2, count, extend=True)}")
+            # Extend every column at this boundary, including the labels and
+            # empty formatted cells to the left of the long text.
+            source_cells = {coordinates(cell.get("r"))[0]: cell for cell in source_row.findall(q(MAIN, "c"))}
+            for column in range(1, 9):
+                if column not in source_cells:
+                    ref = f"{chr(64 + column)}{r2}"
+                    template_cell = merge_sources.get(column)
+                    cell = etree.Element(q(MAIN, "c"), r=ref)
+                    if template_cell is not None and template_cell.get("s") is not None:
+                        cell.set("s", template_cell.get("s"))
+                    source_row.append(cell)
+                    source_cells[column] = cell
+            for column in range(1, 9):
+                cell = source_cells[column]
+                ref = cell.get("r")
+                if column not in covered_columns:
+                    etree.SubElement(merges, q(MAIN, "mergeCell"), ref=f"{ref}:{shift_ref(ref, r2, count, extend=True)}")
+                original_style = int(cell.get("s", "0"))
+                cell.set("s", str(border_style(original_style, remove_bottom=True)))
+                for index, new_row in enumerate(added_rows):
+                    new_cell = etree.SubElement(new_row, q(MAIN, "c"), r=shift_ref(ref, r2, index + 1, extend=True))
+                    new_cell.set("s", str(border_style(original_style, remove_top=True, remove_bottom=index < count - 1)))
+            for cell in sorted(source_row.findall(q(MAIN, "c")), key=lambda item: coordinates(item.get("r"))[0]):
+                source_row.append(cell)
             merges.set("count", str(len(merges)))
         rows = {int(row.get("r")): row for row in data.findall(q(MAIN, "row"))}
     xfs.set("count", str(len(xfs)))
+    if borders is not None:
+        borders.set("count", str(len(borders)))
 
 
 def fill_parts(sheet, workbook, parts):
