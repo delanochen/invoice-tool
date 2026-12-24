@@ -8,7 +8,7 @@ import unicodedata
 from zipfile import ZIP_DEFLATED, ZipFile
 
 from lxml import etree
-from PIL import Image, ImageOps
+from PIL import Image, ImageDraw, ImageFont, ImageOps
 
 
 SHEET = "xl/worksheets/sheet1.xml"
@@ -287,6 +287,42 @@ def chiller_combined_report_filename(repair, manufacturer_name, order):
     return f"{manufacturer}_{date}_{site}_维修日报.xlsx"
 
 
+def arrange_photo_box(sheet, photo_cell, photo_groups):
+    """Fit up to eight photos in the template box, or reserve a short pointer."""
+    photos = [(group.get("position_number") or "位置号未填写", photo)
+              for group in photo_groups for photo in (group.get("photos") or [])]
+    ref = photo_cell.get("r")
+    first_row = int(re.search(r"\d+$", ref).group())
+    last_row = first_row
+    merges = sheet.find(q(MAIN, "mergeCells"))
+    if merges is not None:
+        for merge in merges:
+            start, end = merge.get("ref").split(":")
+            if start == ref:
+                last_row = int(re.search(r"\d+$", end).group())
+                break
+    inline = 0 < len(photos) <= 8
+    height = math.ceil(len(photos) / 4) * 150 if inline else 24
+    data = sheet.find(q(MAIN, "sheetData"))
+    rows = {int(row.get("r")): row for row in data.findall(q(MAIN, "row"))}
+    for number in range(first_row, last_row + 1):
+        row = rows.get(number)
+        if row is None:
+            row = etree.Element(q(MAIN, "row"), r=str(number))
+            following = next((item for item in data.findall(q(MAIN, "row")) if int(item.get("r")) > number), None)
+            if following is None:
+                data.append(row)
+            else:
+                following.addprevious(row)
+        row.set("ht", str(height - (last_row - first_row) if number == first_row else 1))
+        row.set("customHeight", "1")
+    set_cell(photo_cell, "见下方" if len(photos) > 8 else "")
+    if not inline:
+        return []
+    return [{"photo": photo, "position": position, "row": first_row, "column": (index % 4) * 2,
+             "offset_points": (index // 4) * 150} for index, (position, photo) in enumerate(photos)]
+
+
 def add_photo_section(sheet, workbook, photo_groups):
     sheet_data = sheet.find(q(MAIN, "sheetData"))
     last_row = max((int(row.get("r")) for row in sheet_data.findall(q(MAIN, "row"))), default=26)
@@ -364,6 +400,22 @@ def add_photos(package, sheet, drawing, relationships, placements, progress_call
         with Image.open(photo["path"]) as source:
             image = ImageOps.exif_transpose(source).convert("RGB")
             image.thumbnail((1200, 1200))
+            if placement.get("position"):
+                # Keep the equipment identity visible when several groups share the box.
+                label = str(placement["position"])
+                font_size = max(10, min(48, image.width // 14))
+                font = ImageFont.load_default(size=font_size)
+                while font_size > 8 and font.getlength(label) > image.width - 8:
+                    font_size -= 1
+                    font = ImageFont.load_default(size=font_size)
+                captioned = Image.new("RGB", (image.width, image.height + font_size * 2), "white")
+                captioned.paste(image, (0, 0))
+                draw = ImageDraw.Draw(captioned)
+                try:
+                    draw.text((4, image.height + 2), label, font=font, fill="black")
+                except UnicodeEncodeError:
+                    draw.text((4, image.height + 2), label.encode("ascii", "replace").decode(), font=font, fill="black")
+                image = captioned
             factor = min(max_width / image.width, available_height / image.height)
             width, height = max(1, int(image.width * factor)), max(1, int(image.height * factor))
             name = f"repair-{index + 1}.png"
@@ -372,7 +424,7 @@ def add_photos(package, sheet, drawing, relationships, placements, progress_call
             package.writestr(f"xl/media/{name}", stream.getvalue())
         marker = etree.Element(q(XDR, "from"))
         col_offset = padding + max(0, (max_width - width) // 2)
-        row_offset = padding + max(0, (available_height - height) // 2)
+        row_offset = int(placement.get("offset_points", 0) * 12700) + padding + max(0, (available_height - height) // 2)
         for key, value in (("col", column), ("colOff", col_offset),
                            ("row", int(placement["row"]) - 1), ("rowOff", row_offset)):
             etree.SubElement(marker, q(XDR, key)).text = str(value)
@@ -384,7 +436,7 @@ def add_photos(package, sheet, drawing, relationships, placements, progress_call
         identity = picture.find(f"./{q(XDR, 'nvPicPr')}/{q(XDR, 'cNvPr')}")
         identity.set("id", str(index + 1))
         identity.set("name", f"Repair photo {index + 1}")
-        identity.set("descr", photo.get("caption") or "")
+        identity.set("descr", " · ".join(str(value) for value in (placement.get("position"), photo.get("caption")) if value))
         for child in list(identity):
             identity.remove(child)
         rel_id = f"rId{index + 1}"
@@ -482,11 +534,17 @@ def build_combined_chiller_workbook(reports, order, *, template_path, manufactur
             "B10": "\n".join(product_models) or "15Kw", "D10": "\n".join(faults), "H10": "\n".join(analyses),
             "B11": "\n\n".join(all_steps), "B12": "\n".join(results), "F16": warranty_summary,
         }
-        if sum(len(group["photos"]) for group in photo_groups) > 4:
-            values["A19"] = "见下方"
         cells = {cell.get("r"): cell for cell in sheet.iter(q(MAIN, "c"))}
-        if "A19" in values and "A19" not in cells:
+        if "A19" not in cells:
             row19 = sheet.find(f".//{q(MAIN, 'row')}[@r='19']")
+            if row19 is None:
+                data = sheet.find(q(MAIN, "sheetData"))
+                row19 = etree.Element(q(MAIN, "row"), r="19")
+                following = next((row for row in data.findall(q(MAIN, "row")) if int(row.get("r")) > 19), None)
+                if following is None:
+                    data.append(row19)
+                else:
+                    following.addprevious(row19)
             cells["A19"] = etree.Element(q(MAIN, "c"), r="A19")
             row19.insert(0, cells["A19"])
         for ref, value in values.items():
@@ -495,7 +553,9 @@ def build_combined_chiller_workbook(reports, order, *, template_path, manufactur
             set_cell(cells[address], None)
         fill_parts(sheet, workbook, parts)
         fit_report_cells(sheet, styles, values)
-        placements, _ = add_photo_section(sheet, workbook, photo_groups)
+        placements = arrange_photo_box(sheet, cells["A19"], photo_groups)
+        if sum(len(group["photos"]) for group in photo_groups) > 8:
+            placements, _ = add_photo_section(sheet, workbook, photo_groups)
         add_photos(package, sheet, drawing, relationships, placements, progress_callback)
         align_report_left(sheet, styles)
         replacements = dict(zip((SHEET, WORKBOOK, DRAWING, DRAWING_RELS), (sheet, workbook, drawing, relationships)))
