@@ -174,7 +174,9 @@ def build_chiller_workbook(repair, details, order, photos, *, template_path):
             "C5": details.get("supplier"), "C6": details.get("product_info") or repair["equipment_model"],
             "G6": repair["equipment_number"], "C7": order["site_address"],
             "E8": details.get("start"), "H8": details.get("stop"),
-            "B10": repair["equipment_model"], "D10": repair["fault"], "H10": details.get("analysis"),
+            # Problem Description comes from the repair record's explicit fault field.
+            # Fall back to the report payload for legacy/alternate callers.
+            "B10": repair["equipment_model"], "D10": repair.get("fault") or details.get("fault"), "H10": details.get("analysis"),
             "B11": "\n".join(f"{number}. {step}" for number, step in enumerate(filter(None, steps), 1)),
             "B12": repair["result"], "F16": warranty,
         }
