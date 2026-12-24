@@ -2079,7 +2079,8 @@ def register_field_routes(app, api):
                 {'fault': row['fault'], 'analysis': details.get('analysis'),
                  'steps': details.get('steps'), 'result': row['result']}
                 for row, details in repairs
-            ], call_chat=api['call_deepseek_chat'], settings=api['deepseek_assistant_settings'])
+            ], call_chat=api['call_deepseek_chat'], settings=api['deepseek_assistant_settings'],
+                progress_callback=(lambda completed, total: progress(8 + int(34 * completed / max(1, total)))) if progress else None)
         except Exception as error:
             app.logger.warning('Chiller repair report translation failed', exc_info=True)
             raise RuntimeError(chiller_translation_export_error(error)) from error
