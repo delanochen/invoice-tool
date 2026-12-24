@@ -41,7 +41,7 @@ def register_batch_export_routes(app, *, db, data_dir, login_required,
     def create_batch_export(export_type):
         if is_external_manager() or is_external_employee():
             abort(403)
-        if export_type not in EXPORT_LABELS:
+        if export_type not in EXPORT_LABELS or export_type == "chiller_reports":
             abort(404)
         ensure_export_job_schema(db)
         wants_json = request.accept_mimetypes.best == "application/json"
@@ -140,7 +140,7 @@ def register_batch_export_routes(app, *, db, data_dir, login_required,
 
         ensure_export_job_schema(db)
         conn = db()
-        root = Path(data_dir) / "batch-exports"
+        root = (Path(data_dir) / "batch-exports").resolve()
         removed = 0
         for job_id in job_ids:
             if not re.fullmatch(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}", job_id):
@@ -150,8 +150,14 @@ def register_batch_export_routes(app, *, db, data_dir, login_required,
             ).fetchone()
             if job is None or not can_clean_export(job):
                 continue
+            stored_path = db().execute(
+                "select stored_path from batch_export_jobs where id = ?", (job_id,),
+            ).fetchone()["stored_path"]
             try:
-                (root / f"{job_id}.zip").unlink(missing_ok=True)
+                if stored_path:
+                    target = Path(stored_path).resolve()
+                    if target.is_relative_to(root):
+                        target.unlink(missing_ok=True)
             except OSError:
                 app.logger.exception("Could not clean batch export %s", job_id)
                 continue
@@ -162,7 +168,7 @@ def register_batch_export_routes(app, *, db, data_dir, login_required,
             removed += deleted.rowcount
         conn.commit()
         if removed:
-            flash(f"已清理 {removed} 条导出任务及对应的 ZIP。", "success")
+            flash(f"已清理 {removed} 条导出任务及对应文件。", "success")
         skipped = len(job_ids) - removed
         if skipped:
             flash(f"{skipped} 条选中的任务未能清理，请刷新后查看。", "error")
@@ -181,7 +187,10 @@ def register_batch_export_routes(app, *, db, data_dir, login_required,
             abort(403)
         if row["status"] != "completed" or not row["stored_path"] or not os.path.isfile(row["stored_path"]):
             abort(404)
-        return send_file(row["stored_path"], mimetype="application/zip", as_attachment=True, download_name=row["file_name"] or "batch-export.zip")
+        is_excel = str(row["export_type"]) == "chiller_reports"
+        mimetype = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" if is_excel else "application/zip"
+        fallback = "chiller-repair-report.xlsx" if is_excel else "batch-export.zip"
+        return send_file(row["stored_path"], mimetype=mimetype, as_attachment=True, download_name=row["file_name"] or fallback)
 
     app.add_url_rule("/service-orders/batch-export/<export_type>", endpoint="create_batch_export", view_func=create_batch_export, methods=["POST"])
     app.add_url_rule("/admin/export-jobs", endpoint="batch_export_jobs", view_func=batch_export_jobs, methods=["GET"])

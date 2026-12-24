@@ -135,7 +135,7 @@ def add_photo_section(sheet, workbook, photo_groups):
     return placements, last_row
 
 
-def add_photos(package, sheet, drawing, relationships, placements):
+def add_photos(package, sheet, drawing, relationships, placements, progress_callback=None):
     template_anchor = next(anchor for anchor in drawing if anchor.find(q(XDR, "pic")) is not None)
     picture_template = template_anchor.find(q(XDR, "pic"))
     for anchor in list(drawing):
@@ -201,6 +201,8 @@ def add_photos(package, sheet, drawing, relationships, placements):
         etree.SubElement(anchor, q(XDR, "ext"), cx=str(width), cy=str(height))
         anchor.append(picture)
         etree.SubElement(anchor, q(XDR, "clientData"))
+        if progress_callback:
+            progress_callback(index + 1, len(placements))
 
 
 def build_chiller_workbook(repair, details, order, photos, *, template_path, manufacturer_name=""):
@@ -210,7 +212,7 @@ def build_chiller_workbook(repair, details, order, photos, *, template_path, man
     )
 
 
-def build_combined_chiller_workbook(reports, order, *, template_path, manufacturer_name=""):
+def build_combined_chiller_workbook(reports, order, *, template_path, manufacturer_name="", progress_callback=None):
     if not reports:
         raise ValueError("At least one repair report is required")
     output = BytesIO()
@@ -292,7 +294,7 @@ def build_combined_chiller_workbook(reports, order, *, template_path, manufactur
             set_cell(cells[address], None)
         fill_parts(sheet, workbook, parts)
         placements, _ = add_photo_section(sheet, workbook, photo_groups)
-        add_photos(package, sheet, drawing, relationships, placements)
+        add_photos(package, sheet, drawing, relationships, placements, progress_callback)
         replacements = dict(zip((SHEET, WORKBOOK, DRAWING, DRAWING_RELS), (sheet, workbook, drawing, relationships)))
         shared_path = "xl/sharedStrings.xml"
         shared = etree.fromstring(template.read(shared_path))

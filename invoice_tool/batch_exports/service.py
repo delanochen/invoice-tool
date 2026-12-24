@@ -25,6 +25,7 @@ EXPORT_LABELS = {
     "mileage_proofs": "批导里程",
     "settlements": "工单结算",
     "invoices": "发票",
+    "chiller_reports": "设备维修日报",
 }
 
 

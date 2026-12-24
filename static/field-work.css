@@ -725,6 +725,7 @@ body[data-panel="camera"] .repair-watermark .repair-link {
 #fieldReportDownloads .field-report-row { display:flex; align-items:center; justify-content:space-between; gap:8px; }
 #fieldReportDownloads .field-report-row a { flex:1; min-width:0; padding-block:6px; overflow-wrap:anywhere; }
 #fieldReportDownloads .field-report-row-name { flex:1; min-width:0; overflow-wrap:anywhere; }
+#fieldReportDownloads .field-report-export { margin-top:8px; max-width:100%; white-space:normal; }
 #fieldReportDownloads .field-report-delete { box-sizing:border-box; flex:none; height:36px; min-height:36px; margin:0; padding:0 10px; border:1px solid #e6c2b8; border-radius:8px; background:#fff; color:#a33624; font-size:13px; font-weight:650; white-space:nowrap; }
 .draft-item-actions { display:flex; flex-wrap:wrap; gap:6px; }
 .draft-item-actions .danger { color:#a33624; border-color:#efb4aa; background:#fff0ec; }

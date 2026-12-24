@@ -139,6 +139,14 @@
   };
   const extraFieldEn = {
   "下载合并维修日报 Excel": "Download combined repair report Excel",
+  "生成并下载合并维修日报 Excel": "Generate and download combined repair report Excel",
+  "正在创建下载任务…": "Creating download job…",
+  "正在生成合并 Excel…": "Generating combined Excel…",
+  "维修日报已生成，点击下载 Excel": "Repair report ready. Tap to download Excel",
+  "无法创建下载任务，请稍后重试。": "Could not create the download job. Try again later.",
+  "读取下载进度失败。": "Could not read download progress.",
+  "维修日报生成失败。": "Repair report generation failed.",
+  "维修日报生成失败，请稍后重试。": "Repair report generation failed. Try again later.",
   "HEIC 解码器加载失败": "HEIC decoder failed to load",
   "HEIC 解码器加载失败，请检查网络": "HEIC decoder failed to load. Check your network",
   "· ${fieldText('维修人员')} ${row.owner_name}": "· ${fieldText('Technician')} ${row.owner_name}",

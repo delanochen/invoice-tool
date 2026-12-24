@@ -3148,10 +3148,45 @@
       list.append(item);
     }
     if (data.rows.length) {
-      const link = document.createElement('a');
-      link.href = url + '&combined=1';
-      link.textContent = '下载合并维修日报 Excel · ' + data.rows.length;
-      list.append(link);
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'field-report-export';
+      button.textContent = fieldText('生成并下载合并维修日报 Excel') + ' · ' + data.rows.length;
+      button.addEventListener('click', async () => {
+        if (button.disabled) return;
+        button.disabled = true;
+        button.textContent = fieldText('正在创建下载任务…');
+        try {
+          const started = await requestAPI('/api/field/orders/' + order.id + '/chiller-reports/export-jobs', {
+            method: 'POST', headers: {'Content-Type':'application/json', 'X-Field-Token':profile.csrf},
+            body: JSON.stringify({date}),
+          });
+          const task = await started.json().catch(() => ({}));
+          if (!started.ok) throw new Error(task.error || '无法创建下载任务，请稍后重试。');
+          button.textContent = fieldText('正在生成合并 Excel…') + ' 0%';
+          while (true) {
+            await new Promise(resolve => window.setTimeout(resolve, 1800));
+            const response = await requestAPI(task.status_url);
+            const state = await response.json().catch(() => ({}));
+            if (!response.ok) throw new Error(state.error || '读取下载进度失败。');
+            if (state.status === 'failed') throw new Error(state.error || '维修日报生成失败。');
+            if (state.status === 'completed') {
+              const link = document.createElement('a');
+              link.className = 'field-report-export';
+              link.href = task.download_url;
+              link.textContent = fieldText('维修日报已生成，点击下载 Excel');
+              button.replaceWith(link);
+              return;
+            }
+            button.textContent = fieldText('正在生成合并 Excel…') + ' ' + (state.progress || 0) + '%';
+          }
+        } catch (error) {
+          button.disabled = false;
+          button.textContent = fieldText('生成并下载合并维修日报 Excel') + ' · ' + data.rows.length;
+          window.alert(fieldText(error.message || '维修日报生成失败，请稍后重试。'));
+        }
+      });
+      list.append(button);
     } else list.textContent = '所选日期暂无可导出的维修报告。';
   }
   let pendingDeleteRepair = null;

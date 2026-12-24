@@ -7,7 +7,9 @@ import os
 import re
 import subprocess
 import tempfile
+import threading
 import zipfile
+import uuid
 from datetime import datetime, timedelta, timezone
 from functools import wraps
 from io import BytesIO
@@ -24,6 +26,7 @@ from photo_capture_date import resolve_capture_date
 from invoice_tool.service_reports.chiller_workbook import (
     build_combined_chiller_workbook, chiller_combined_report_filename, chiller_report_filename,
 )
+from invoice_tool.batch_exports.service import ensure_export_job_schema, utcnow_text
 from invoice_tool.service_reports.translation import chiller_translation_export_error, translate_chiller_report_texts
 from invoice_tool.service_reports.warranty import manufacturer_warranty_status
 from invoice_tool.service_reports.field_capture import (
@@ -2057,9 +2060,20 @@ def register_field_routes(app, api):
             repairs = [(row, details) for row, details in repairs if row['id'] == requested]
         if not repairs:
             abort(404)
+        try:
+            workbook, name = make_chiller_report(connection, order, repairs, requested=bool(requested))
+        except Exception as error:
+            return jsonify(error=str(error)), 503
+        return send_file(workbook, as_attachment=True, download_name=name,
+                         mimetype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+
+    def make_chiller_report(connection, order, repairs, *, requested=False, progress=None):
+        order_id = order['id']
         template_path = Path(api['DATA_DIR']) / 'report-templates' / 'chiller_service_report.xlsx'
         if not template_path.is_file() or not os.access(template_path, os.R_OK):
-            return jsonify(error='维修报告模板尚未配置，请联系管理员。'), 503
+            raise RuntimeError('维修报告模板尚未配置，请联系管理员。')
+        if progress:
+            progress(8)
         try:
             translated_texts = translate_chiller_report_texts([
                 {'fault': row['fault'], 'analysis': details.get('analysis'),
@@ -2068,7 +2082,9 @@ def register_field_routes(app, api):
             ], call_chat=api['call_deepseek_chat'], settings=api['deepseek_assistant_settings'])
         except Exception as error:
             app.logger.warning('Chiller repair report translation failed', exc_info=True)
-            return jsonify(error=chiller_translation_export_error(error)), 503
+            raise RuntimeError(chiller_translation_export_error(error)) from error
+        if progress:
+            progress(42)
         manufacturer = connection.execute(
             """select m.name_en, m.name from service_orders s
                left join manufacturers m on m.id = s.manufacturer_id where s.id = ?""", (order_id,),
@@ -2095,15 +2111,116 @@ def register_field_routes(app, api):
                 'details': details | {'analysis': translated['analysis'], 'steps': translated['steps']},
                 'photos': photos,
             })
+            if progress:
+                progress(45 + int(35 * (report_index + 1) / max(1, len(repairs))))
         workbook = build_combined_chiller_workbook(
             report_items, order, template_path=template_path, manufacturer_name=manufacturer_name,
+            progress_callback=(lambda done, total: progress(80 + int(16 * done / max(1, total)))) if progress else None,
         )
         if requested:
             name = chiller_report_filename(report_items[0]['repair'], manufacturer_name, order)
         else:
             name = chiller_combined_report_filename(report_items[0]['repair'], manufacturer_name, order)
-        return send_file(workbook, as_attachment=True, download_name=name,
-                         mimetype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+        if progress:
+            progress(95)
+        return workbook, name
+
+    @app.post('/api/field/orders/<int:order_id>/chiller-reports/export-jobs')
+    @access
+    def create_chiller_report_export_job(order_id):
+        order = dict(api['require_service_order'](order_id))
+        check_write()
+        payload = request.get_json(silent=True) or {}
+        try:
+            day = datetime.strptime(str(payload.get('date') or ''), '%Y-%m-%d').date().isoformat()
+        except ValueError:
+            return jsonify(error='请选择报告日期。'), 422
+        connection = api['db']()
+        rows = connection.execute(
+            """select r.id from field_repairs r where r.order_id = ? and r.completed_date = ?
+               and r.service_report_data <> '' and nullif(r.service_report_data, '')::jsonb ->> 'mode' = 'repair'
+               order by r.created_at, r.id""", (order_id, day),
+        ).fetchall()
+        if not rows:
+            return jsonify(error='所选日期暂无可导出的维修报告。'), 404
+        ensure_export_job_schema(api['db'])
+        job_id = str(uuid.uuid4())
+        connection.execute(
+            """insert into batch_export_jobs(id,user_id,export_type,order_ids,status,progress,created_at)
+               values(?,?,?,?,?,?,?)""",
+            (job_id, int(g.user['id']), 'chiller_reports', json.dumps({'order_id': order_id, 'date': day}),
+             'queued', 0, utcnow_text()),
+        )
+        connection.commit()
+
+        def worker():
+            with app.app_context():
+                conn = api['db']()
+                try:
+                    conn.execute("update batch_export_jobs set status='processing', progress=1, started_at=? where id=?",
+                                 (utcnow_text(), job_id)); conn.commit()
+                    repair_rows = conn.execute(
+                        """select r.*, users.name as owner_name from field_repairs r join users on users.id=r.user_id
+                           where r.order_id=? and r.completed_date=? and r.service_report_data<>''
+                             and nullif(r.service_report_data, '')::jsonb ->> 'mode'='repair'
+                           order by r.created_at, r.id""", (order_id, day),
+                    ).fetchall()
+                    repairs = [(row, json.loads(row['service_report_data'])) for row in repair_rows]
+                    if not repairs:
+                        raise RuntimeError('所选日期的维修报告已不存在。')
+
+                    def update_progress(value):
+                        conn.execute('update batch_export_jobs set progress=? where id=?', (int(value), job_id))
+                        conn.commit()
+
+                    workbook, filename = make_chiller_report(conn, order, repairs, progress=update_progress)
+                    root = Path(api['DATA_DIR']) / 'batch-exports'
+                    root.mkdir(parents=True, exist_ok=True)
+                    stored = root / f'{job_id}.xlsx'
+                    with stored.open('wb') as output:
+                        output.write(workbook.getvalue())
+                    conn.execute(
+                        """update batch_export_jobs set status='completed', progress=100, file_name=?,
+                           stored_path=?, completed_at=? where id=?""",
+                        (filename, str(stored), utcnow_text(), job_id),
+                    ); conn.commit()
+                except Exception as error:
+                    app.logger.exception('Chiller repair export job failed: %s', job_id)
+                    conn.execute("update batch_export_jobs set status='failed', error=?, completed_at=? where id=?",
+                                 (str(error)[:2000], utcnow_text(), job_id)); conn.commit()
+
+        threading.Thread(target=worker, daemon=True, name=f'chiller-report-export-{job_id[:8]}').start()
+        return jsonify(job_id=job_id, status_url=f'/api/field/chiller-report-export-jobs/{job_id}',
+                       download_url=f'/api/field/chiller-report-export-jobs/{job_id}/download'), 202
+
+    @app.get('/api/field/chiller-report-export-jobs/<job_id>')
+    @access
+    def chiller_report_export_job_status(job_id):
+        ensure_export_job_schema(api['db'])
+        row = api['db']().execute(
+            "select * from batch_export_jobs where id=? and export_type='chiller_reports'", (job_id,),
+        ).fetchone()
+        if not row:
+            abort(404)
+        if int(row['user_id']) != int(g.user['id']) and str(g.user['role']) != 'admin':
+            abort(403)
+        return jsonify(status=row['status'], progress=row['progress'], error=row['error'] or '')
+
+    @app.get('/api/field/chiller-report-export-jobs/<job_id>/download')
+    @access
+    def download_chiller_report_export_job(job_id):
+        ensure_export_job_schema(api['db'])
+        row = api['db']().execute(
+            "select * from batch_export_jobs where id=? and export_type='chiller_reports'", (job_id,),
+        ).fetchone()
+        if not row:
+            abort(404)
+        if int(row['user_id']) != int(g.user['id']) and str(g.user['role']) != 'admin':
+            abort(403)
+        if row['status'] != 'completed' or not row['stored_path'] or not os.path.isfile(row['stored_path']):
+            abort(404)
+        return send_file(row['stored_path'], mimetype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                         as_attachment=True, download_name=row['file_name'] or 'chiller-repair-report.xlsx')
 
     @app.get('/api/field/photos')
     @access

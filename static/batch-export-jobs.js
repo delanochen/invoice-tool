@@ -23,7 +23,7 @@
   rows.addEventListener("change", updateSelection);
   form.addEventListener("submit", (event) => {
     const count = choices().filter((option) => option.checked).length;
-    if (!count || !window.confirm('确定清理选中的 ' + count + ' 条导出任务及对应的 ZIP？清理后需重新导出才能下载。')) {
+    if (!count || !window.confirm('确定清理选中的 ' + count + ' 条导出任务及对应文件？清理后需重新导出才能下载。')) {
       event.preventDefault();
     }
   });

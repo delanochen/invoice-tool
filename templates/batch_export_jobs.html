@@ -5,7 +5,7 @@
 <form class="erp-app" id="batch-export-cleanup" method="post" action="{{ url_for('cleanup_batch_exports') }}">
   <input type="hidden" name="cleanup_token" value="{{ cleanup_token }}">
   <header class="erp-toolbar no-print">
-    <div class="erp-toolbar-title">批量导出任务<small>日报 / 工单结算 / 发票 ZIP 后台任务</small></div>
+    <div class="erp-toolbar-title">批量导出任务<small>日报 / 工单结算 / 发票 / 设备维修日报后台任务</small></div>
     <span class="erp-toolbar-spacer"></span>
     <div class="erp-toolbar-group">
       <button type="submit" class="erp-btn" id="batch-export-cleanup-submit" disabled>清理选中</button>
@@ -26,7 +26,7 @@
         <td>{{ export_labels.get(job.export_type, job.export_type) }}</td>
         <td>{% if job.status == 'completed' %}已完成{% elif job.status == 'failed' %}失败{% elif job.status == 'processing' %}处理中{% else %}排队中{% endif %}</td>
         <td>{{ job.progress or 0 }}%</td>
-        <td>{% if job.status == 'completed' %}<a class="erp-btn primary" href="{{ url_for('download_batch_export', job_id=job.id) }}">下载 ZIP</a>{% else %}—{% endif %}</td>
+        <td>{% if job.status == 'completed' %}<a class="erp-btn primary" href="{{ url_for('download_batch_export', job_id=job.id) }}">{% if job.export_type == 'chiller_reports' %}下载 Excel{% else %}下载 ZIP{% endif %}</a>{% else %}—{% endif %}</td>
         <td>{% if job.file_size is not none %}{{ job.file_size|filesizeformat }}{% else %}—{% endif %}</td>
         <td>{{ job.error or '' }}</td>
       </tr>
