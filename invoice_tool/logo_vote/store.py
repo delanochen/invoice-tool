@@ -63,12 +63,14 @@ class Store:
             now = int(time.time())
             designs = json.loads(self.seed_file.read_text(encoding='utf-8'))
             if db.execute('SELECT 1 FROM rounds LIMIT 1').fetchone():
-                # Add the baseline once without changing candidate IDs or historical votes.
-                baseline = next((d for d in designs if d['filename'] == 'current-company-logo.webp'), None)
-                if baseline and not db.execute('SELECT 1 FROM designs WHERE filename=?', (baseline['filename'],)).fetchone():
+                # Introduce newly released official designs once, keyed by stable filenames.
+                # Let SQLite allocate IDs so visitor uploads never collide. Never alter closed rounds.
+                active = db.execute("SELECT id FROM rounds WHERE state IN ('open','paused') ORDER BY id DESC LIMIT 1").fetchone()
+                for design in designs:
+                    if design['id'] < 22 or db.execute('SELECT 1 FROM designs WHERE filename=?', (design['filename'],)).fetchone():
+                        continue
                     new_id = db.execute('INSERT INTO designs(name,name_en,filename,created) VALUES(?,?,?,?)',
-                                        (baseline['name'],baseline['name_en'],baseline['filename'],now)).lastrowid
-                    active = db.execute("SELECT id FROM rounds WHERE state IN ('open','paused') ORDER BY id DESC LIMIT 1").fetchone()
+                                        (design['name'],design['name_en'],design['filename'],now)).lastrowid
                     if active:
                         db.execute('INSERT INTO round_designs VALUES(?,?)', (active[0],new_id))
                 return

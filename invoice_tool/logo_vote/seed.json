@@ -130,5 +130,29 @@
     "name": "公司现用 Logo",
     "name_en": "Current company logo",
     "filename": "current-company-logo.webp"
+  },
+  {
+    "id": 23,
+    "name": "六边形能源盾",
+    "name_en": "Hexagonal energy shield",
+    "filename": "design-23.webp"
+  },
+  {
+    "id": 24,
+    "name": "几何 P 闪电叶",
+    "name_en": "Geometric P lightning leaf",
+    "filename": "design-24.webp"
+  },
+  {
+    "id": 25,
+    "name": "流线绿能 P",
+    "name_en": "Flowing green energy P",
+    "filename": "design-25.webp"
+  },
+  {
+    "id": 26,
+    "name": "双叶动感 P",
+    "name_en": "Dynamic double-leaf P",
+    "filename": "design-26.webp"
   }
 ]
