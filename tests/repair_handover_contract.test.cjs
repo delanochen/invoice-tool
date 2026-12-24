@@ -72,6 +72,21 @@ test('repair closeout button stays short on mobile', () => {
   assert.doesNotMatch(script, /结案并生成报告/);
 });
 
+test('job counts render after fixed-width mode buttons', () => {
+  const template = fs.readFileSync(path.join(root, 'templates/field_work.html'), 'utf8');
+  assert.match(template, /<div class="field-job-option"><button[^>]*>批改任务<\/button><span id="fieldBatchCount"><\/span><\/div>/);
+  assert.match(template, /<div class="field-job-option"><button[^>]*>设备维修<\/button><span id="fieldRepairCount"><\/span><\/div>/);
+  assert.match(fs.readFileSync(path.join(root, 'static/field-work.css'), 'utf8'), /\.field-job-option > span/);
+});
+
+test('date and file controls share an aligned height and type buttons have visible gaps', () => {
+  const css = fs.readFileSync(path.join(root, 'static/field-work.css'), 'utf8');
+  assert.match(css, /\.field-report-date[^\n]*height:40px; min-height:40px/);
+  assert.match(css, /#fieldReportList[^\n]*height:40px/);
+  assert.match(css, /\.upload-type-seg\{[^\n]*gap:8px/);
+  assert.match(css, /\.upload-type-seg button\{[^\n]*background:#fff/);
+});
+
 test('after-repair capture defaults to the selected technician and drops the old owner', () => {
   assert.match(script, /repair\.is_mine === false/);
   assert.match(script, /\$\('technicianSelect'\)\.value === String\(repair\.user_id\)/);
