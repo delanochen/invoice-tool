@@ -189,10 +189,10 @@ def add_photo_section(sheet, workbook, photo_groups):
             add_row(last_row, 24, "No photos")
             continue
         for index, photo in enumerate(photos):
-            if index % 2 == 0:
+            if index % 4 == 0:
                 last_row += 1
                 add_row(last_row, 150)
-            placements.append({"photo": photo, "row": last_row, "column": (index % 2) * 4})
+            placements.append({"photo": photo, "row": last_row, "column": (index % 4) * 2})
 
     merges.set("count", str(len(merges)))
     dimension = sheet.find(q(MAIN, "dimension"))
@@ -214,7 +214,7 @@ def add_photos(package, sheet, drawing, relationships, placements, progress_call
     if not placements:
         return
 
-    # Put two photos on each dedicated worksheet row. The visible position
+    # Put four photos on each dedicated worksheet row. The visible position
     # header rows are inserted between equipment groups by add_photo_section.
     sheet_columns = sheet.find(q(MAIN, "cols"))
     widths = [8.43] * 8
@@ -225,11 +225,11 @@ def add_photos(package, sheet, drawing, relationships, placements, progress_call
         for index in range(max(0, minimum - 1), min(8, maximum)):
             widths[index] = width
     photo_columns = [int(width * 7) * 9525 for width in widths]
-    padding = 12 * 9525
+    padding = 6 * 9525
     for index, placement in enumerate(placements):
         photo = placement["photo"]
         column = placement["column"]
-        group_width = sum(photo_columns[column:column + 4])
+        group_width = sum(photo_columns[column:column + 2])
         max_width = group_width - 2 * padding
         available_height = 150 * 12700 - 2 * padding
         picture = deepcopy(picture_template)
