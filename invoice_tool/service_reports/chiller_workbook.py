@@ -171,7 +171,8 @@ def build_chiller_workbook(repair, details, order, photos, *, template_path):
         values = {
             "B2": f"{order['order_number']} - {site} - {date}",
             "C4": date, "F4": ", ".join(techs) or repair["owner_name"],
-            "C5": details.get("supplier"), "C6": details.get("product_info") or repair["equipment_model"],
+            "C5": details.get("supplier") or dict(order).get("manufacturer_name") or "",
+            "C6": details.get("product_info") or repair["equipment_model"],
             "G6": repair["equipment_number"], "C7": order["site_address"],
             "E8": details.get("start"), "H8": details.get("stop"),
             # Problem Description comes from the repair record's explicit fault field.

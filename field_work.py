@@ -1821,6 +1821,37 @@ def register_field_routes(app, api):
         repair_id = value('id', 64)
         if not re.fullmatch('[0-9a-f]{32}', repair_id):
             return jsonify(error='维修记录编号无效。'), 422
+        if data.get('action') == 'delete_pending':
+            if not api['has_action_permission']('service_reports', 'delete'):
+                abort(403)
+            row = connection.execute(
+                "select id, user_id, completed_date, position_number, equipment_number "
+                "from field_repairs where id = ? and order_id = ?",
+                (repair_id, order_id),
+            ).fetchone()
+            if not row or row['completed_date'] is not None:
+                return jsonify(error='只能删除仍在维修中的设备记录，请刷新列表。'), 409
+            photos = connection.execute(
+                'select id, relative_path from field_photos where order_id = ? and equipment_session = ?',
+                (order_id, repair_id),
+            ).fetchall()
+            connection.execute(
+                'delete from field_photos where order_id = ? and equipment_session = ?',
+                (order_id, repair_id),
+            )
+            connection.execute('delete from field_repairs where id = ? and order_id = ?', (repair_id, order_id))
+            api['log_action']('delete', 'field_repair', repair_id, '未结案维修记录',
+                              '删除维修中设备及关联照片：' + (row['position_number'] or row['equipment_number'] or repair_id[:8]))
+            connection.commit()
+            for photo in photos:
+                try:
+                    original = photo_file(photo)
+                    thumbnail = original.parent / 'thumbnails' / original.name
+                    original.unlink(missing_ok=True)
+                    thumbnail.unlink(missing_ok=True)
+                except (OSError, NotFound):
+                    app.logger.exception('Pending repair photo cleanup failed: %s', photo['id'])
+            return json_utf8({'ok': True, 'deleted': 1, 'photos': len(photos)})
         if data.get('action') == 'update_device':
             # The group confirm sheet can correct the device details after the repair row
             # was created, so the repair ledger row must follow the corrected values.
@@ -1854,7 +1885,7 @@ def register_field_routes(app, api):
                 return jsonify(error='作业方式无效。'), 422
             mode = details.get('mode')
             limits = {'analysis': 2000, 'steps': 4000, 'parts': 2000, 'warranty': 40,
-                      'supplier': 200, 'start': 20, 'stop': 20}
+                      'start': 20, 'stop': 20}
             report = {key: str(details.get(key) or '').strip()[:limit] for key, limit in limits.items()}
             if mode == 'repair':
                 evidence_times = connection.execute(

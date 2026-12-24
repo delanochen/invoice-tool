@@ -69,6 +69,7 @@
             <div class="repair-list-actions">
               <select id="pendingRepairs"><option value="">选择维修记录</option></select>
               <span id="emptyRepairList" class="muted" hidden>暂无维修中的设备</span>
+              <button id="deletePendingRepair" class="repair-outline" type="button" disabled>删除记录</button>
               <button id="nextDevice" class="primary" type="button">添加设备</button>
             </div>
           </div>
@@ -118,7 +119,6 @@
               <button id="fieldAddStep" type="button">＋记一步</button>
               <label>试机结果或无法复测的原因<textarea id="fieldReportResult" rows="2" maxlength="1000"></textarea></label>
               <label>备件（每行一项：名称 | 是否客户提供 | 数量）<textarea id="fieldReportParts" rows="2" maxlength="2000"></textarea></label>
-              <label>供应商<input id="fieldReportSupplier" maxlength="200"></label>
               <p class="muted">结案时自动按本设备第一张和最后一张照片的拍摄时间填写开始及结束时间。</p>
               <label>质保初判<select id="fieldReportWarranty"><option value="">请选择</option><option value="Within warranty">质保内</option><option value="Beyond warranty">质保外</option><option value="Pending confirmation">待确认</option></select></label>
             </section>
@@ -203,6 +203,7 @@
 <dialog id="watermarkTimeDialog"><form id="watermarkTimeForm"><h2>设定水印时间</h2><p class="muted">第二步：设置后本组照片的水印将使用您设置的时间（精确到分钟，系统会自动附加随机的秒数；上传完成后恢复系统时间）。</p><label>水印开始时间<input id="watermarkStart" type="datetime-local" step="60"></label><p id="timeStatus" class="muted"></p><div class="dialog-actions"><button id="cancelWatermarkTime" type="button">取消</button><button id="confirmWatermarkTime" class="primary" type="button">确认使用此时间</button></div></form></dialog>
 <dialog id="deleteAllDraftsDialog"><h2>确认删除全部待上传照片？</h2><p><span id="deleteAllDraftsCount"></span> <span>张照片将从当前账号的本机草稿中删除。</span></p><p>此操作无法撤销。不会删除手机相册或已上传到服务器的照片。</p><div class="dialog-actions"><button id="cancelDeleteAllDrafts" type="button">取消</button><button id="confirmDeleteAllDrafts" class="danger" type="button">确认全部删除</button></div></dialog>
 <dialog id="deleteRepairRecordDialog"><h2>确认删除这条维修报告？</h2><p>设备 <strong id="deleteRepairRecordLabel"></strong> 在 <span id="deleteRepairRecordDate"></span> 的维修报告将被删除，下载链接会立即消失。</p><p class="muted">仅撤销这条维修报告，已上传的照片和照片台账不受影响；操作会记入系统日志。</p><div class="dialog-actions"><button id="cancelDeleteRepairRecord" type="button">取消</button><button id="confirmDeleteRepairRecord" class="danger" type="button">确认删除</button></div></dialog>
+<dialog id="deletePendingRepairDialog"><h2>确认删除这条维修记录？</h2><p>设备 <strong id="deletePendingRepairLabel"></strong> 的未结案维修记录将被删除，关联的维修照片和照片台账也会一起删除。</p><p class="muted">操作会记入系统日志。</p><div class="dialog-actions"><button id="cancelDeletePendingRepair" type="button">取消</button><button id="confirmDeletePendingRepair" class="danger" type="button">确认删除</button></div></dialog>
 <dialog id="albumWatermarkChoice" aria-labelledby="albumWatermarkTitle">
   <h2 id="albumWatermarkTitle">相册照片是否添加水印？</h2>
   <div class="dialog-actions album-watermark-options">

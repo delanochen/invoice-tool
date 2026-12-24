@@ -35,6 +35,21 @@ test('the pending-repair picker marks repairs owned by another repairer', () => 
   assert.match(script, /fieldText\('维修人员'\)/);
 });
 
+test('pending repair deletion removes its record and linked photo rows only while still open', () => {
+  assert.match(backend, /if data\.get\('action'\) == 'delete_pending':/);
+  assert.match(backend, /row\['completed_date'\] is not None/);
+  assert.match(backend, /delete from field_photos where order_id = \? and equipment_session = \?/);
+  assert.match(backend, /delete from field_repairs where id = \? and order_id = \?/);
+  assert.match(fs.readFileSync(path.join(root, 'templates/field_work.html'), 'utf8'), /id="deletePendingRepair"/);
+  assert.match(script, /action:'delete_pending'/);
+  assert.match(script, /deletePendingRepairDialog/);
+});
+
+test('repair report supplier is no longer entered by hand', () => {
+  assert.doesNotMatch(script, /supplier:\s*'fieldReportSupplier'/);
+  assert.doesNotMatch(fs.readFileSync(path.join(root, 'templates/field_work.html'), 'utf8'), /fieldReportSupplier/);
+});
+
 test('after-repair capture defaults to the selected technician and drops the old owner', () => {
   assert.match(script, /repair\.is_mine === false/);
   assert.match(script, /\$\('technicianSelect'\)\.value === String\(repair\.user_id\)/);

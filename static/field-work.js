@@ -2961,7 +2961,7 @@
   $('cancelRequest').addEventListener('click', () => $('requestDialog').close());
   const serviceFields = {
     analysis: 'fieldReportAnalysis', parts: 'fieldReportParts',
-    warranty: 'fieldReportWarranty', supplier: 'fieldReportSupplier'
+    warranty: 'fieldReportWarranty'
   };
   function localDate() {
     const date = new Date();
@@ -3141,6 +3141,46 @@
     $('deleteRepairRecordDate').textContent = date;
     $('deleteRepairRecordDialog').showModal();
   }
+  let pendingDeleteOpenRepair = null;
+  $('deletePendingRepair').addEventListener('click', () => {
+    const repair = pendingRepairRows.find(row => row.id === $('pendingRepairs').value);
+    if (!repair || activeRepair?.id === repair.id || taking || processingFiles || syncing) return;
+    pendingDeleteOpenRepair = repair;
+    $('deletePendingRepairLabel').textContent = [repair.position_number, repair.equipment_number, repair.container_number].filter(Boolean).join(' · ') || repair.id.slice(0, 8);
+    $('deletePendingRepairDialog').showModal();
+  });
+  $('cancelDeletePendingRepair').addEventListener('click', () => $('deletePendingRepairDialog').close());
+  $('confirmDeletePendingRepair').addEventListener('click', async () => {
+    const repair = pendingDeleteOpenRepair, order = chosenOrder();
+    if (!repair || !order) return;
+    const button = $('confirmDeletePendingRepair');
+    button.disabled = true;
+    try {
+      const response = await requestAPI('/api/field/orders/' + order.id + '/repair-records', {
+        method:'POST', headers:{'Content-Type':'application/json', 'X-Field-Token':profile.csrf},
+        body:JSON.stringify({id:repair.id, action:'delete_pending'}),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || !result.ok) throw new Error(result.error || '删除失败，请刷新后重试。');
+      const drafts = (await queued()).filter(photo => photo.order_id === order.id && photo.equipment_session === repair.id);
+      if (drafts.length) await withDB(db => new Promise((resolve, reject) => {
+        const tx = db.transaction('photos', 'readwrite'), store = tx.objectStore('photos');
+        for (const photo of drafts) store.delete(photo.client_id);
+        tx.oncomplete = resolve; tx.onerror = () => reject(tx.error); tx.onabort = () => reject(tx.error || new Error('本机照片删除失败'));
+      }));
+      for (const photo of drafts) if (photo.preview_url) URL.revokeObjectURL(photo.preview_url);
+      localStorage.removeItem(repairDraftKey(repair));
+      $('deletePendingRepairDialog').close();
+      pendingDeleteOpenRepair = null;
+      notice('维修记录及关联照片已删除。');
+      await refreshPendingRepairs();
+      await renderQueue();
+    } catch (error) {
+      notice(error.message, true);
+    } finally {
+      button.disabled = false;
+    }
+  });
   $('cancelDeleteRepairRecord').addEventListener('click', () => $('deleteRepairRecordDialog').close());
   $('confirmDeleteRepairRecord').addEventListener('click', async () => {
     const token = pendingDeleteRepair;
@@ -3357,15 +3397,21 @@
       $('pendingRepairs').add(new Option(label + owner,row.id));
     }
     if (selected && pendingRepairRows.some(row => row.id === selected)) $('pendingRepairs').value = selected;
+    const selectedRepair = pendingRepairRows.find(row => row.id === $('pendingRepairs').value);
+    $('deletePendingRepair').disabled = !selectedRepair || activeRepair?.id === selectedRepair.id;
 
   }
   $('loadPendingRepairs').addEventListener('click', () => refreshPendingRepairs().catch(error=>notice(error.message,true)));
   $('pendingRepairs').addEventListener('change', () => {
+    const selectedRepair = pendingRepairRows.find(row => row.id === $('pendingRepairs').value);
+    $('deletePendingRepair').disabled = !selectedRepair || activeRepair?.id === selectedRepair.id;
     if (taking || processingFiles || captureContext || syncing) return;
     const repair = pendingRepairRows.find(row=>row.id === $('pendingRepairs').value);
     stopCamera();
     switchRepair(repair ? {...repair,order_id:chosenOrder().id} : null).then(switched => {
       if (!switched) $('pendingRepairs').value = activeRepair?.id || '';
+      const current = pendingRepairRows.find(row => row.id === $('pendingRepairs').value);
+      $('deletePendingRepair').disabled = !current || activeRepair?.id === current.id;
     });
   });
   async function saveRepair(initialSetup = false) {
