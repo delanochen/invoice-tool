@@ -1950,10 +1950,11 @@ def register_field_routes(app, api):
                    left join manufacturers on manufacturers.id = service_orders.manufacturer_id
                    where service_orders.id = ?""", (order_id,),
             ).fetchone()
-            report['warranty'] = manufacturer_warranty_status(
-                repair_equipment['equipment_number'] if repair_equipment else '',
-                manufacturer['warranty_years'] if manufacturer else None, completed_date,
-            )
+            if report['warranty'] not in {'Within warranty', 'Beyond warranty', 'Pending confirmation'}:
+                report['warranty'] = manufacturer_warranty_status(
+                    repair_equipment['equipment_number'] if repair_equipment else '',
+                    manufacturer['warranty_years'] if manufacturer else None, completed_date,
+                )
             row = connection.execute(
                 """update field_repairs set work_content = ?, fault_handling = ?, result = ?, completed_date = ?, service_report_data = ?,
                    fault = case when ? = '' then fault else ? end
