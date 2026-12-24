@@ -2031,6 +2031,14 @@ def register_field_routes(app, api):
         except ValueError:
             return jsonify(error='请选择报告日期。'), 422
         connection = api['db']()
+        if request.args.get('latest') == '1':
+            latest = connection.execute(
+                """select max(completed_date) as report_date from field_repairs
+                   where order_id = ? and completed_date is not null
+                   and nullif(service_report_data, '')::jsonb ->> 'mode' = 'repair'""", (order_id,),
+            ).fetchone()['report_date']
+            if latest:
+                day = str(latest)
         rows = connection.execute(
             """select r.*, users.name as owner_name from field_repairs r
                join users on users.id = r.user_id
@@ -2054,7 +2062,7 @@ def register_field_routes(app, api):
         if not requested and not combined:
             can_delete = api['has_action_permission']('service_reports', 'delete')
             signer = URLSafeTimedSerializer(app.secret_key, salt='delete-field-repair-record')
-            return jsonify(batch_count=count, rows=[
+            return jsonify(report_date=day, batch_count=count, rows=[
                 {'id': row['id'], 'label': row['position_number'] or ('位置号未填写 · ' + row['id'][:8]),
                  'delete_token': signer.dumps({'user': g.user['id'], 'repair': row['id']}) if can_delete else None}
                 for row, _ in repairs

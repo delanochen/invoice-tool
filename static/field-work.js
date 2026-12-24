@@ -1252,7 +1252,7 @@
       $('repairFault').value = '';
       resetDevice();
       refreshPendingRepairs().catch(() => {});
-      autoLoadChillerReports();
+      autoLoadChillerReports(true);
       setCaptureMode('camera');
       locationNote = '';
       lastWarning = 0;
@@ -3116,14 +3116,14 @@
     if (order) $('fieldBatchTotal').value = localStorage.getItem(jobStorageKey(order)) || '';
     $('completeRepair').textContent = mode === 'batch' ? '保存并下一台' : '结案';
   }
-  async function loadChillerReports(showLinks = true, silent = false, auto = false) {
+  async function loadChillerReports(showLinks = true, silent = false, auto = false, latest = false) {
     const order = chosenOrder();
     if (!order) {
       if (showLinks && !silent) $('fieldReportDownloads').textContent = '请先选择工单，再查看维修报告。';
       return;
     }
     const date = syncReportDate();
-    const url = '/api/field/orders/' + order.id + '/chiller-reports?date=' + encodeURIComponent(date);
+    const url = '/api/field/orders/' + order.id + '/chiller-reports?date=' + encodeURIComponent(date) + (latest ? '&latest=1' : '');
     const response = await requestAPI(url);
     const data = await response.json().catch(() => null);
     if (response.status === 401) throw new Error('登录已过期，请重新登录后查看。');
@@ -3132,6 +3132,10 @@
       throw new Error(data?.error || '无法读取所选日期的维修报告，请稍后重试。');
     }
     if (chosenOrder()?.id !== order.id || $('fieldReportDate').value !== date) return;
+    if (latest && data.report_date && data.report_date !== date) {
+      $('fieldReportDate').value = data.report_date;
+      syncReportDate();
+    }
     const total = $('fieldBatchTotal').value;
     $('fieldBatchCount').textContent = data.batch_count + (total ? '/' + total : '');
     $('fieldRepairCount').textContent = data.rows.length;
@@ -3304,9 +3308,9 @@
       button.disabled = false;
     }
   });
-  function autoLoadChillerReports() {
+  function autoLoadChillerReports(latest = false) {
     if (!chosenOrder()) return;
-    loadChillerReports(false, true, true).catch(() => {});
+    loadChillerReports(false, true, true, latest).catch(() => {});
   }
   function collapseReportFiles() {
     $('fieldReportDownloads').hidden = true;
@@ -3332,14 +3336,25 @@
     localStorage.setItem(jobStorageKey(order), $('fieldBatchTotal').value);
     loadChillerReports(false).catch(error => notice(error.message, true));
   });
-  $('fieldReportDate').addEventListener('input', () => {
+  $('fieldReportDateButton').addEventListener('click', () => {
+    const input = $('fieldReportDate');
+    try {
+      if (typeof input.showPicker === 'function') { input.showPicker(); return; }
+    } catch (_) { /* Expose the native input on browsers without picker support. */ }
+    input.parentElement.classList.add('date-fallback');
+    input.tabIndex = 0;
+    input.focus();
+  });
+  function changeReportDate() {
+    if (!$('fieldReportDate').value) return;
     $('fieldReportDateText').textContent = $('fieldReportDate').value;
     $('fieldReportDownloads').replaceChildren();
     $('fieldBatchCount').textContent = '';
     $('fieldRepairCount').textContent = '';
     collapseReportFiles();
     autoLoadChillerReports();
-  });
+  }
+  $('fieldReportDate').addEventListener('change', changeReportDate);
   $('fieldReportList').addEventListener('click', async () => {
     const button = $('fieldReportList');
     const list = $('fieldReportDownloads');

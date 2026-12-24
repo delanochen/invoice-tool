@@ -674,10 +674,12 @@ body[data-panel="ledger"] #ledgerList .photo-card{border:0;border-radius:0;backg
 html:not([lang^="zh"]) .field-job-switch button[aria-pressed=true]::after { display:none; }
 .field-job-switch button[aria-pressed=true]:disabled { opacity:1; }
 #fieldReportLinks:not([hidden]) { display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding-top:8px; border-top:1px solid #d8e5df; }
-#fieldReportLinks .field-report-date { position:relative; box-sizing:border-box; display:inline-flex; align-items:center; align-self:center; gap:7px; height:40px; min-height:40px; margin:0; padding:0 10px; border:1px solid #b9d4c9; border-radius:8px; background:#fff; color:#105642; font-size:13px; font-weight:650; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.field-report-date-control { position:relative; display:inline-flex; align-items:center; }
+#fieldReportLinks .field-report-date { position:relative; box-sizing:border-box; display:inline-flex; align-items:center; align-self:center; gap:7px; height:40px; min-height:40px; margin:0; padding:0 10px; border:1px solid #b9d4c9; border-radius:8px; background:#fff; color:#105642; font-size:13px; font-weight:650; font-variant-numeric:tabular-nums; white-space:nowrap; cursor:pointer; }
 .field-report-date svg { width:17px; height:17px; flex:none; }
 .field-report-date:focus-within { outline:2px solid #11634d; outline-offset:2px; }
-#fieldReportDate { position:absolute; inset:0; width:100%; height:100%; margin:0; opacity:0; cursor:pointer; }
+#fieldReportDate { position:absolute; width:1px; height:1px; margin:0; opacity:0; pointer-events:none; }
+.field-report-date-control.date-fallback #fieldReportDate { position:static; width:auto; height:40px; opacity:1; pointer-events:auto; }
 #fieldReportList { box-sizing:border-box; display:inline-flex; align-items:center; justify-content:center; align-self:center; min-height:40px; height:40px; margin:0; padding:0 12px; border:1px solid #b9d4c9; border-radius:8px; background:#fff; color:#105642; font-size:13px; font-weight:650; white-space:nowrap; }
 #fieldReportDownloads:empty { display:none; }
 .field-step-card { display:grid; gap:5px; margin-block:6px; }
