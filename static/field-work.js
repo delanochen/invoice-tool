@@ -352,6 +352,13 @@
   const KIND_LABEL = {equipment:'设备',arrival:'进场',departure:'离场',safety:'自检',general:'非设备',legacy:'历史'};
   let kindChangeGeneration = 0;
   function photoTypeLabel(t){return KIND_LABEL[t]||t||'-';}
+  function inferredPhotoType() {
+    if (batch?.type) return batch.type;
+    const hasDeviceWork = Boolean(activeRepair || selectedJobMode
+      || Number.parseInt($('fieldRepairCount')?.textContent || '0', 10)
+      || Number.parseInt($('fieldBatchCount')?.textContent || '0', 10));
+    return hasDeviceWork ? 'equipment' : null;
+  }
   function setKindChoiceActive(type) {
     // 拍照与上传共用同一行照片类型分段按钮：进场 / 离场 / 自检 / 设备
     for (const kind of ['arrival','departure','safety','equipment']) $(kind+'Kind').setAttribute('aria-pressed',String(kind===type));
@@ -1522,11 +1529,12 @@
   const localText = d => `${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
   const shortText = d => `${pad2(d.getMonth()+1)}-${pad2(d.getDate())} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
   function refreshUploadControls() {
-    const typed = UPLOAD_TYPES.includes(batch?.type);
+    const photoType = inferredPhotoType();
+    const typed = UPLOAD_TYPES.includes(photoType);
     $('fileCapture').classList.toggle('disabled', !typed || wmBusy);
     $('photoFile').disabled = !typed || wmBusy;
     $('kindStatus').classList.toggle('warn', !typed);
-    setFieldText('kindStatus', typed ? UPLOAD_TYPE_TEXT[batch.type] : captureMode === 'upload' ? '请选择照片类型（两种上传方式均必填）' : '请选择照片类型。');
+    setFieldText('kindStatus', typed ? UPLOAD_TYPE_TEXT[photoType] : captureMode === 'upload' ? '请选择照片类型（两种上传方式均必填）' : '请选择照片类型。');
     $('uploadKeepMode').setAttribute('aria-pressed', String(!uploadWatermark));
     $('uploadWatermarkMode').setAttribute('aria-pressed', String(uploadWatermark));
     setFieldText('uploadModeNote', uploadWatermark ? '支持相册多选。按每张照片的 EXIF 拍摄时间生成水印，可整体调整时间。' : '支持相册多选。保留照片原样，点击完成后上传原文件，由服务器压缩归档。');
@@ -3103,6 +3111,7 @@
       button.setAttribute('aria-pressed', String(button.dataset.jobMode === mode));
       button.disabled = Boolean(activeRepair);
     });
+    if (!batch?.type && mode) setKindChoiceActive('equipment');
     syncReportDate();
     if (order) $('fieldBatchTotal').value = localStorage.getItem(jobStorageKey(order)) || '';
     $('completeRepair').textContent = mode === 'batch' ? '保存并下一台' : '结案';
@@ -3126,6 +3135,8 @@
     const total = $('fieldBatchTotal').value;
     $('fieldBatchCount').textContent = data.batch_count + (total ? '/' + total : '');
     $('fieldRepairCount').textContent = data.rows.length;
+    if (batch?.type) setKindChoiceActive(batch.type);
+    else if (data.batch_count || data.rows.length || selectedJobMode || activeRepair) setKindChoiceActive('equipment');
     if (!showLinks) return;
     if (auto && selectedJobMode !== 'repair') return;
     const list = $('fieldReportDownloads');
