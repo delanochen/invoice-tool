@@ -2051,7 +2051,8 @@ def register_field_routes(app, api):
                 while name in archive.NameToInfo:
                     name = f'{original_name[:-5]}_{suffix}.xlsx'
                     suffix += 1
-                workbook = build_chiller_workbook(row, details, order, photos, template_path=template_path)
+                workbook = build_chiller_workbook(row, details, order, photos, template_path=template_path,
+                                                  manufacturer_name=manufacturer_name)
                 if requested:
                     return send_file(workbook, as_attachment=True, download_name=name,
                                      mimetype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
