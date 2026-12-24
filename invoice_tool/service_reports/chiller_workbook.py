@@ -81,36 +81,88 @@ def chiller_report_filename(repair, manufacturer_name, order):
     return f"{manufacturer}_{date}_{site}_{position}.xlsx"
 
 
-def add_photos(package, sheet, drawing, relationships, photos):
+def chiller_combined_report_filename(repair, manufacturer_name, order):
+    def part(value, fallback):
+        cleaned = re.sub(r'[<>:"/\\|?*\x00-\x1f]', '-', str(value or '').strip()).strip(' .')
+        return cleaned[:48].rstrip(' .') or fallback
+
+    manufacturer = part(manufacturer_name, "厂家未填写")
+    date = calendar_date.fromisoformat(str(repair["completed_date"])).strftime("%y%m%d")
+    site = part(dict(order).get("client_name"), "站点未填写")
+    return f"{manufacturer}_{date}_{site}_维修日报.xlsx"
+
+
+def add_photo_section(sheet, workbook, photo_groups):
+    sheet_data = sheet.find(q(MAIN, "sheetData"))
+    last_row = max((int(row.get("r")) for row in sheet_data.findall(q(MAIN, "row"))), default=26)
+    merges = sheet.find(q(MAIN, "mergeCells"))
+    if merges is None:
+        merges = etree.SubElement(sheet, q(MAIN, "mergeCells"), count="0")
+    placements = []
+
+    def add_row(number, height, text=None):
+        row = etree.SubElement(sheet_data, q(MAIN, "row"), r=str(number), ht=str(height), customHeight="1")
+        if text is not None:
+            cell = etree.SubElement(row, q(MAIN, "c"), r=f"A{number}", t="inlineStr")
+            node = etree.SubElement(etree.SubElement(cell, q(MAIN, "is")), q(MAIN, "t"))
+            node.set(q(XML, "space"), "preserve")
+            node.text = text
+            etree.SubElement(merges, q(MAIN, "mergeCell"), ref=f"A{number}:H{number}")
+        return row
+
+    for group in photo_groups:
+        position = str(group.get("position_number") or "位置号未填写").strip()
+        photos = group.get("photos") or []
+        last_row += 1
+        add_row(last_row, 24, f"Position: {position}")
+        if not photos:
+            last_row += 1
+            add_row(last_row, 24, "No photos")
+            continue
+        for index, photo in enumerate(photos):
+            if index % 2 == 0:
+                last_row += 1
+                add_row(last_row, 150)
+            placements.append({"photo": photo, "row": last_row, "column": (index % 2) * 4})
+
+    merges.set("count", str(len(merges)))
+    dimension = sheet.find(q(MAIN, "dimension"))
+    if dimension is not None:
+        dimension.set("ref", f"A1:AL{last_row}")
+    print_area = workbook.find(f".//{q(MAIN, 'definedName')}[@name='_xlnm.Print_Area']")
+    if print_area is not None:
+        print_area.text = re.sub(r"\$\d+$", f"${last_row}", print_area.text or "")
+    return placements, last_row
+
+
+def add_photos(package, sheet, drawing, relationships, placements):
     template_anchor = next(anchor for anchor in drawing if anchor.find(q(XDR, "pic")) is not None)
     picture_template = template_anchor.find(q(XDR, "pic"))
-    original_offset = picture_template.find(f"./{q(XDR, 'spPr')}/{q(DRAW, 'xfrm')}/{q(DRAW, 'off')}")
-    original_row_offset = template_anchor.findtext(f"./{q(XDR, 'from')}/{q(XDR, 'rowOff')}")
-    photo_area_top = int(original_offset.get("y")) - int(original_row_offset)
     for anchor in list(drawing):
         drawing.remove(anchor)
     for relationship in list(relationships):
         relationships.remove(relationship)
-    if not photos:
+    if not placements:
         return
 
-    # Use the full A–H photo area, with at most two photos per row. Excel
-    # column widths are character units and row heights are points.
-    columns = 1 if len(photos) == 1 else 2
-    rows = (len(photos) + columns - 1) // columns
+    # Put two photos on each dedicated worksheet row. The visible position
+    # header rows are inserted between equipment groups by add_photo_section.
     sheet_columns = sheet.find(q(MAIN, "cols"))
-    photo_columns = [int(float(col.get("width")) * 7) * 9525 for col in sheet_columns
-                     if int(col.get("min")) <= 8]
-    sheet_rows = sheet.find(q(MAIN, "sheetData"))
-    photo_rows = [round(float(sheet_rows.find(f"{q(MAIN, 'row')}[@r='{row}']").get("ht")) * 12700)
-                  for row in (19, 20)]
+    widths = [8.43] * 8
+    for col in sheet_columns:
+        width = float(col.get("width", "8.43"))
+        minimum = int(col.get("min", "1"))
+        maximum = int(col.get("max", str(minimum)))
+        for index in range(max(0, minimum - 1), min(8, maximum)):
+            widths[index] = width
+    photo_columns = [int(width * 7) * 9525 for width in widths]
     padding = 12 * 9525
-    cell_height = sum(photo_rows) // rows
-
-    for index, photo in enumerate(photos):
-        column = (index % columns) * 4
-        max_width = sum(photo_columns[column:column + (8 if columns == 1 else 4)]) - 2 * padding
-        available_height = max(1, cell_height - 2 * padding)
+    for index, placement in enumerate(placements):
+        photo = placement["photo"]
+        column = placement["column"]
+        group_width = sum(photo_columns[column:column + 4])
+        max_width = group_width - 2 * padding
+        available_height = 150 * 12700 - 2 * padding
         picture = deepcopy(picture_template)
         transform = picture.find(f"./{q(XDR, 'spPr')}/{q(DRAW, 'xfrm')}")
         size = transform.find(q(DRAW, "ext"))
@@ -123,21 +175,15 @@ def add_photos(package, sheet, drawing, relationships, photos):
             stream = BytesIO()
             image.save(stream, format="PNG")
             package.writestr(f"xl/media/{name}", stream.getvalue())
-        x = sum(photo_columns[:column]) + (max_width - width) // 2 + padding
-        y = (index // columns) * cell_height + (cell_height - height) // 2
         marker = etree.Element(q(XDR, "from"))
-        col_index = 0
-        col_offset = x
-        while col_offset >= photo_columns[col_index]:
-            col_offset -= photo_columns[col_index]
-            col_index += 1
-        row_index = 18 + int(y >= photo_rows[0])
-        row_offset = y - (photo_rows[0] if row_index == 19 else 0)
-        for key, value in (("col", col_index), ("colOff", col_offset), ("row", row_index), ("rowOff", row_offset)):
+        col_offset = padding + max(0, (max_width - width) // 2)
+        row_offset = padding + max(0, (available_height - height) // 2)
+        for key, value in (("col", column), ("colOff", col_offset),
+                           ("row", int(placement["row"]) - 1), ("rowOff", row_offset)):
             etree.SubElement(marker, q(XDR, key)).text = str(value)
         offset = transform.find(q(DRAW, "off"))
-        offset.set("x", str(x))
-        offset.set("y", str(photo_area_top + y))
+        offset.set("x", "0")
+        offset.set("y", "0")
         size.set("cx", str(width))
         size.set("cy", str(height))
         identity = picture.find(f"./{q(XDR, 'nvPicPr')}/{q(XDR, 'cNvPr')}")
@@ -158,42 +204,95 @@ def add_photos(package, sheet, drawing, relationships, photos):
 
 
 def build_chiller_workbook(repair, details, order, photos, *, template_path, manufacturer_name=""):
+    return build_combined_chiller_workbook(
+        [{"repair": repair, "details": details, "photos": photos}], order,
+        template_path=template_path, manufacturer_name=manufacturer_name,
+    )
+
+
+def build_combined_chiller_workbook(reports, order, *, template_path, manufacturer_name=""):
+    if not reports:
+        raise ValueError("At least one repair report is required")
     output = BytesIO()
     with ZipFile(template_path) as template, ZipFile(output, "w", ZIP_DEFLATED) as package:
         sheet, workbook, drawing, relationships = (
             etree.fromstring(template.read(part)) for part in (SHEET, WORKBOOK, DRAWING, DRAWING_RELS)
         )
-        techs = dict.fromkeys(photo["technician"] for photo in photos if photo["technician"])
+        repair = reports[0]["repair"]
+        details = reports[0]["details"]
+        equipment_numbers = []
+        product_models = []
+        nameplate_models = []
+        faults = []
+        analyses = []
+        all_steps = []
+        results = []
+        warranties = []
+        parts = []
+        technicians = []
+        photo_groups = []
+        for report in reports:
+            item_repair, item_details = report["repair"], report["details"]
+            position = str(item_repair["position_number"] or "位置号未填写").strip()
+            equipment_number = str(item_repair["equipment_number"] or "").strip()
+            if equipment_number:
+                equipment_numbers.append(equipment_number)
+            model = str(item_details.get("product_model") or "15Kw").strip()
+            if model and model not in product_models:
+                product_models.append(model)
+            nameplate_model = str(item_repair["equipment_model"] or "").strip()
+            if nameplate_model:
+                nameplate_models.append(f"{position}: {nameplate_model}")
+            fault = str(item_repair["fault"] or item_details.get("fault") or "").strip().replace("\n", " ")
+            analysis = str(item_details.get("analysis") or "").strip().replace("\n", " ")
+            result = str(item_repair["result"] or "").strip().replace("\n", " ")
+            if fault:
+                faults.append(f"{position}: {fault}")
+            if analysis:
+                analyses.append(f"{position}: {analysis}")
+            steps = [line.strip() for line in str(item_details.get("steps") or "").splitlines() if line.strip()]
+            if steps:
+                all_steps.append(f"Position: {position}\n" + "\n".join(
+                    f"{step_number}. {step}" for step_number, step in enumerate(steps, 1)))
+            if result:
+                results.append(f"{position}: {result}")
+            warranty = {"Within warranty": "Yes", "Beyond warranty": "No", "Pending confirmation": "Yes"}.get(
+                item_details.get("warranty"), item_details.get("warranty"))
+            if warranty:
+                warranties.append(f"{position}: {warranty}")
+            for line in str(item_details.get("parts") or "").splitlines():
+                if line.strip():
+                    name, supplied, quantity = (part.strip() for part in (line.split("|") + ["", ""])[:3])
+                    parts.append((f"{position}: {name}", supplied,
+                                  int(quantity) if quantity.isascii() and quantity.isdecimal() and len(quantity) <= 9 else quantity))
+            item_photos = report.get("photos") or []
+            technicians.extend(photo["technician"] for photo in item_photos if photo.get("technician"))
+            if item_repair.get("owner_name"):
+                technicians.append(item_repair["owner_name"])
+            photo_groups.append({"position_number": position, "photos": item_photos})
         date = calendar_date.fromisoformat(str(repair["completed_date"])).strftime("%m/%d/%Y")
-        steps = (line.strip() for line in details.get("steps", "").splitlines())
         site = dict(order).get("client_name") or order["site_address"] or order["order_number"]
-        warranty = {"Within warranty": "Yes", "Beyond warranty": "No", "Pending confirmation": "Yes"}.get(
-            details.get("warranty"), details.get("warranty"))
         values = {
             "B2": f"{order['order_number']} - {site} - {date}",
-            "C4": date, "F4": ", ".join(techs) or repair["owner_name"],
+            "C4": date, "F4": ", ".join(dict.fromkeys(technicians)) or repair["owner_name"],
             "C5": "Sanhe Tongfei Refrigeration Co., Ltd.",
-            "C6": details.get("product_model") or "15Kw",
-            "G6": repair["equipment_number"], "C7": order["site_address"],
-            "E8": details.get("start"), "H8": details.get("stop"),
+            "C6": ", ".join(product_models) or "15Kw",
+            "G6": "\n".join(equipment_numbers), "C7": order["site_address"],
+            "E8": next((item["details"].get("start") for item in reports if item["details"].get("start")), ""),
+            "H8": next((item["details"].get("stop") for item in reversed(reports) if item["details"].get("stop")), ""),
             # Problem Description comes from the repair record's explicit fault field.
             # Fall back to the report payload for legacy/alternate callers.
-            "B10": repair["equipment_model"], "D10": repair["fault"] or details.get("fault"), "H10": details.get("analysis"),
-            "B11": "\n".join(f"{number}. {step}" for number, step in enumerate(filter(None, steps), 1)),
-            "B12": repair["result"], "F16": warranty,
+            "B10": "\n".join(nameplate_models), "D10": "\n".join(faults), "H10": "\n".join(analyses),
+            "B11": "\n\n".join(all_steps), "B12": "\n".join(results), "F16": "\n".join(warranties),
         }
         cells = {cell.get("r"): cell for cell in sheet.iter(q(MAIN, "c"))}
         for ref, value in values.items():
             set_cell(cells[ref], value)
-        parts = []
-        for line in details.get("parts", "").splitlines():
-            if line.strip():
-                name, supplied, quantity = (part.strip() for part in (line.split("|") + ["", ""])[:3])
-                parts.append((name, supplied, int(quantity) if quantity.isascii() and quantity.isdecimal() and len(quantity) <= 9 else quantity))
         for address in ("A25", "D25", "G25"):
             set_cell(cells[address], None)
         fill_parts(sheet, workbook, parts)
-        add_photos(package, sheet, drawing, relationships, photos)
+        placements, _ = add_photo_section(sheet, workbook, photo_groups)
+        add_photos(package, sheet, drawing, relationships, placements)
         replacements = dict(zip((SHEET, WORKBOOK, DRAWING, DRAWING_RELS), (sheet, workbook, drawing, relationships)))
         shared_path = "xl/sharedStrings.xml"
         shared = etree.fromstring(template.read(shared_path))
@@ -210,4 +309,3 @@ def build_chiller_workbook(repair, details, order, photos, *, template_path, man
                              if name in replacements else template.read(name))
     output.seek(0)
     return output
-

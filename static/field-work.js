@@ -3133,10 +3133,10 @@
     for (const row of data.rows) {
       const item = document.createElement('div');
       item.className = 'field-report-row';
-      const link = document.createElement('a');
-      link.href = url + '&repair=' + encodeURIComponent(row.id);
-      link.textContent = row.label + ' · 下载 Excel';
-      item.append(link);
+      const label = document.createElement('span');
+      label.className = 'field-report-row-name';
+      label.textContent = row.label;
+      item.append(label);
       if (row.delete_token) {
         const del = document.createElement('button');
         del.type = 'button';
@@ -3149,8 +3149,8 @@
     }
     if (data.rows.length) {
       const link = document.createElement('a');
-      link.href = url + '&zip=1';
-      link.textContent = '打包下载 ' + data.rows.length + ' 份';
+      link.href = url + '&combined=1';
+      link.textContent = '下载合并维修日报 Excel · ' + data.rows.length;
       list.append(link);
     } else list.textContent = '所选日期暂无可导出的维修报告。';
   }

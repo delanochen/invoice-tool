@@ -21,7 +21,9 @@ from werkzeug.utils import secure_filename
 from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
 from image_processing import compress_image, create_thumbnail
 from photo_capture_date import resolve_capture_date
-from invoice_tool.service_reports.chiller_workbook import build_chiller_workbook, chiller_report_filename
+from invoice_tool.service_reports.chiller_workbook import (
+    build_combined_chiller_workbook, chiller_combined_report_filename, chiller_report_filename,
+)
 from invoice_tool.service_reports.translation import chiller_translation_export_error, translate_chiller_report_texts
 from invoice_tool.service_reports.warranty import manufacturer_warranty_status
 from invoice_tool.service_reports.field_capture import (
@@ -2042,7 +2044,8 @@ def register_field_routes(app, api):
             for row in batch_rows
         })
         requested = request.args.get('repair')
-        if not requested and request.args.get('zip') != '1':
+        combined = request.args.get('combined') == '1' or request.args.get('zip') == '1'
+        if not requested and not combined:
             can_delete = api['has_action_permission']('service_reports', 'delete')
             signer = URLSafeTimedSerializer(app.secret_key, salt='delete-field-repair-record')
             return jsonify(batch_count=count, rows=[
@@ -2071,40 +2074,36 @@ def register_field_routes(app, api):
                left join manufacturers m on m.id = s.manufacturer_id where s.id = ?""", (order_id,),
         ).fetchone()
         manufacturer_name = ((manufacturer['name_en'] or '').strip() or (manufacturer['name'] or '').strip()) if manufacturer else ''
-        output = BytesIO()
-        with zipfile.ZipFile(output, 'w', zipfile.ZIP_DEFLATED) as archive:
-            for report_index, (row, details) in enumerate(repairs):
-                evidence = connection.execute(
-                    'select * from field_photos where order_id = ? and equipment_session = ? order by captured_at, id',
-                    (order_id, row['id']),
-                ).fetchall()
-                photos = [{
-                    'path': photo_file(photo), 'technician': photo['technician_name'],
-                    'caption': ' · '.join(value for value in (
-                        details.get('step_photos', {}).get(photo['client_id'], ''),
-                        '' if photo['client_id'] in details.get('step_photos', {}) else
-                        {'before': 'Before repair', 'after': 'After repair'}.get(photo['repair_phase'], ''),
-                        photo['note'],
-                    ) if value),
-                } for photo in evidence]
-                name = chiller_report_filename(row, manufacturer_name, order)
-                original_name = name
-                suffix = 2
-                while name in archive.NameToInfo:
-                    name = f'{original_name[:-5]}_{suffix}.xlsx'
-                    suffix += 1
-                translated = translated_texts[report_index]
-                translated_repair = dict(row) | {'fault': translated['fault'], 'result': translated['result']}
-                translated_details = details | {'analysis': translated['analysis'], 'steps': translated['steps']}
-                workbook = build_chiller_workbook(translated_repair, translated_details, order, photos,
-                                                  template_path=template_path, manufacturer_name=manufacturer_name)
-                if requested:
-                    return send_file(workbook, as_attachment=True, download_name=name,
-                                     mimetype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
-                archive.writestr(name, workbook.getvalue())
-        output.seek(0)
-        return send_file(output, as_attachment=True, download_name=f'{day}-chiller-reports.zip',
-                         mimetype='application/zip')
+        report_items = []
+        for report_index, (row, details) in enumerate(repairs):
+            evidence = connection.execute(
+                'select * from field_photos where order_id = ? and equipment_session = ? order by captured_at, id',
+                (order_id, row['id']),
+            ).fetchall()
+            photos = [{
+                'path': photo_file(photo), 'technician': photo['technician_name'],
+                'caption': ' · '.join(value for value in (
+                    details.get('step_photos', {}).get(photo['client_id'], ''),
+                    '' if photo['client_id'] in details.get('step_photos', {}) else
+                    {'before': 'Before repair', 'after': 'After repair'}.get(photo['repair_phase'], ''),
+                    photo['note'],
+                ) if value),
+            } for photo in evidence]
+            translated = translated_texts[report_index]
+            report_items.append({
+                'repair': dict(row) | {'fault': translated['fault'], 'result': translated['result']},
+                'details': details | {'analysis': translated['analysis'], 'steps': translated['steps']},
+                'photos': photos,
+            })
+        workbook = build_combined_chiller_workbook(
+            report_items, order, template_path=template_path, manufacturer_name=manufacturer_name,
+        )
+        if requested:
+            name = chiller_report_filename(report_items[0]['repair'], manufacturer_name, order)
+        else:
+            name = chiller_combined_report_filename(report_items[0]['repair'], manufacturer_name, order)
+        return send_file(workbook, as_attachment=True, download_name=name,
+                         mimetype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
 
     @app.get('/api/field/photos')
     @access

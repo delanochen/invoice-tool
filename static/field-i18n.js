@@ -138,6 +138,7 @@
     "识别结果较长，已保留前 4000 字，请核对。":"El texto reconocido es largo; se conservaron los primeros 4000 caracteres. Revíselo."
   };
   const extraFieldEn = {
+  "下载合并维修日报 Excel": "Download combined repair report Excel",
   "HEIC 解码器加载失败": "HEIC decoder failed to load",
   "HEIC 解码器加载失败，请检查网络": "HEIC decoder failed to load. Check your network",
   "· ${fieldText('维修人员')} ${row.owner_name}": "· ${fieldText('Technician')} ${row.owner_name}",
