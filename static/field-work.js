@@ -3085,7 +3085,7 @@
     });
     syncReportDate();
     if (order) $('fieldBatchTotal').value = localStorage.getItem(jobStorageKey(order)) || '';
-    $('completeRepair').textContent = mode === 'batch' ? '保存并下一台' : mode === 'repair' ? '结案并生成报告' : '结案';
+    $('completeRepair').textContent = mode === 'batch' ? '保存并下一台' : '结案';
   }
   async function loadChillerReports(showLinks = true, silent = false, auto = false) {
     const order = chosenOrder();
@@ -3144,7 +3144,7 @@
   let pendingDeleteOpenRepair = null;
   $('deletePendingRepair').addEventListener('click', () => {
     const repair = pendingRepairRows.find(row => row.id === $('pendingRepairs').value);
-    if (!repair || activeRepair?.id === repair.id || taking || processingFiles || syncing) return;
+    if (!repair || taking || processingFiles || syncing) return;
     pendingDeleteOpenRepair = repair;
     $('deletePendingRepairLabel').textContent = [repair.position_number, repair.equipment_number, repair.container_number].filter(Boolean).join(' · ') || repair.id.slice(0, 8);
     $('deletePendingRepairDialog').showModal();
@@ -3170,6 +3170,12 @@
       }));
       for (const photo of drafts) if (photo.preview_url) URL.revokeObjectURL(photo.preview_url);
       localStorage.removeItem(repairDraftKey(repair));
+      if (activeRepair?.id === repair.id) {
+        showRepair(null);
+        resetDevice();
+        batch = null;
+        setKindChoiceActive(null);
+      }
       $('deletePendingRepairDialog').close();
       pendingDeleteOpenRepair = null;
       notice('维修记录及关联照片已删除。');
@@ -3398,20 +3404,20 @@
     }
     if (selected && pendingRepairRows.some(row => row.id === selected)) $('pendingRepairs').value = selected;
     const selectedRepair = pendingRepairRows.find(row => row.id === $('pendingRepairs').value);
-    $('deletePendingRepair').disabled = !selectedRepair || activeRepair?.id === selectedRepair.id;
+    $('deletePendingRepair').disabled = !selectedRepair || selectedRepair.can_delete === false;
 
   }
   $('loadPendingRepairs').addEventListener('click', () => refreshPendingRepairs().catch(error=>notice(error.message,true)));
   $('pendingRepairs').addEventListener('change', () => {
     const selectedRepair = pendingRepairRows.find(row => row.id === $('pendingRepairs').value);
-    $('deletePendingRepair').disabled = !selectedRepair || activeRepair?.id === selectedRepair.id;
+    $('deletePendingRepair').disabled = !selectedRepair || selectedRepair.can_delete === false;
     if (taking || processingFiles || captureContext || syncing) return;
     const repair = pendingRepairRows.find(row=>row.id === $('pendingRepairs').value);
     stopCamera();
     switchRepair(repair ? {...repair,order_id:chosenOrder().id} : null).then(switched => {
       if (!switched) $('pendingRepairs').value = activeRepair?.id || '';
       const current = pendingRepairRows.find(row => row.id === $('pendingRepairs').value);
-      $('deletePendingRepair').disabled = !current || activeRepair?.id === current.id;
+      $('deletePendingRepair').disabled = !current || current.can_delete === false;
     });
   });
   async function saveRepair(initialSetup = false) {
@@ -3554,15 +3560,26 @@
       ['fieldReportWarranty', '质保初判', details.warranty],
     ].filter(([, , value]) => !value);
   }
+  function markMissingRepairFields(missing) {
+    document.querySelectorAll('#fieldRepairDetails .field-required-missing').forEach(label => label.classList.remove('field-required-missing'));
+    const labelFor = {
+      '故障现象': () => document.querySelector('label[for="fieldReportFault"]'),
+      '分析与方案': () => $('fieldReportAnalysis').closest('label'),
+      '试机结果或无法复测的原因': () => $('fieldReportResult').closest('label'),
+      '质保初判': () => $('fieldReportWarranty').closest('label'),
+      '维修步骤': () => $('fieldReportStepsLabel'),
+    };
+    for (const [, title] of missing) labelFor[title]?.()?.classList.add('field-required-missing');
+  }
   function updateCloseGuide() {
     if (activeRepair?.job_mode !== 'repair') {
+      markMissingRepairFields([]);
       showActionGuide('fieldCloseGuide', '');
       return;
     }
     const required = missingRepairFields(serviceDetails(), $('repairResult').value.trim());
-    showActionGuide('fieldCloseGuide', required.length
-      ? '结案前还需填写：' + required.map(([, label]) => label).join('、') + '。'
-      : '必填项已齐，可以结案。');
+    markMissingRepairFields(required);
+    showActionGuide('fieldCloseGuide', '');
   }
   $('fieldRepairDetails').addEventListener('input', updateCloseGuide);
   $('fieldRepairDetails').addEventListener('change', updateCloseGuide);
@@ -3577,10 +3594,12 @@
     const result = $('repairResult').value.trim();
     const required = missingRepairFields(details, result);
     if (mode === 'repair' && required.length) {
-      showActionGuide('fieldCloseGuide', '结案前还需填写：' + required.map(([, label]) => label).join('、') + '。',
-        {error:true, focus:required[0][0]});
+      markMissingRepairFields(required);
+      required[0][0]?.scrollIntoView?.({block:'center', behavior:'smooth'});
+      required[0][0]?.focus?.({preventScroll:true});
       return;
     }
+    markMissingRepairFields([]);
     showActionGuide('fieldCloseGuide', '');
     if (mode === 'repair') $('repairWork').value = handling;
     repairClosing = true;

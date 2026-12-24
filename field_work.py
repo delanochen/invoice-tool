@@ -1806,8 +1806,10 @@ def register_field_routes(app, api):
                    order by field_repairs.created_at desc""",
                 (order_id,),
             ).fetchall()
+            can_delete = api['has_action_permission']('service_reports', 'delete')
             return json_utf8({'rows': [dict(row) | {
                 'is_mine': row['user_id'] == user_id,
+                'can_delete': can_delete,
                 'job_mode': json.loads(dict(row).get('service_report_data') or '{}').get('mode', ''),
             } for row in rows]})
 

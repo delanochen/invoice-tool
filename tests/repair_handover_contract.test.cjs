@@ -43,11 +43,33 @@ test('pending repair deletion removes its record and linked photo rows only whil
   assert.match(fs.readFileSync(path.join(root, 'templates/field_work.html'), 'utf8'), /id="deletePendingRepair"/);
   assert.match(script, /action:'delete_pending'/);
   assert.match(script, /deletePendingRepairDialog/);
+  assert.doesNotMatch(script, /if \(!repair \|\| activeRepair\?\.id === repair\.id/);
+  assert.doesNotMatch(script, /disabled = !selectedRepair \|\| activeRepair\?\.id === selectedRepair\.id/);
+  assert.match(script, /selectedRepair\.can_delete === false/);
 });
 
 test('repair report supplier is no longer entered by hand', () => {
   assert.doesNotMatch(script, /supplier:\s*'fieldReportSupplier'/);
   assert.doesNotMatch(fs.readFileSync(path.join(root, 'templates/field_work.html'), 'utf8'), /fieldReportSupplier/);
+});
+
+test('AI alarm recognition uses an emphasized T button beside the fault label', () => {
+  const template = fs.readFileSync(path.join(root, 'templates/field_work.html'), 'utf8');
+  assert.match(template, /<div class="field-report-fault-row"><label for="fieldReportFault">故障现象<\/label><button id="fieldReportAlarm"[^>]*>T<\/button><\/div>/);
+  assert.match(fs.readFileSync(path.join(root, 'static/field-work.css'), 'utf8'), /\.field-report-alarm-scan/);
+  assert.doesNotMatch(template, /拍告警 · AI 识别/);
+});
+
+test('missing closeout fields highlight their own titles without a generic checklist line', () => {
+  assert.match(script, /function markMissingRepairFields\(missing\)/);
+  assert.match(script, /field-required-missing/);
+  assert.doesNotMatch(script, /结案前还需填写：/);
+  assert.doesNotMatch(script, /必填项已齐，可以结案/);
+});
+
+test('repair closeout button stays short on mobile', () => {
+  assert.match(script, /mode === 'batch' \? '保存并下一台' : '结案'/);
+  assert.doesNotMatch(script, /结案并生成报告/);
 });
 
 test('after-repair capture defaults to the selected technician and drops the old owner', () => {

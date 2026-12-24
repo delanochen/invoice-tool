@@ -526,6 +526,11 @@ body[data-panel="camera"] .repair-list-heading label { margin:0; }
   background:var(--green);
   border:1px solid var(--green);
 }
+.field-report-fault-row { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.field-report-fault-row label { display:inline-flex; align-items:center; margin:0; }
+.field-report-alarm-scan { width:42px; height:38px; flex:none; border:2px solid var(--green); border-radius:10px; background:#e5f5ef; color:var(--green); font-size:1.2rem; font-weight:800; box-shadow:0 2px 5px #12463826; }
+.field-report-section-label { display:block; margin:0; }
+.field-required-missing { color:#c62828 !important; }
 body[data-panel="camera"]:not(.camera-active) #deviceSession.repair-workspace .repair-card {
   gap:7px;
   padding:9px 0;

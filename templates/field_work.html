@@ -112,9 +112,10 @@
             </dl>
             </details>
             <section id="fieldRepairDetails" class="field-job-card" hidden>
-              <label>故障现象<textarea id="fieldReportFault" rows="2" maxlength="4000"></textarea></label>
-              <button id="fieldReportAlarm" type="button">拍告警 · AI 识别</button>
+              <div class="field-report-fault-row"><label for="fieldReportFault">故障现象</label><button id="fieldReportAlarm" class="repair-scan field-report-alarm-scan" type="button" aria-label="拍告警并 AI 识别" title="拍告警并 AI 识别">T</button></div>
+              <textarea id="fieldReportFault" rows="2" maxlength="4000"></textarea>
               <label>分析与方案<textarea id="fieldReportAnalysis" rows="2" maxlength="2000"></textarea></label>
+              <label id="fieldReportStepsLabel" class="field-report-section-label">维修步骤</label>
               <div id="fieldReportSteps" aria-label="维修步骤"></div>
               <button id="fieldAddStep" type="button">＋记一步</button>
               <label>试机结果或无法复测的原因<textarea id="fieldReportResult" rows="2" maxlength="1000"></textarea></label>
