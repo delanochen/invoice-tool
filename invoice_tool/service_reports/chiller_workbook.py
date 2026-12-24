@@ -83,6 +83,8 @@ def fit_report_cells(sheet, styles, values):
                 alignment = etree.Element(q(MAIN, "alignment"))
                 xf.insert(0, alignment)
             alignment.set("wrapText", "1")
+            alignment.set("shrinkToFit", "0")
+            alignment.set("vertical", "top")
             xf.set("applyAlignment", "1")
             wrapped_styles[style] = len(xfs)
             xfs.append(xf)
@@ -311,7 +313,7 @@ def build_combined_chiller_workbook(reports, order, *, template_path, manufactur
                 product_models.append(model)
             fault = str(item_repair["fault"] or item_details.get("fault") or "").strip().replace("\n", " ")
             analysis = str(item_details.get("analysis") or "").strip().replace("\n", " ")
-            result = str(item_repair["result"] or "").strip().replace("\n", " ")
+            result = " ".join(str(item_repair["result"] or "").splitlines()).strip()
             if fault:
                 faults.append(f"{position}: {fault}")
             if analysis:
@@ -322,10 +324,10 @@ def build_combined_chiller_workbook(reports, order, *, template_path, manufactur
                     f"{step_number}. {step}" for step_number, step in enumerate(steps, 1)))
             if result:
                 results.append(f"{position}: {result}")
-            warranty = {"Within warranty": "Yes", "Beyond warranty": "No", "Pending confirmation": "Yes"}.get(
-                item_details.get("warranty"), item_details.get("warranty"))
-            if warranty:
-                warranties.append(f"{position}: {warranty}")
+            raw_warranty = str(item_details.get("warranty") or "").strip()
+            warranty = {"within warranty": "Yes", "beyond warranty": "No", "yes": "Yes", "no": "No",
+                        "质保内": "Yes", "质保外": "No", "待确认": "Pending confirmation"}.get(raw_warranty.lower(), raw_warranty)
+            warranties.append((position, warranty))
             for line in str(item_details.get("parts") or "").splitlines():
                 if line.strip():
                     name, supplied, quantity = (part.strip() for part in (line.split("|") + ["", ""])[:3])
@@ -337,6 +339,11 @@ def build_combined_chiller_workbook(reports, order, *, template_path, manufactur
                 technicians.append(item_repair["owner_name"])
             photo_groups.append({"position_number": position, "photos": item_photos})
         date = calendar_date.fromisoformat(str(repair["completed_date"])).strftime("%m/%d/%Y")
+        warranty_values = {value for _, value in warranties}
+        if len(warranty_values) == 1 and warranty_values <= {"Yes", "No"}:
+            warranty_summary = next(iter(warranty_values))
+        else:
+            warranty_summary = "\n".join(f"{position}: {value}" for position, value in warranties if value)
         site = dict(order).get("client_name") or order["site_address"] or order["order_number"]
         values = {
             "B2": f"{order['order_number']} - {site} - {date}",
@@ -349,7 +356,7 @@ def build_combined_chiller_workbook(reports, order, *, template_path, manufactur
             # Problem Description comes from the repair record's explicit fault field.
             # Fall back to the report payload for legacy/alternate callers.
             "B10": "\n".join(product_models) or "15Kw", "D10": "\n".join(faults), "H10": "\n".join(analyses),
-            "B11": "\n\n".join(all_steps), "B12": "\n".join(results), "F16": "\n".join(warranties),
+            "B11": "\n\n".join(all_steps), "B12": "\n".join(results), "F16": warranty_summary,
         }
         cells = {cell.get("r"): cell for cell in sheet.iter(q(MAIN, "c"))}
         for ref, value in values.items():
