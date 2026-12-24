@@ -1,10 +1,32 @@
 import json
 import unittest
 
-from invoice_tool.service_reports.translation import translate_chiller_report_texts
+from invoice_tool.service_reports.translation import chiller_translation_export_error, translate_chiller_report_texts
 
 
 class ChillerReportTranslationTest(unittest.TestCase):
+    def test_transient_provider_failure_is_retried_once(self):
+        calls = []
+
+        def fake_chat(messages, config, **kwargs):
+            calls.append(1)
+            if len(calls) == 1:
+                raise RuntimeError("temporary provider error")
+            return {"content": json.dumps({"reports": [{
+                "fault": "Compressor alarm", "analysis": "", "steps": "", "result": "",
+            }]})}
+
+        output = translate_chiller_report_texts(
+            [{"fault": "压缩机报警"}], call_chat=fake_chat,
+            settings=lambda: {"api_key": "test", "model": "test"},
+        )
+        self.assertEqual(output[0]["fault"], "Compressor alarm")
+        self.assertEqual(len(calls), 2)
+
+    def test_export_error_is_actionable_without_provider_details(self):
+        self.assertIn("DeepSeek", chiller_translation_export_error(RuntimeError("private response body")))
+        self.assertNotIn("private response body", chiller_translation_export_error(RuntimeError("private response body")))
+
     def test_chinese_fields_are_translated_and_english_fields_are_preserved(self):
         calls = []
 

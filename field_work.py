@@ -22,7 +22,7 @@ from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
 from image_processing import compress_image, create_thumbnail
 from photo_capture_date import resolve_capture_date
 from invoice_tool.service_reports.chiller_workbook import build_chiller_workbook, chiller_report_filename
-from invoice_tool.service_reports.translation import translate_chiller_report_texts
+from invoice_tool.service_reports.translation import chiller_translation_export_error, translate_chiller_report_texts
 from invoice_tool.service_reports.warranty import manufacturer_warranty_status
 from invoice_tool.service_reports.field_capture import (
     earliest_watermark, fields_for_watermark, position_token, read_container_image, shifted_watermark,
@@ -2063,9 +2063,9 @@ def register_field_routes(app, api):
                  'steps': details.get('steps'), 'result': row['result']}
                 for row, details in repairs
             ], call_chat=api['call_deepseek_chat'], settings=api['deepseek_assistant_settings'])
-        except Exception:
+        except Exception as error:
             app.logger.warning('Chiller repair report translation failed', exc_info=True)
-            return jsonify(error='维修报告英文翻译失败，请检查翻译服务后重试导出。'), 503
+            return jsonify(error=chiller_translation_export_error(error)), 503
         manufacturer = connection.execute(
             """select m.name_en, m.name from service_orders s
                left join manufacturers m on m.id = s.manufacturer_id where s.id = ?""", (order_id,),
