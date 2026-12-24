@@ -23,6 +23,7 @@ from image_processing import compress_image, create_thumbnail
 from photo_capture_date import resolve_capture_date
 from invoice_tool.service_reports.chiller_workbook import build_chiller_workbook, chiller_report_filename
 from invoice_tool.service_reports.translation import translate_chiller_report_texts
+from invoice_tool.service_reports.warranty import manufacturer_warranty_status
 from invoice_tool.service_reports.field_capture import (
     earliest_watermark, fields_for_watermark, position_token, read_container_image, shifted_watermark,
     should_server_watermark, stamp_group_watermark, validate_container_llm, validate_position_llm,
@@ -1173,9 +1174,11 @@ def register_field_routes(app, api):
         return api['db']().execute('''
             select service_orders.id, service_orders.order_number, service_orders.client_name,
                    service_orders.site_address, buyers.latitude, buyers.longitude,
-                   clients.name as customer_name
+                   clients.name as customer_name, manufacturers.warranty_years as manufacturer_warranty_years,
+                   manufacturers.warranty_info as manufacturer_warranty_info
             from service_orders left join buyers on buyers.id = service_orders.buyer_id
             left join clients on clients.id = service_orders.client_id
+            left join manufacturers on manufacturers.id = service_orders.manufacturer_id
             where ''' + ' and '.join(clauses) + ' order by service_orders.id desc', params).fetchall()
 
     def photo_clauses():
@@ -1801,16 +1804,29 @@ def register_field_routes(app, api):
             # 维修中途换人时，新维修人必须能看到该工单下所有未完成的维修记录，
             # 所以这里只按工单过滤，不再按当前登录账号过滤。
             rows = connection.execute(
-                """select field_repairs.*, users.name as owner_name
+                """select field_repairs.*, users.name as owner_name,
+                          (select max(field_photos.capture_date) from field_photos
+                           where field_photos.order_id = field_repairs.order_id
+                             and field_photos.equipment_session = field_repairs.id
+                             and field_photos.photo_type = 'equipment') as maintenance_date
                    from field_repairs join users on users.id = field_repairs.user_id
                    where field_repairs.order_id = ? and field_repairs.completed_date is null
                    order by field_repairs.created_at desc""",
                 (order_id,),
             ).fetchall()
             can_delete = api['has_action_permission']('service_reports', 'delete')
+            warranty = connection.execute(
+                """select manufacturers.warranty_years, manufacturers.warranty_info from service_orders
+                   left join manufacturers on manufacturers.id = service_orders.manufacturer_id
+                   where service_orders.id = ?""", (order_id,),
+            ).fetchone()
+            warranty_years = warranty['warranty_years'] if warranty else None
             return json_utf8({'rows': [dict(row) | {
                 'is_mine': row['user_id'] == user_id,
                 'can_delete': can_delete,
+                'manufacturer_warranty_years': warranty_years,
+                'manufacturer_warranty_info': warranty['warranty_info'] if warranty else '',
+                'maintenance_date': row['maintenance_date'] or api['now']()[:10],
                 'job_mode': json.loads(dict(row).get('service_report_data') or '{}').get('mode', ''),
             } for row in rows]})
 
@@ -1921,6 +1937,18 @@ def register_field_routes(app, api):
             # 结案时间优先取本组照片最晚拍摄日期；没有照片（先结案后补传）时兜底为当前日期，
             # 否则 completed_date 落空，记录会一直留在未结案维修列表里。
             completed_date = dates.get('after') or dates.get('before') or api['now']()[:10]
+            repair_equipment = connection.execute(
+                'select equipment_number from field_repairs where id = ? and order_id = ?', (repair_id, order_id),
+            ).fetchone()
+            manufacturer = connection.execute(
+                """select manufacturers.warranty_years from service_orders
+                   left join manufacturers on manufacturers.id = service_orders.manufacturer_id
+                   where service_orders.id = ?""", (order_id,),
+            ).fetchone()
+            report['warranty'] = manufacturer_warranty_status(
+                repair_equipment['equipment_number'] if repair_equipment else '',
+                manufacturer['warranty_years'] if manufacturer else None, completed_date,
+            )
             row = connection.execute(
                 """update field_repairs set work_content = ?, fault_handling = ?, result = ?, completed_date = ?, service_report_data = ?
                    where id = ? and order_id = ? and completed_date is null returning id""",

@@ -2968,6 +2968,26 @@
     return [date.getFullYear(), date.getMonth() + 1, date.getDate()]
       .map(value => String(value).padStart(2, '0')).join('-');
   }
+  function manufacturerWarrantySelection(equipmentNumber, warrantyYears, repairDate) {
+    if (warrantyYears === null || warrantyYears === undefined || warrantyYears === '') return 'Pending confirmation';
+    const code = String(equipmentNumber || '').slice(4, 8);
+    if (!/^\d{4}$/.test(code)) return 'Pending confirmation';
+    const yearPart = Number(code.slice(0, 2)), month = Number(code.slice(2));
+    const years = Number(warrantyYears);
+    if (month < 1 || month > 12 || !Number.isInteger(years) || years <= 0) return 'Pending confirmation';
+    const productionYear = (yearPart <= 49 ? 2000 : 1900) + yearPart;
+    const repair = new Date(`${repairDate || localDate()}T12:00:00`);
+    if (Number.isNaN(repair.getTime())) return 'Pending confirmation';
+    const expiry = new Date(productionYear + years, month, 0, 23, 59, 59, 999);
+    return repair <= expiry ? 'Within warranty' : 'Beyond warranty';
+  }
+  function updateWarrantySelection(repair = activeRepair) {
+    if (repair?.job_mode !== 'repair') return;
+    const years = repair.manufacturer_warranty_years ?? chosenOrder()?.manufacturer_warranty_years;
+    $('fieldReportWarranty').value = manufacturerWarrantySelection(
+      $('equipmentNumber').value.trim(), years, repair.maintenance_date || localDate(),
+    );
+  }
   let activeServiceStep = '';
   function renderServiceSteps() {
     const list = $('fieldReportSteps');
@@ -3296,6 +3316,7 @@
     $('repairSummaryContainer').textContent = repair?.container_number || '—';
     $('repairSummaryNumber').textContent = repair?.equipment_number || '—';
     $('repairSummaryModel').textContent = repair?.equipment_model || '—';
+    $('repairSummaryWarrantyInfo').textContent = repair?.manufacturer_warranty_info || chosenOrder()?.manufacturer_warranty_info || '—';
     $('startRepair').disabled = false;
     $('scanRepairFault').disabled = false;
     $('clearRepairFault').disabled = false;
@@ -3337,6 +3358,7 @@
         $('technicianSelect').value = String(profile.user.id);
       }
     }
+    updateWarrantySelection(activeRepair);
     renderCameraDeviceInfo();
   }
   function clearFaultPhotos() {
@@ -3438,7 +3460,8 @@
     const repair = {job_mode: activeRepair ? activeRepair.job_mode || '' : selectedJobMode, id:activeRepair?.id || repairStartId || (repairStartId = key()), order_id:order.id,
       equipment_number:$('equipmentNumber').value.trim(), equipment_model:$('equipmentModel').value.trim(),
       position_number:$('positionNumber').value.trim(), container_number:$('containerNumber').value.trim(),
-      fault:$('repairFault').value.trim(), no_equipment_number:$('noEquipmentNumber').checked};
+      fault:$('repairFault').value.trim(), no_equipment_number:$('noEquipmentNumber').checked,
+      manufacturer_warranty_years:order.manufacturer_warranty_years, maintenance_date:activeRepair?.maintenance_date || localDate()};
     if (!completeDeviceFields({...repair, equipment_number:repair.equipment_number || (repair.no_equipment_number ? '无编号' : '')})) { notice('请先填齐设备编号、型号、位置号和集装箱号。',true); return; }
     // 故障现象可在结案时随「故障现象及处理」一次填写，初始状态不再强制。
     const button = $(initialSetup ? 'saveDevice' : 'startRepair');
@@ -3855,7 +3878,7 @@
   $('repairFault').addEventListener('compositionend', () => { delete $('repairFault').dataset.composing; limitFaultField(); });
   $('repairFault').addEventListener('input', limitFaultField);
   $('repairFault').addEventListener('blur', limitFaultField);
-  $('equipmentNumber').addEventListener('input', () => { deviceSession=null; setFieldText('deviceStatus','编号已修改，请点击“打开相机”确认。'); });
+  $('equipmentNumber').addEventListener('input', () => { deviceSession=null; updateWarrantySelection(); setFieldText('deviceStatus','编号已修改，请点击“打开相机”确认。'); });
   $('positionNumber').addEventListener('input', () => { deviceSession=null; setFieldText('deviceStatus','位置号已修改，请点击“打开相机”确认。'); });
   $('containerNumber').addEventListener('input', () => { deviceSession=null; setFieldText('deviceStatus','集装箱号已修改，请点击“打开相机”确认。'); });
   $('orderSelect').addEventListener('input', () => chooseOrder($('orderSelect').value));

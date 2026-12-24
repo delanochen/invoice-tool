@@ -275,16 +275,25 @@ def register_customer_routes(
             abort(403)
         if request.method == "POST":
             name = request.form.get("name", "").strip()
+            warranty_years_text = request.form.get("warranty_years", "").strip()
             if not name:
                 flash("请填写厂家名称。", "error")
+                return redirect(url_for("manufacturers"))
+            if warranty_years_text and (not warranty_years_text.isdecimal() or not 1 <= int(warranty_years_text) <= 100):
+                flash("质保期请填写 1 至 100 年，或留空。", "error")
                 return redirect(url_for("manufacturers"))
             if db().execute("select 1 from manufacturers where lower(trim(name)) = lower(trim(?))", (name,)).fetchone():
                 flash("厂家名称已存在。", "error")
                 return redirect(url_for("manufacturers"))
             try:
                 db().execute(
-                    "insert into manufacturers (manufacturer_number, name, name_en, created_at) values (?, ?, ?, ?)",
-                    (next_manufacturer_number(), name, request.form.get("name_en", "").strip(), now()),
+                    """insert into manufacturers
+                       (manufacturer_number, name, name_en, warranty_years, warranty_info, notes, created_at)
+                       values (?, ?, ?, ?, ?, ?, ?)""",
+                    (next_manufacturer_number(), name, request.form.get("name_en", "").strip(),
+                     int(warranty_years_text) if warranty_years_text else None,
+                     request.form.get("warranty_info", "").strip()[:1000],
+                     request.form.get("notes", "").strip()[:2000], now()),
                 )
                 db().commit()
                 flash("厂家已创建。", "success")
@@ -313,8 +322,12 @@ def register_customer_routes(
             abort(404)
         manufacturer_number = request.form.get("manufacturer_number", "").strip().upper()
         name = request.form.get("name", "").strip()
+        warranty_years_text = request.form.get("warranty_years", "").strip()
         if not manufacturer_number or not name:
             flash("请填写厂家编号和名称。", "error")
+            return redirect(url_for("manufacturers"))
+        if warranty_years_text and (not warranty_years_text.isdecimal() or not 1 <= int(warranty_years_text) <= 100):
+            flash("质保期请填写 1 至 100 年，或留空。", "error")
             return redirect(url_for("manufacturers"))
         if db().execute(
             "select 1 from manufacturers where id != ? and lower(trim(name)) = lower(trim(?))",
@@ -324,8 +337,12 @@ def register_customer_routes(
             return redirect(url_for("manufacturers"))
         try:
             db().execute(
-                "update manufacturers set manufacturer_number = ?, name = ?, name_en = ? where id = ?",
-                (manufacturer_number, name, request.form.get("name_en", "").strip(), manufacturer_id),
+                """update manufacturers set manufacturer_number = ?, name = ?, name_en = ?, warranty_years = ?,
+                   warranty_info = ?, notes = ? where id = ?""",
+                (manufacturer_number, name, request.form.get("name_en", "").strip(),
+                 int(warranty_years_text) if warranty_years_text else None,
+                 request.form.get("warranty_info", "").strip()[:1000],
+                 request.form.get("notes", "").strip()[:2000], manufacturer_id),
             )
             db().execute(
                 "update buyers set equipment_manufacturer = ? where manufacturer_id = ?",

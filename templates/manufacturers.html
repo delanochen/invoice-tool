@@ -32,6 +32,9 @@
                 <th>厂家编号</th>
                 <th>厂家名称</th>
                 <th>英文名称</th>
+                <th>质保期</th>
+                <th>质保信息</th>
+                <th>备注</th>
 
               </tr>
             </thead>
@@ -43,10 +46,13 @@
                   <td>{{ manufacturer.manufacturer_number }}</td>
                   <td data-i18n-skip translate="no">{{ manufacturer.name }}</td>
                   <td data-i18n-skip translate="no">{{ manufacturer.name_en or "-" }}</td>
+                  <td>{{ manufacturer.warranty_years ~ ' 年' if manufacturer.warranty_years else '-' }}</td>
+                  <td data-i18n-skip translate="no">{{ manufacturer.warranty_info or '-' }}</td>
+                  <td data-i18n-skip translate="no">{{ manufacturer.notes or '-' }}</td>
 
                 </tr>
               {% else %}
-                <tr><td colspan="3" class="empty">还没有厂家资料。</td></tr>
+                <tr><td colspan="6" class="empty">还没有厂家资料。</td></tr>
               {% endfor %}
             </tbody>
           </table>
@@ -72,6 +78,9 @@
         <label>厂家编号 <input value="自动生成" disabled></label>
         <label>厂家名称 <input name="name" required></label>
         <label>英文名称 <input name="name_en" placeholder="English name (optional)"></label>
+          <label>质保期（年）<input name="warranty_years" type="number" min="1" max="100" step="1" inputmode="numeric"></label>
+          <label>质保信息 <input name="warranty_info" maxlength="1000"></label>
+          <label>备注 <textarea name="notes" rows="2" maxlength="2000"></textarea></label>
       </div>
       <div class="form-actions"><button class="primary" type="submit">保存厂家</button></div>
     </form>
@@ -88,6 +97,9 @@
           <label>厂家编号 <input name="manufacturer_number" value="{{ manufacturer.manufacturer_number }}" required></label>
           <label>厂家名称 <input name="name" value="{{ manufacturer.name }}" required></label>
           <label>英文名称 <input name="name_en" value="{{ manufacturer.name_en or '' }}" placeholder="English name (optional)"></label>
+          <label>质保期（年）<input name="warranty_years" type="number" min="1" max="100" step="1" inputmode="numeric" value="{{ manufacturer.warranty_years or '' }}"></label>
+          <label>质保信息 <input name="warranty_info" value="{{ manufacturer.warranty_info or '' }}" maxlength="1000"></label>
+          <label>备注 <textarea name="notes" rows="2" maxlength="2000">{{ manufacturer.notes or '' }}</textarea></label>
         </div>
         <div class="form-actions"><button class="primary" type="submit">保存厂家</button></div>
       </form>
