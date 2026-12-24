@@ -3180,12 +3180,25 @@
         language.disabled = true;
         button.textContent = fieldText('正在创建下载任务…');
         try {
-          const started = await requestAPI('/api/field/orders/' + order.id + '/chiller-reports/export-jobs', {
-            method: 'POST', headers: {'Content-Type':'application/json', 'X-Field-Token':profile.csrf},
-            body: JSON.stringify({date, language: language.value}),
+          const exportUrl = '/api/field/orders/' + order.id + '/chiller-reports/export-jobs';
+          const startTask = () => requestAPI(exportUrl, {
+            method:'POST', headers:{'Content-Type':'application/json', 'X-Field-Token':profile.csrf},
+            body:JSON.stringify({date, language:language.value}),
           });
-          const task = await started.json().catch(() => ({}));
-          if (!started.ok) throw new Error(task.error || '无法创建下载任务，请稍后重试。');
+          let started = await startTask();
+          let task = await started.json().catch(() => ({}));
+          if (started.status === 403 && task.code === 'csrf_expired') {
+            const sessionResponse = await requestAPI('/api/field/session', {cache:'no-store'});
+            const live = sessionResponse.ok ? await sessionResponse.json().catch(() => null) : null;
+            if (!live || live.user?.id !== profile.user.id) throw new Error('登录已过期，请重新登录后导出。');
+            profile.csrf = live.csrf;
+            try { localStorage.setItem(SESSION_KEY, JSON.stringify(profile)); } catch (_) {}
+            started = await startTask();
+            task = await started.json().catch(() => ({}));
+          }
+          if (started.status === 401 || started.redirected) throw new Error('登录已过期，请重新登录后导出。');
+          if (started.status === 403) throw new Error(task.error || '没有该工单的导出权限，请重新登录或联系管理员。');
+          if (!started.ok || !task.status_url || !task.download_url) throw new Error(task.error || '下载任务服务暂时不可用，请稍后重试。');
           button.textContent = fieldText('正在生成合并 Excel…') + ' 0%';
           while (true) {
             await new Promise(resolve => window.setTimeout(resolve, 1800));

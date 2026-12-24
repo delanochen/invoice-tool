@@ -2140,8 +2140,9 @@ def register_field_routes(app, api):
     @app.post('/api/field/orders/<int:order_id>/chiller-reports/export-jobs')
     @access
     def create_chiller_report_export_job(order_id):
+        if not api['secrets'].compare_digest(request.headers.get('X-Field-Token', ''), session.get('field_token') or '!'):
+            return jsonify(code='csrf_expired', error='登录状态已更新，请刷新登录状态后重试。'), 403
         order = dict(api['require_service_order'](order_id))
-        check_write()
         payload = request.get_json(silent=True) or {}
         try:
             day = datetime.strptime(str(payload.get('date') or ''), '%Y-%m-%d').date().isoformat()
@@ -2156,15 +2157,20 @@ def register_field_routes(app, api):
         ).fetchall()
         if not rows:
             return jsonify(error='所选日期暂无可导出的维修报告。'), 404
-        ensure_export_job_schema(api['db'])
         job_id = str(uuid.uuid4())
-        connection.execute(
-            """insert into batch_export_jobs(id,user_id,export_type,order_ids,status,progress,created_at)
-               values(?,?,?,?,?,?,?)""",
-            (job_id, int(g.user['id']), 'chiller_reports', json.dumps({'order_id': order_id, 'date': day}),
-             'queued', 0, utcnow_text()),
-        )
-        connection.commit()
+        try:
+            ensure_export_job_schema(api['db'])
+            connection.execute(
+                """insert into batch_export_jobs(id,user_id,export_type,order_ids,status,progress,created_at)
+                   values(?,?,?,?,?,?,?)""",
+                (job_id, int(g.user['id']), 'chiller_reports', json.dumps({'order_id': order_id, 'date': day}),
+                 'queued', 0, utcnow_text()),
+            )
+            connection.commit()
+        except Exception:
+            connection.rollback()
+            app.logger.exception('Could not create chiller report export job')
+            return jsonify(error='下载任务服务暂时不可用，请稍后重试。'), 503
 
         def worker():
             with app.app_context():
