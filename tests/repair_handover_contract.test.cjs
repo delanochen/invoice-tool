@@ -87,6 +87,13 @@ test('date and file controls share an aligned height and type buttons have visib
   assert.match(css, /\.upload-type-seg button\{[^\n]*background:#fff/);
 });
 
+test('chiller report product model is a 15Kw or 25Kw selection with a 15Kw default', () => {
+  const template = fs.readFileSync(path.join(root, 'templates/field_work.html'), 'utf8');
+  assert.match(template, /id="fieldReportProductModel"><option value="15Kw">15Kw<\/option><option value="25Kw">25Kw<\/option>/);
+  assert.match(script, /name === 'product_model' \? '15Kw' : ''/);
+  assert.match(backend, /report\['product_model'\] not in \{'15Kw', '25Kw'\}/);
+});
+
 test('after-repair capture defaults to the selected technician and drops the old owner', () => {
   assert.match(script, /repair\.is_mine === false/);
   assert.match(script, /\$\('technicianSelect'\)\.value === String\(repair\.user_id\)/);

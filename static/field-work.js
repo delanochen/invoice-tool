@@ -2960,7 +2960,7 @@
   });
   $('cancelRequest').addEventListener('click', () => $('requestDialog').close());
   const serviceFields = {
-    analysis: 'fieldReportAnalysis', parts: 'fieldReportParts',
+    analysis: 'fieldReportAnalysis', product_model: 'fieldReportProductModel', parts: 'fieldReportParts',
     warranty: 'fieldReportWarranty'
   };
   function localDate() {
@@ -3316,7 +3316,7 @@
     if (!sameRepair) {
       activeServiceStep = '';
       renderServiceSteps();
-      for (const [name, id] of Object.entries(serviceFields)) $(id).value = repair?.service_details?.[name] || '';
+      for (const [name, id] of Object.entries(serviceFields)) $(id).value = repair?.service_details?.[name] || (name === 'product_model' ? '15Kw' : '');
     }
     $('fieldReportFault').value = repair ? $('repairFault').value : '';
     $('fieldReportResult').value = repair ? $('repairResult').value : '';

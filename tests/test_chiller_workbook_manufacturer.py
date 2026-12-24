@@ -56,13 +56,17 @@ class ChillerWorkbookManufacturerTest(unittest.TestCase):
 
             repair = DatabaseRow({"completed_date": "2026-12-24", "equipment_model": "Model", "equipment_number": "EQ-1",
                                   "fault": "Fault", "result": "OK", "owner_name": "Tech", "position_number": "P1"})
-            result = build_chiller_workbook(repair, {"steps": "", "parts": ""},
+            result = build_chiller_workbook(repair, {"steps": "", "parts": "", "product_model": "25Kw",
+                                                    "warranty": "Pending confirmation"},
                                             {"order_number": "WO-1", "site_address": "Site", "client_name": "Site"},
                                             [], template_path=template, manufacturer_name="CATL")
             with ZipFile(result) as generated:
                 sheet = etree.fromstring(generated.read("xl/worksheets/sheet1.xml"))
-            cell = sheet.find(f".//{q(MAIN, 'c')}[@r='C5']")
-            self.assertEqual(cell.findtext(f"{q(MAIN, 'is')}/{q(MAIN, 't')}"), "CATL")
+            cells = {cell.get("r"): cell for cell in sheet.iter(q(MAIN, "c"))}
+            self.assertEqual(cells["C5"].findtext(f"{q(MAIN, 'is')}/{q(MAIN, 't')}"),
+                             "Sanhe Tongfei Refrigeration Co., Ltd.")
+            self.assertEqual(cells["C6"].findtext(f"{q(MAIN, 'is')}/{q(MAIN, 't')}"), "25Kw")
+            self.assertEqual(cells["F16"].findtext(f"{q(MAIN, 'is')}/{q(MAIN, 't')}"), "Yes")
 
 
 if __name__ == "__main__":

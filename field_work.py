@@ -22,6 +22,7 @@ from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
 from image_processing import compress_image, create_thumbnail
 from photo_capture_date import resolve_capture_date
 from invoice_tool.service_reports.chiller_workbook import build_chiller_workbook, chiller_report_filename
+from invoice_tool.service_reports.translation import translate_chiller_report_texts
 from invoice_tool.service_reports.field_capture import (
     earliest_watermark, fields_for_watermark, position_token, read_container_image, shifted_watermark,
     should_server_watermark, stamp_group_watermark, validate_container_llm, validate_position_llm,
@@ -1886,9 +1887,11 @@ def register_field_routes(app, api):
             if not isinstance(details, dict) or details.get('mode') not in (None, 'batch', 'repair'):
                 return jsonify(error='作业方式无效。'), 422
             mode = details.get('mode')
-            limits = {'analysis': 2000, 'steps': 4000, 'parts': 2000, 'warranty': 40,
+            limits = {'analysis': 2000, 'steps': 4000, 'parts': 2000, 'warranty': 40, 'product_model': 40,
                       'start': 20, 'stop': 20}
             report = {key: str(details.get(key) or '').strip()[:limit] for key, limit in limits.items()}
+            if report['product_model'] not in {'15Kw', '25Kw'}:
+                report['product_model'] = '15Kw'
             if mode == 'repair':
                 evidence_times = connection.execute(
                     """select captured_at, timezone_name from field_photos
@@ -2026,6 +2029,15 @@ def register_field_routes(app, api):
         template_path = Path(api['DATA_DIR']) / 'report-templates' / 'chiller_service_report.xlsx'
         if not template_path.is_file() or not os.access(template_path, os.R_OK):
             return jsonify(error='维修报告模板尚未配置，请联系管理员。'), 503
+        try:
+            translated_texts = translate_chiller_report_texts([
+                {'fault': row['fault'], 'analysis': details.get('analysis'),
+                 'steps': details.get('steps'), 'result': row['result']}
+                for row, details in repairs
+            ], call_chat=api['call_deepseek_chat'], settings=api['deepseek_assistant_settings'])
+        except Exception:
+            app.logger.warning('Chiller repair report translation failed', exc_info=True)
+            return jsonify(error='维修报告英文翻译失败，请检查翻译服务后重试导出。'), 503
         manufacturer = connection.execute(
             """select m.name_en, m.name from service_orders s
                left join manufacturers m on m.id = s.manufacturer_id where s.id = ?""", (order_id,),
@@ -2033,7 +2045,7 @@ def register_field_routes(app, api):
         manufacturer_name = ((manufacturer['name_en'] or '').strip() or (manufacturer['name'] or '').strip()) if manufacturer else ''
         output = BytesIO()
         with zipfile.ZipFile(output, 'w', zipfile.ZIP_DEFLATED) as archive:
-            for row, details in repairs:
+            for report_index, (row, details) in enumerate(repairs):
                 evidence = connection.execute(
                     'select * from field_photos where order_id = ? and equipment_session = ? order by captured_at, id',
                     (order_id, row['id']),
@@ -2053,8 +2065,11 @@ def register_field_routes(app, api):
                 while name in archive.NameToInfo:
                     name = f'{original_name[:-5]}_{suffix}.xlsx'
                     suffix += 1
-                workbook = build_chiller_workbook(row, details, order, photos, template_path=template_path,
-                                                  manufacturer_name=manufacturer_name)
+                translated = translated_texts[report_index]
+                translated_repair = dict(row) | {'fault': translated['fault'], 'result': translated['result']}
+                translated_details = details | {'analysis': translated['analysis'], 'steps': translated['steps']}
+                workbook = build_chiller_workbook(translated_repair, translated_details, order, photos,
+                                                  template_path=template_path, manufacturer_name=manufacturer_name)
                 if requested:
                     return send_file(workbook, as_attachment=True, download_name=name,
                                      mimetype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')

@@ -167,12 +167,13 @@ def build_chiller_workbook(repair, details, order, photos, *, template_path, man
         date = calendar_date.fromisoformat(str(repair["completed_date"])).strftime("%m/%d/%Y")
         steps = (line.strip() for line in details.get("steps", "").splitlines())
         site = dict(order).get("client_name") or order["site_address"] or order["order_number"]
-        warranty = {"Within warranty": "Yes", "Beyond warranty": "No"}.get(details.get("warranty"), details.get("warranty"))
+        warranty = {"Within warranty": "Yes", "Beyond warranty": "No", "Pending confirmation": "Yes"}.get(
+            details.get("warranty"), details.get("warranty"))
         values = {
             "B2": f"{order['order_number']} - {site} - {date}",
             "C4": date, "F4": ", ".join(techs) or repair["owner_name"],
-            "C5": manufacturer_name or details.get("supplier") or "",
-            "C6": details.get("product_info") or repair["equipment_model"],
+            "C5": "Sanhe Tongfei Refrigeration Co., Ltd.",
+            "C6": details.get("product_model") or "15Kw",
             "G6": repair["equipment_number"], "C7": order["site_address"],
             "E8": details.get("start"), "H8": details.get("stop"),
             # Problem Description comes from the repair record's explicit fault field.
