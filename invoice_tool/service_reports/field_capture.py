@@ -5,6 +5,7 @@ every photo in the group only when the technician saves.
 """
 import os
 import re
+import unicodedata
 from datetime import datetime, timedelta, timezone
 from io import BytesIO
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -57,9 +58,16 @@ def container_candidates(text):
     return found
 
 
+def normalize_position(value):
+    """Remove invisible spacing and standardize dash characters in site codes."""
+    text = unicodedata.normalize('NFKC', str(value or '')).upper()
+    return ''.join('-' if char in '‐‑‒–—―−﹣－' else char for char in text
+                   if not char.isspace() and unicodedata.category(char) != 'Cf')
+
+
 def position_token(value):
     """A short site code such as 62-3 or 1A2."""
-    token = re.sub(r"\s+", "", value or "").upper()
+    token = normalize_position(value)
     if not token or len(token) > 13 or not _POSITION.fullmatch(token):
         return ""
     if token.isdigit() and len(token) >= 10:
@@ -207,7 +215,7 @@ def fields_for_watermark(photo, pending):
         "equipment_number": pending.get("equipment_number") or photo.get("equipment_number") or "",
         "equipment_model": pending.get("equipment_model") or photo.get("equipment_model") or "",
         "container_number": pending.get("container_number") or photo.get("container_number") or "",
-        "position_number": pending.get("position_number") or photo.get("position_number") or "",
+        "position_number": normalize_position(pending.get("position_number") or photo.get("position_number")),
         "fault_note": pending.get("fault") or photo.get("fault_note") or "",
         "tags": pending.get("tags") or photo.get("tags") or "",
         "watermark": True,

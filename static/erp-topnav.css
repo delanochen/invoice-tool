@@ -86,7 +86,7 @@
   gap: 5px;
   height: 24px;
   padding: 0 9px;
-  font-size: 12px;
+  font-size: var(--ui-text-caption);
   color: #22303f;
   border: 1px solid transparent;
   border-radius: 0;
@@ -127,7 +127,7 @@
   gap: 5px;
   height: 24px;
   padding: 0 9px;
-  font-size: 12px;
+  font-size: var(--ui-text-caption);
   color: #22303f;
   text-decoration: none;
   border: 1px solid transparent;
@@ -156,14 +156,14 @@
   box-sizing: border-box;
   min-width: 15px;
   height: 15px;
-  margin-left: 2px;
-  padding: 0 4px;
+  margin-left: var(--ui-space-2);
+  padding: 0 var(--ui-space-4);
   font-size: 10.5px;
   font-weight: 700;
   line-height: 1;
   color: #fff;
   background: #c0271f;
-  border-radius: 8px;
+  border-radius: var(--ui-radius-large);
   font-variant-numeric: tabular-nums;
 }
 /* 当前就在消息页时一级入口是深蓝底，红徽标会糊掉 → 换成白底蓝字 */
@@ -185,7 +185,7 @@
   border: 1px solid #8a94a6;
   border-radius: 0;
   box-shadow: 3px 3px 6px rgba(15, 23, 42, .28);
-  padding: 2px;
+  padding: var(--ui-space-2);
   display: none;
   z-index: 120;
 }
@@ -196,7 +196,7 @@
   gap: 7px;
   padding: 3px 16px 3px 20px;
   border-radius: 0;
-  font-size: 12px;
+  font-size: var(--ui-text-caption);
   color: #22303f;
   text-decoration: none;
   white-space: nowrap;
@@ -253,9 +253,9 @@
   cursor: pointer;
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--ui-space-6);
   padding: 3px 16px 3px 20px;
-  font-size: 12px;
+  font-size: var(--ui-text-caption);
   color: #22303f;
   border-radius: 0;
   user-select: none;
@@ -265,7 +265,7 @@
 #topnav .nav-subgroup > summary::after {
   content: '▶';
   margin-left: auto;
-  padding-left: 10px;
+  padding-left: var(--ui-space-10);
   color: #8a94a6;
   font-size: 8px;
   font-weight: 400;
@@ -285,7 +285,7 @@
   box-shadow: 3px 3px 6px rgba(15, 23, 42, .28);
   border: 1px solid #8a94a6;
   border-radius: 0;
-  padding: 2px;
+  padding: var(--ui-space-2);
   background: #fff;
 }
 #topnav .nav-subgroup[open] > .nav-submenu { display: block; }
@@ -296,19 +296,19 @@
   flex: 0 0 auto;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--ui-space-8);
   height: 24px;
-  padding: 0 10px;
+  padding: 0 var(--ui-space-10);
   margin-left: auto;
   border-left: 0;
 }
-.topbar-user { font-size: 12px; color: #3d4c5c; white-space: nowrap; }
+.topbar-user { font-size: var(--ui-text-caption); color: #3d4c5c; white-space: nowrap; }
 .topbar-logout {
   font-size: 11.5px;
   color: #3d4c5c;
   background: linear-gradient(180deg, #ffffff 0%, #eef1f5 100%);
   border: 1px solid #b6c0cd;
-  border-radius: 2px;
+  border-radius: var(--ui-radius-small);
   padding: 2px 9px;
   text-decoration: none;
   white-space: nowrap;
@@ -325,9 +325,9 @@
 .topbar-right .sidebar-language-form { margin: 0; }
 .topbar-right .sidebar-language {
   font-size: 11.5px;
-  padding: 2px 4px;
+  padding: var(--ui-space-2) var(--ui-space-4);
   border: 1px solid #b6c0cd;
-  border-radius: 2px;
+  border-radius: var(--ui-radius-small);
   background: #fff;
   color: #3d4c5c;
   width: auto;
@@ -340,18 +340,18 @@
 @media (max-width: 760px) {
   .topbar-inner { padding: 0; flex-wrap: wrap; }
   /* 品牌区只剩汉堡按钮：占满第一行剩余宽度让按钮（margin-left:auto）与账号区同排靠右 */
-  .topbar-brand { display: flex; flex: 1 1 auto; height: 44px; padding: 0 10px; justify-content: flex-start; }
+  .topbar-brand { display: flex; flex: 1 1 auto; height: 44px; padding: 0 var(--ui-space-10); justify-content: flex-start; }
   .topbar .mobile-menu-toggle {
     display: inline-flex;
     align-items: center;
     align-self: center;
-    gap: 4px;
+    gap: var(--ui-space-4);
     height: 40px;
     min-height: 40px;
-    font-size: 14px;
+    font-size: var(--ui-text-body);
     padding: 3px 12px;
     border: 1px solid #b6c0cd;
-    border-radius: 2px;
+    border-radius: var(--ui-radius-small);
     background: linear-gradient(180deg, #ffffff 0%, #eef1f5 100%);
     color: #3d4c5c;
     cursor: pointer;
@@ -363,7 +363,7 @@
     flex: 0 0 auto;
     justify-content: flex-end;
   }
-  .topbar-right .sidebar-language { font-size: 16px; min-height: 36px; }
+  .topbar-right .sidebar-language { font-size: var(--ui-text-section); min-height: 36px; }
   #topnav {
     display: none;
     flex: 0 0 100%;
@@ -373,7 +373,7 @@
     align-items: stretch;
     background: #fff;
     border-top: 1px solid #9aa7bb;
-    padding: 4px;
+    padding: var(--ui-space-4);
     max-height: min(70dvh, calc(100dvh - 96px - env(safe-area-inset-bottom)));
     overflow-y: auto;
     padding-bottom: calc(8px + env(safe-area-inset-bottom));
@@ -384,7 +384,7 @@
   #topnav .nav-group > summary {
     height: auto;
     min-height: 44px;
-    padding: 10px 12px;
+    padding: var(--ui-space-10) var(--ui-space-12);
     border: 0;
     font-size: 15px;
   }
@@ -392,7 +392,7 @@
   #topnav .nav-group > summary::after {
     content: '▼';
     margin-left: auto;
-    padding-left: 10px;
+    padding-left: var(--ui-space-10);
     color: #8a94a6;
     font-size: 8px;
     font-weight: 400;
@@ -407,7 +407,7 @@
     display: block;
     box-shadow: none;
     border: 0;
-    padding: 0 0 4px 10px;
+    padding: 0 0 var(--ui-space-4) var(--ui-space-10);
     min-width: 0;
   }
   #topnav .nav-subgroup > .nav-submenu {
@@ -418,9 +418,9 @@
     min-width: 0;
   }
   #topnav .nav-subgroup > summary::after { content: '▼'; }
-  #topnav .nav-submenu a { padding: 10px 12px; font-size: 15px; min-height: 44px; display: flex; align-items: center; }
+  #topnav .nav-submenu a { padding: var(--ui-space-10) var(--ui-space-12); font-size: 15px; min-height: 44px; display: flex; align-items: center; }
   /* 抽屉里的行高更松，图标跟着放大一档才不会显得太小 */
-  #topnav .nav-entry { height: auto; min-height: 44px; padding: 10px 12px; font-size: 15px; }
+  #topnav .nav-entry { height: auto; min-height: 44px; padding: var(--ui-space-10) var(--ui-space-12); font-size: 15px; }
   #topnav .nav-entry svg,
   #topnav .nav-item-icon { width: 15px; height: 15px; }
 }

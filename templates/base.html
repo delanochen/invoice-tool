@@ -12,6 +12,7 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Prasinos Power">
+    <link rel="stylesheet" href="{{ url_for('static', filename='design-tokens.css', v=app_version) }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='ios-pwa.css', v=app_version) }}">
     <script src="{{ url_for('static', filename='ios-pwa.js', v=app_version) }}"></script>
     <title>{% block title %}发票工具{% endblock %}</title>
