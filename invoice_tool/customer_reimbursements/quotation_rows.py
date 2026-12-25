@@ -127,17 +127,27 @@ def build_quotation_settlement_rows(order, quotation_revision, *, _parse_quotati
             worker_report["worker_public_transport_hours"] = (
                 to_float(worker["worker_public_transport_hours"]) + public_hours_from_mode
             )
+            # 注入出行方式：拆分逻辑据此对自驾/历史清零交通工时，避免自驾工时再进
+            # 交通工时费重复计收；随行工时保留。
+            worker_report["worker_travel_mode"] = mode
             labor_hours = split_report_labor_hours(worker_report, len(workers))
             work_date = report_actual_date(report)
-            # 自驾时长已并入「交通工时」按交通工时单价计费（与自驾工时单价同一费率），
-            # 里程费只保留里程金额，不再把工时钱折进里程。
-            driving_hours = 0.0
-            if mode == "rental_drive":
+
+            is_driver = mode in {"self_drive", "legacy"}
+            # 随行、飞机、租车不计里程。
+            if mode in {"following", "flight", "rental_drive"}:
                 billing_miles = 0
             elif report["mileage_billing_method"] == "per_vehicle":
-                billing_miles = worker["driving_miles"] if mode in {"self_drive", "legacy"} else 0
+                billing_miles = worker["driving_miles"] if is_driver else 0
             else:
-                billing_miles = worker["driving_miles"] if mode in {"self_drive", "following", "legacy"} else 0
+                billing_miles = worker["driving_miles"] if is_driver else 0
+            # 仅时长档不计里程。
+            if driving_mode == "time_only":
+                billing_miles = 0
+            # 自驾工时：里程档不计工时；时长档 / 里程＋时长档计入，随自驾交通计费合并结算。
+            driving_hours = to_float(worker["travel_hours"]) if is_driver else 0.0
+            if driving_mode == "mileage_only":
+                driving_hours = 0.0
             driving_amount = driving_transport_amount(
                 driving_mode, billing_miles, driving_hours, mileage_rate, driving_time_rate
             )
@@ -224,6 +234,9 @@ def customer_reimbursement_seed_rows(order_id, *, build_quotation_settlement_row
             worker_report["worker_public_transport_hours"] = (
                 to_float(worker["worker_public_transport_hours"]) + public_hours_from_mode
             )
+            # 合同口径：自驾只按里程、随行按时长；注入出行方式后拆分逻辑对自驾/历史
+            # 清零交通工时，避免自驾工时与里程费重复计收。
+            worker_report["worker_travel_mode"] = mode
             labor_hours = split_report_labor_hours(worker_report, len(workers))
             work_date = report_actual_date(report)
             resolved_rates, _missing = resolve_contract_rates(order_id, work_date)
@@ -233,12 +246,14 @@ def customer_reimbursement_seed_rows(order_id, *, build_quotation_settlement_row
             overtime_rate = resolved_rates["overtime_rate"]
             holiday_rate = resolved_rates["holiday_rate"]
             mileage_rate = resolved_rates["mileage_rate"]
-            if mode == "rental_drive":
+            is_driver = mode in {"self_drive", "legacy"}
+            # 随行、飞机、租车不计里程；合同自驾只走里程。
+            if mode in {"following", "flight", "rental_drive"}:
                 billing_miles = 0
             elif report["mileage_billing_method"] == "per_vehicle":
-                billing_miles = worker["driving_miles"] if mode in {"self_drive", "legacy"} else 0
+                billing_miles = worker["driving_miles"] if is_driver else 0
             else:
-                billing_miles = worker["driving_miles"] if mode in {"self_drive", "following", "legacy"} else 0
+                billing_miles = worker["driving_miles"] if is_driver else 0
             row = {
                 "source_report_id": report["id"],
                 "source_worker_user_id": worker["worker_user_id"],
