@@ -30,7 +30,7 @@ from invoice_tool.batch_exports.service import ensure_export_job_schema, utcnow_
 from invoice_tool.service_reports.translation import chiller_translation_export_error, translate_chiller_report_texts
 from invoice_tool.service_reports.warranty import manufacturer_warranty_status
 from invoice_tool.service_reports.field_capture import (
-    earliest_watermark, fields_for_watermark, position_token, read_container_image, shifted_watermark,
+    earliest_watermark, fields_for_watermark, normalize_position, position_token, read_container_image, shifted_watermark,
     should_server_watermark, stamp_group_watermark, validate_container_llm, validate_position_llm,
 )
 from invoice_tool.service_reports.field_repairs import (
@@ -1454,7 +1454,7 @@ def register_field_routes(app, api):
         has_device_metadata = any(key in request.form for key in ('equipment_number', 'position_number', 'container_number', 'pump_fuse_numbers',
                                                                    'equipment_session', 'no_equipment_number'))
         equipment_number = request.form.get('equipment_number', '').strip()[:200]
-        position_number = request.form.get('position_number', '').strip().upper()[:200]
+        position_number = normalize_position(request.form.get('position_number', ''))[:200]
         container_number = request.form.get('container_number', '').strip().upper()[:200]
         pump_fuse_numbers = request.form.get('pump_fuse_numbers', '').strip()[:200]
         equipment_session = request.form.get('equipment_session', '').strip()[:64]
@@ -1643,7 +1643,7 @@ def register_field_routes(app, api):
             'equipment_number': str(payload.get('equipment_number') or '').strip()[:200],
             'equipment_model': str(payload.get('equipment_model') or '').strip()[:200],
             'container_number': str(payload.get('container_number') or '').strip().upper()[:200],
-            'position_number': str(payload.get('position_number') or '').strip().upper()[:200],
+            'position_number': normalize_position(payload.get('position_number'))[:200],
             'fault': str(payload.get('fault') or '').strip()[:4000],
         }
         rows = api['db']().execute(
@@ -1840,7 +1840,8 @@ def register_field_routes(app, api):
         if not isinstance(data, dict):
             return jsonify(error='维修记录格式无效。'), 422
         def value(key, limit):
-            return str(data.get(key) or '').strip()[:limit]
+            raw = str(data.get(key) or '').strip()
+            return (normalize_position(raw) if key == 'position_number' else raw)[:limit]
 
         repair_id = value('id', 64)
         if not re.fullmatch('[0-9a-f]{32}', repair_id):

@@ -5,13 +5,17 @@ from io import BytesIO
 from PIL import Image
 
 from invoice_tool.service_reports.field_capture import (
-    assess_container, container_candidates, fields_for_watermark, iso6346_check_digit,
+    assess_container, container_candidates, fields_for_watermark, iso6346_check_digit, normalize_position,
     read_container_image, shifted_watermark, should_server_watermark, stamp_group_watermark, validate_container_llm,
     validate_position_llm, watermark_lines,
 )
 
 
 class ContainerCheckDigitTest(unittest.TestCase):
+    def test_position_removes_invisible_spacing_and_standardizes_dashes(self):
+        self.assertEqual(normalize_position('13A105-\u2006A-02'), '13A105-A-02')
+        self.assertEqual(normalize_position('１３Ａ１０５–\u200bＡ-０２'), '13A105-A-02')
+
     def test_known_iso_number_matches(self):
         self.assertEqual(iso6346_check_digit("CSQU305438"), "3")
         assessed = assess_container("CSQU 305438 3")

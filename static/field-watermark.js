@@ -63,7 +63,7 @@
     const rows = [
       ...(String(context.equipment_number || '').trim() ? [['Machine No.', String(context.equipment_number).trim(), 2]] : []),
       ...(String(context.equipment_model || '').trim() ? [['Model', String(context.equipment_model).trim(), 2]] : []),
-      ...(String(context.position_number || '').trim() ? [['Location No.', String(context.position_number).trim(), 1]] : []),
+      ...(String(context.position_number || '').trim() ? [['Location No.', (window.normalizeFieldPosition || (value => String(value).trim()))(context.position_number), 1]] : []),
       ...(String(context.container_number || '').trim() ? [['Container No.', String(context.container_number).trim(), 1]] : []),
       ['Type', type, 1],
       ...(noteText ? [['备注', noteText, 2]] : []),

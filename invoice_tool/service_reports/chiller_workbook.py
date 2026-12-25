@@ -9,6 +9,7 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 from lxml import etree
 from PIL import Image, ImageDraw, ImageFont, ImageOps
+from invoice_tool.service_reports.field_capture import normalize_position
 
 
 SHEET = "xl/worksheets/sheet1.xml"
@@ -482,7 +483,7 @@ def build_combined_chiller_workbook(reports, order, *, template_path, manufactur
         photo_groups = []
         for report in reports:
             item_repair, item_details = report["repair"], report["details"]
-            position = str(item_repair["position_number"] or "位置号未填写").strip()
+            position = normalize_position(item_repair["position_number"]) or "位置号未填写"
             positions.append(position)
             model = str(item_details.get("product_model") or "15Kw").strip()
             if model and model not in product_models:
