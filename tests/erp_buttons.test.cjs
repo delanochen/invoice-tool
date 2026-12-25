@@ -29,7 +29,7 @@ test('browser: action dimensions stay equal across page styles and responsive st
   const browser = await chromium.launch({headless: true, ...(process.env.ERP_BUTTON_BROWSER ? {channel: process.env.ERP_BUTTON_BROWSER} : {})});
   try {
     const page = await browser.newPage();
-    const css = ['styles.css', 'erp-ui.css', 'workspace.css'].map(f => read('static/' + f)).join('\n');
+    const css = ['design-tokens.css', 'styles.css', 'erp-ui.css', 'workspace.css'].map(f => read('static/' + f)).join('\n');
     const fixture = `
       <main><div class="erp-app erp-compact" style="display:block;height:auto">
         <header class="erp-toolbar"><div class="service-report-nav">

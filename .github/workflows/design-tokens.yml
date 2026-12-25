@@ -1,0 +1,27 @@
+name: Design tokens
+on:
+  pull_request:
+  push:
+    branches: [main, staging]
+jobs:
+  design-tokens:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --prefix "$RUNNER_TEMP/design-tokens" --no-audit --no-fund postcss@8.5.16
+      - name: Check new first-party geometry
+        env:
+          NODE_PATH: ${{ runner.temp }}/design-tokens/node_modules
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [[ "$BASE" =~ ^0+$ ]]; then
+            BASE=$(git rev-list --max-parents=0 HEAD | head -1)
+          fi
+          node scripts/check-design-tokens.cjs "$BASE"

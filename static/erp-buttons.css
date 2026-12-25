@@ -4,16 +4,16 @@
  * Navigation tabs, map/camera controls and grid widgets are not action buttons.
  */
 :root {
-  --erp-button-height: 28px;
-  --erp-button-font-size: 12px;
-  --erp-button-line-height: 18px;
-  --erp-button-padding-x: 9px;
-  --erp-button-radius: 2px;
+  --erp-button-height: var(--ui-size-erp-action);
+  --erp-button-font-size: var(--ui-text-caption);
+  --erp-button-line-height: var(--ui-leading-compact);
+  --erp-button-padding-x: var(--ui-erp-action-inset);
+  --erp-button-radius: var(--ui-radius-small);
 }
 @media (max-width: 640px) {
   :root {
-    --erp-button-height: 32px;
-    --erp-button-font-size: 13px;
+    --erp-button-height: var(--ui-size-erp-action-compact);
+    --erp-button-font-size: var(--ui-text-compact);
   }
 }
 @media screen {
@@ -44,7 +44,7 @@
     white-space: nowrap !important;
     text-decoration: none;
     vertical-align: middle;
-    gap: 4px;
+    gap: var(--ui-space-4);
   }
   body :is(
     .erp-btn, .button, .unified-file-button, .photo-local-picker,

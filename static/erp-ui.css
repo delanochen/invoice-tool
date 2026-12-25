@@ -145,7 +145,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 8px;
+  gap: var(--ui-space-4) var(--ui-space-8);
   position: sticky;
   top: 0;
   z-index: 12;
@@ -156,19 +156,19 @@
 .erp-toolbar-title {
   display: flex;
   align-items: baseline;
-  gap: 8px;
-  font-size: 13px;
+  gap: var(--ui-space-8);
+  font-size: var(--ui-text-compact);
   font-weight: 700;
   letter-spacing: .2px;
   white-space: nowrap;
 }
 .erp-toolbar-title small { color: var(--erp-muted); font-weight: 400; font-size: 11px; }
 .erp-toolbar-spacer { flex: 1 1 auto; }
-.erp-toolbar-group { display: flex; align-items: center; gap: 4px; }
+.erp-toolbar-group { display: flex; align-items: center; gap: var(--ui-space-4); }
 .erp-badge {
   padding: 0 5px;
   border: 1px solid var(--erp-line);
-  border-radius: 2px;
+  border-radius: var(--ui-radius-small);
   background: #fff;
   color: var(--erp-muted);
   font-size: 11px;
@@ -186,7 +186,7 @@
   background: linear-gradient(180deg, #ffffff 0%, #eef1f5 100%);
   color: var(--erp-ink);
   font: inherit;
-  font-size: 12px;
+  font-size: var(--ui-text-caption);
   line-height: 1.3;
   cursor: pointer;
   white-space: nowrap;
@@ -196,9 +196,9 @@
 .erp-btn:disabled { opacity: .55; cursor: default; }
 .erp-btn.primary { border-color: #2b5fd9; background: linear-gradient(180deg, #4a7cf0 0%, #2b5fd9 100%); color: #fff; }
 .erp-btn.primary:hover { background: linear-gradient(180deg, #5b89f5 0%, #3567e3 100%); }
-.erp-btn.link { border-color: transparent; background: none; color: var(--erp-accent); text-decoration: underline; padding: 2px 4px; }
+.erp-btn.link { border-color: transparent; background: none; color: var(--erp-accent); text-decoration: underline; padding: var(--ui-space-2) var(--ui-space-4); }
 @media (max-width: 640px) {
-  .erp-btn { min-height: 30px; padding: 4px 10px; font-size: 13px; }
+  .erp-btn { min-height: 30px; padding: var(--ui-space-4) var(--ui-space-10); font-size: var(--ui-text-compact); }
   .erp-app .erp-badge { display: none; }
 }
 
@@ -207,11 +207,11 @@
   grid-area: nav;
   background: var(--erp-nav-bg);
   border-right: 1px solid var(--erp-line);
-  padding: 6px 0;
+  padding: var(--ui-space-6) 0;
   overflow: auto;
 }
 .erp-nav-title {
-  padding: 4px 10px 6px;
+  padding: var(--ui-space-4) var(--ui-space-10) var(--ui-space-6);
   color: var(--erp-muted);
   font-size: 11px;
   font-weight: 700;
@@ -219,13 +219,13 @@
   text-transform: uppercase;
 }
 .erp-nav-tree { list-style: none; margin: 0; padding: 0; }
-.erp-nav-tree ul { list-style: none; margin: 0; padding: 0 0 0 12px; }
+.erp-nav-tree ul { list-style: none; margin: 0; padding: 0 0 0 var(--ui-space-12); }
 .erp-nav-item {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--ui-space-6);
   width: 100%;
-  padding: 4px 8px 4px 10px;
+  padding: var(--ui-space-4) var(--ui-space-8) var(--ui-space-4) var(--ui-space-10);
   /* 覆盖 styles.css 全局 button{justify-content:center}：否则无计数的条目会整体居中偏移 */
   justify-content: flex-start;
   color: inherit;
@@ -266,10 +266,10 @@
     flex: 1 1 0;
     flex-direction: column;
     justify-content: center;
-    gap: 2px;
+    gap: var(--ui-space-2);
     min-height: 48px;
-    padding: 4px 2px;
-    font-size: 12px;
+    padding: var(--ui-space-4) var(--ui-space-2);
+    font-size: var(--ui-text-caption);
     text-align: center;
     border: 0;
   }
@@ -304,11 +304,11 @@
   min-height: 0;
   overflow: auto;
 }
-.erp-panel-actions { flex: 0 0 auto; display: flex; gap: 6px; padding-top: 6px; }
+.erp-panel-actions { flex: 0 0 auto; display: flex; gap: var(--ui-space-6); padding-top: var(--ui-space-6); }
 .erp-tabs {
   display: flex;
   align-items: stretch;
-  gap: 2px;
+  gap: var(--ui-space-2);
   padding: 3px 6px 0;
   background: #e7ebf1;
   border-bottom: 1px solid var(--erp-line);
@@ -327,7 +327,7 @@
   background: linear-gradient(180deg, #f4f6f9 0%, #e3e8ef 100%);
   color: #49556a;
   font: inherit;
-  font-size: 12px;
+  font-size: var(--ui-text-caption);
   cursor: pointer;
   white-space: nowrap;
 }
@@ -340,7 +340,7 @@
 }
 .erp-tab .count { color: var(--erp-muted); font-size: 11px; font-weight: 600; }
 .erp-tab .dot { width: 6px; height: 6px; border-radius: 50%; background: #f59e0b; flex: 0 0 auto; }
-.erp-panel { display: none; padding: 6px; background: var(--erp-panel); min-width: 0; }
+.erp-panel { display: none; padding: var(--ui-space-6); background: var(--erp-panel); min-width: 0; }
 .erp-panel.active { display: block; }
 .erp-tab-nav { display: none; }
 
@@ -349,14 +349,14 @@
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
-  gap: 6px 8px;
-  padding: 6px 8px;
-  margin-bottom: 8px;
+  gap: var(--ui-space-6) var(--ui-space-8);
+  padding: var(--ui-space-6) var(--ui-space-8);
+  margin-bottom: var(--ui-space-8);
   background: var(--erp-head);
   border: 1px solid var(--erp-line);
   border-radius: var(--erp-radius);
 }
-.erp-field { display: flex; flex-direction: column; gap: 2px; font-size: 11px; color: #47536a; }
+.erp-field { display: flex; flex-direction: column; gap: var(--ui-space-2); font-size: 11px; color: #47536a; }
 .erp-field > input, .erp-field > select {
   min-height: 24px;
   min-width: 118px;
@@ -366,14 +366,14 @@
   background: #fff;
   color: var(--erp-ink);
   font: inherit;
-  font-size: 12px;
+  font-size: var(--ui-text-caption);
 }
 .erp-field > input:focus, .erp-field > select:focus { outline: 1px solid var(--erp-accent); border-color: var(--erp-accent); }
 .erp-filter-actions { display: flex; gap: 5px; flex: 0 0 auto; }
 .erp-filter-note { flex: 1 1 100%; color: var(--erp-muted); font-size: 11px; }
 @media (max-width: 1024px) {
-  .erp-filter { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
-  .erp-field > input, .erp-field > select { min-height: 40px; font-size: 16px; width: 100%; }
+  .erp-filter { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ui-space-6); }
+  .erp-field > input, .erp-field > select { min-height: 40px; font-size: var(--ui-text-section); width: 100%; }
   .erp-filter-actions { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, 1fr); }
   .erp-filter.collapsed { display: none; }
   .erp-app .erp-filter-toggle { display: inline-flex; }
@@ -401,7 +401,7 @@
 .erp-app .report-multi-field {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--ui-space-2);
   min-width: 150px;
   font-size: 11px;
   font-weight: 600;
@@ -413,12 +413,12 @@
   align-items: center;
   min-width: 118px;
   min-height: 24px;
-  padding: 2px 6px;
+  padding: var(--ui-space-2) var(--ui-space-6);
   border: 1px solid #a9b4c5;
   border-radius: var(--erp-radius);
-  font-size: 12px;
+  font-size: var(--ui-text-caption);
 }
-.erp-app .report-multi-options label { padding: 4px 6px; }
+.erp-app .report-multi-options label { padding: var(--ui-space-4) var(--ui-space-6); }
 /* 兄弟起步的明细/汇总面板：同样让表格区吃掉剩余高度并内部滚动 */
 .erp-body > .erp-panel.active > .table-scroll { flex: 1 1 auto; min-height: 0; overflow: auto; }
 .erp-app .system-grid { margin: 0; color: var(--erp-ink); }
@@ -430,7 +430,7 @@
 }
 .erp-app .grid-tools {
   padding: 4px 5px;
-  gap: 4px;
+  gap: var(--ui-space-4);
   background: var(--erp-head);
   border-bottom: 1px solid var(--erp-line);
   border-radius: 0;
@@ -451,7 +451,7 @@
   background: transparent;
 }
 .erp-app .system-grid .tabulator-col-content { padding: 3px 5px; }
-.erp-app .system-grid .tabulator-col-title { font-size: 12px; font-weight: 700; }
+.erp-app .system-grid .tabulator-col-title { font-size: var(--ui-text-caption); font-weight: 700; }
 .erp-app .system-grid .tabulator-col-sortable:hover { background: #e1e9f5; }
 .erp-app .system-grid .tabulator-row { min-height: var(--erp-row-height); border-bottom: 1px solid var(--erp-line-soft); }
 .erp-app .system-grid .tabulator-row.tabulator-row-even { background: #fafbfd; }
@@ -477,7 +477,7 @@
 .erp-app .system-grid .tabulator .tabulator-row.tabulator-calcs { background: var(--erp-total) !important; color: #6b5108; }
 .erp-app .system-grid .tabulator-footer .tabulator-calcs-holder .tabulator-row { background: #ffe9a8 !important; }
 .erp-app .system-grid .tabulator-row.tabulator-group { background: #eef2f7; font-size: 11.5px; }
-.erp-app .system-grid .status { border-radius: 2px; padding: 0 5px; font-size: 11px; font-weight: 700; }
+.erp-app .system-grid .status { border-radius: var(--ui-radius-small); padding: 0 5px; font-size: 11px; font-weight: 700; }
 .erp-app .system-grid a { color: var(--erp-accent); font-weight: 600; }
 /* 列宽拖拽手柄：Tabulator 在表头和每一行的 cell 里都插了一个 .tabulator-col-resize-handle
    （6px 宽的透明条，用来拖拽列宽）。ERP 之前给它加了一条常显的 dotted 边框，而它落在
@@ -516,9 +516,9 @@
 .erp-grid tbody tr:hover td { background: var(--erp-hover); }
 .erp-grid tbody tr.is-selected td { background: var(--erp-select); }
 .erp-grid td.num, .erp-grid th.num { text-align: right; }
-.erp-grid td.empty { text-align: center; color: var(--erp-muted); padding: 16px; }
+.erp-grid td.empty { text-align: center; color: var(--erp-muted); padding: var(--ui-space-16); }
 .erp-grid tfoot td { background: var(--erp-total); font-weight: 700; border-top: 1px solid var(--erp-line); }
-.erp-grid .row-actions { display: flex; gap: 4px; }
+.erp-grid .row-actions { display: flex; gap: var(--ui-space-4); }
 /* 工单列表「工单结算」状态色。故意避开本页已有颜色：
    未开票灰 #f2f4f7/#667085、已开票与已核销绿 #ecfdf3/#027a48、
    待核销琥珀 #fff7e6/#9a6700、已开票行绿、已核销行灰、未核销关闭行粉红 #fff1f0、
@@ -528,7 +528,7 @@
   align-items: center;
   border-radius: 999px;
   padding: 1px 7px;
-  font-size: 12px;
+  font-size: var(--ui-text-caption);
   font-weight: 800;
   line-height: 18px;
   white-space: nowrap;
@@ -558,12 +558,12 @@
   display: flex;
   flex-direction: column;
   gap: 1px;
-  padding: 2px 10px;
+  padding: var(--ui-space-2) var(--ui-space-10);
   border-right: 1px solid var(--erp-line);
   min-width: 120px;
 }
 .erp-summary-item span { color: var(--erp-muted); font-size: 10.5px; letter-spacing: .3px; }
-.erp-summary-item strong { font-size: 13px; font-weight: 700; }
+.erp-summary-item strong { font-size: var(--ui-text-compact); font-weight: 700; }
 .erp-summary-item.neg strong { color: #b42318; }
 .erp-summary-item.pos strong { color: #027a48; }
 .erp-summary-item.warn strong { color: #b45309; }
@@ -581,13 +581,13 @@
   grid-area: status;
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--ui-space-12);
   flex-wrap: wrap;
   position: sticky;
   bottom: 0;
   z-index: 10;
   min-height: 22px;   /* 与 --erp-status-h 的兜底值一致，无 JS 时汇总栏也不会压住状态栏 */
-  padding: 2px 8px;
+  padding: var(--ui-space-2) var(--ui-space-8);
   background: linear-gradient(180deg, #e7ebf1 0%, #dde3ea 100%);
   border-top: 1px solid var(--erp-line);
   color: #4b5565;
@@ -600,7 +600,7 @@
 /* 覆盖 styles.css 的 .detail-grid（gap 14px）：ERP 页面字段行距收紧，矮窗口一屏可见 */
 .erp-app .detail-grid { gap: 5px 28px; }
 .erp-app .detail-grid p { gap: 1px; }
-.erp-app .detail-grid strong { font-size: 12px; }
+.erp-app .detail-grid strong { font-size: var(--ui-text-caption); }
 .erp-app .detail-grid p span { font-size: 12.5px; }
 
 /* ------------------------------------------------- 紧凑录入层（.erp-compact） */
@@ -608,22 +608,22 @@
    C/S 客户端密度（26px 控件、2px 圆角、12px 字号、5px 行距），
    一屏能放下更多字段。规则全部限定在 .erp-compact 内，不影响其它页面。 */
 .erp-compact .panel,
-.erp-compact .login-card { padding: 9px 12px; margin-bottom: 8px; border-radius: var(--erp-radius); }
+.erp-compact .login-card { padding: 9px 12px; margin-bottom: var(--ui-space-8); border-radius: var(--erp-radius); }
 .erp-compact .page-header {
   padding: 5px 10px;
-  margin-bottom: 6px;
+  margin-bottom: var(--ui-space-6);
   border-bottom: 1px solid var(--erp-line);
   background: linear-gradient(180deg, #f8fafc 0%, #e6ebf2 100%);
-  gap: 8px;
+  gap: var(--ui-space-8);
 }
 .erp-compact .page-header h1 { margin: 0; font-size: 15px; letter-spacing: .2px; }
-.erp-compact .eyebrow { font-size: 11px; margin: 0 0 2px; }
+.erp-compact .eyebrow { font-size: 11px; margin: 0 0 var(--ui-space-2); }
 .erp-compact .muted-line { font-size: 11.5px; }
 .erp-compact h1 { font-size: 15px; }
-.erp-compact h2 { font-size: 13px; }
+.erp-compact h2 { font-size: var(--ui-text-compact); }
 .erp-compact h3 { font-size: 12.5px; }
 .erp-compact label,
-.erp-compact .field-label { gap: 3px; font-size: 12px; color: #3c4759; }
+.erp-compact .field-label { gap: 3px; font-size: var(--ui-text-caption); color: #3c4759; }
 .erp-compact input,
 .erp-compact select,
 .erp-compact textarea {
@@ -633,7 +633,7 @@
   border: 1px solid #a9b4c5;
   border-radius: var(--erp-radius);
   font-family: inherit;
-  font-size: 12px;
+  font-size: var(--ui-text-caption);
   color: var(--erp-ink);
   background: #fff;
 }
@@ -643,8 +643,8 @@
 .erp-compact input[type="file"]::file-selector-button,
 .erp-compact input[type="file"]::-webkit-file-upload-button {
   min-height: 26px;
-  padding: 0 8px;
-  font-size: 12px;
+  padding: 0 var(--ui-space-8);
+  font-size: var(--ui-text-caption);
 }
 .erp-compact input[type="checkbox"],
 .erp-compact input[type="radio"] { width: 14px; height: 14px; min-height: 0; margin: 0; }
@@ -655,7 +655,7 @@
   border: 1px solid var(--erp-line);
   border-radius: var(--erp-radius);
   background: linear-gradient(180deg, #ffffff 0%, #eef1f5 100%);
-  font-size: 12px;
+  font-size: var(--ui-text-caption);
   line-height: 1.3;
 }
 .erp-compact button:hover,
@@ -663,19 +663,19 @@
 .erp-compact .primary { border-color: #2b5fd9; background: linear-gradient(180deg, #4a7cf0 0%, #2b5fd9 100%); color: #fff; }
 .erp-compact .danger { border-color: #fecdca; background: #fff1f0; color: var(--danger); }
 .erp-compact .form-grid { gap: 5px 16px; }
-.erp-compact .form-stack { gap: 8px; }
+.erp-compact .form-stack { gap: var(--ui-space-8); }
 .erp-compact .settings-layout,
-.erp-compact .attachment-grid { gap: 8px 16px; }
-.erp-compact .full { margin-top: 8px; }
+.erp-compact .attachment-grid { gap: var(--ui-space-8) var(--ui-space-16); }
+.erp-compact .full { margin-top: var(--ui-space-8); }
 .erp-compact .subsection,
-.erp-compact .permission-section-title { margin-top: 10px; padding-top: 7px; }
+.erp-compact .permission-section-title { margin-top: var(--ui-space-10); padding-top: 7px; }
 .erp-compact .detail-grid { gap: 5px 28px; }
 .erp-compact .detail-grid p { gap: 1px; }
-.erp-compact .detail-grid strong { font-size: 12px; }
+.erp-compact .detail-grid strong { font-size: var(--ui-text-caption); }
 .erp-compact .detail-grid p span { font-size: 12.5px; }
 .erp-compact .list-table,
 .erp-compact .invoice-table,
-.erp-compact .spreadsheet-table { font-size: 12px; }
+.erp-compact .spreadsheet-table { font-size: var(--ui-text-caption); }
 .erp-compact .list-table th,
 .erp-compact .list-table td,
 .erp-compact .invoice-table th,
@@ -685,24 +685,24 @@
 .erp-compact .list-table input,
 .erp-compact .list-table select,
 .erp-compact .spreadsheet-table input,
-.erp-compact .spreadsheet-table select { min-height: 22px; height: 24px; padding: 1px 4px; font-size: 12px; font-family: inherit; }
-.erp-compact .panel-title { margin-bottom: 4px; }
-.erp-compact .toolbar-actions { gap: 4px; }
-.erp-compact .filter-bar { gap: 5px 8px; margin-bottom: 8px; }
-.erp-compact .filter-bar label { font-size: 12px; }
+.erp-compact .spreadsheet-table select { min-height: 22px; height: 24px; padding: 1px 4px; font-size: var(--ui-text-caption); font-family: inherit; }
+.erp-compact .panel-title { margin-bottom: var(--ui-space-4); }
+.erp-compact .toolbar-actions { gap: var(--ui-space-4); }
+.erp-compact .filter-bar { gap: 5px 8px; margin-bottom: var(--ui-space-8); }
+.erp-compact .filter-bar label { font-size: var(--ui-text-caption); }
 .erp-compact .actions,
 .erp-compact .form-actions { gap: 5px; }
-.erp-compact .row-actions { gap: 4px; }
-.erp-compact .status { border-radius: 2px; padding: 1px 6px; font-size: 11px; }
+.erp-compact .row-actions { gap: var(--ui-space-4); }
+.erp-compact .status { border-radius: var(--ui-radius-small); padding: 1px 6px; font-size: 11px; }
 .erp-compact .file-list li,
-.erp-compact .selected-attachment-item { padding: 5px 8px; font-size: 12px; }
-.erp-compact .check-chip { padding: 3px 8px; font-size: 12px; }
+.erp-compact .selected-attachment-item { padding: 5px 8px; font-size: var(--ui-text-caption); }
+.erp-compact .check-chip { padding: 3px 8px; font-size: var(--ui-text-caption); }
 .erp-compact .modal { padding: 14px; }
-.erp-compact .modal-header { margin-bottom: 10px; }
+.erp-compact .modal-header { margin-bottom: var(--ui-space-10); }
 .erp-compact .modal-header h2 { font-size: 15px; }
 
 /* -------------------------------------------------- MobileWorkOrderCard */
-.erp-cards { display: none; flex-direction: column; gap: 6px; }
+.erp-cards { display: none; flex-direction: column; gap: var(--ui-space-6); }
 .erp-card {
   border: 1px solid var(--erp-line);
   border-left: 3px solid #98a6b8;
@@ -724,15 +724,15 @@
 .erp-card.neg { border-left-color: #b42318; }
 .erp-card.pos { border-left-color: #12b76a; }
 .erp-card.warn { border-left-color: #f59e0b; }
-.erp-card-head { display: flex; align-items: baseline; gap: 6px; justify-content: space-between; }
-.erp-card-code { font-size: 13px; font-weight: 700; color: var(--erp-accent); }
+.erp-card-head { display: flex; align-items: baseline; gap: var(--ui-space-6); justify-content: space-between; }
+.erp-card-code { font-size: var(--ui-text-compact); font-weight: 700; color: var(--erp-accent); }
 .erp-card-customer { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #374151; }
-.erp-card-sub { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 2px; color: var(--erp-muted); font-size: 11px; }
+.erp-card-sub { display: flex; flex-wrap: wrap; gap: var(--ui-space-4) var(--ui-space-10); margin-top: var(--ui-space-2); color: var(--erp-muted); font-size: 11px; }
 .erp-card-metrics {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 1px;
-  margin-top: 6px;
+  margin-top: var(--ui-space-6);
   background: var(--erp-line-soft);
   border: 1px solid var(--erp-line-soft);
 }
@@ -753,23 +753,23 @@
 .erp-card-metric strong { font-size: 12.5px; }
 .erp-card-metric strong.neg { color: #b42318; }
 .erp-card-metric strong.pos { color: #027a48; }
-.erp-card-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; }
-.erp-empty { padding: 20px; text-align: center; color: var(--erp-muted); }
+.erp-card-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--ui-space-8); margin-top: var(--ui-space-6); }
+.erp-empty { padding: var(--ui-space-20); text-align: center; color: var(--erp-muted); }
 
 /* 设备维修清单（手机卡片）：一行信息量少、行高被压扁，这里单独放大字号与间距 */
 .repair-ledger-card { padding: 12px 14px; }
-.repair-ledger-card .erp-card-head { gap: 10px; padding-bottom: 8px; border-bottom: 1px solid var(--erp-line-soft); }
+.repair-ledger-card .erp-card-head { gap: var(--ui-space-10); padding-bottom: var(--ui-space-8); border-bottom: 1px solid var(--erp-line-soft); }
 .repair-ledger-card .erp-card-code { font-size: 15px; }
 .repair-ledger-card .erp-card-customer { font-size: 12.5px; }
 .repair-ledger-card .erp-card-sub {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 9px 14px;
-  margin-top: 10px;
+  margin-top: var(--ui-space-10);
   font-size: 11.5px;
   color: var(--erp-muted);
 }
-.repair-ledger-card .erp-card-sub span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.repair-ledger-card .erp-card-sub span { display: flex; flex-direction: column; gap: var(--ui-space-2); min-width: 0; }
 .repair-ledger-card .erp-card-sub b {
   font-size: 13.5px;
   font-weight: 600;
@@ -787,10 +787,10 @@
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
-.repair-ledger-card .erp-card-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 10px; }
+.repair-ledger-card .erp-card-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: var(--ui-space-10); }
 .repair-ledger-card .erp-card-metric { padding: 6px 9px; text-align: left; }
 .repair-ledger-card .erp-card-metric span { font-size: 10.5px; }
-.repair-ledger-card .erp-card-metric strong { font-size: 14px; }
+.repair-ledger-card .erp-card-metric strong { font-size: var(--ui-text-body); }
 @media (max-width: 1024px) {
   .erp-cards { display: flex; }
   /* 只在「有卡片承载数据」的页面隐藏桌面网格（数据由卡片呈现）。
@@ -891,28 +891,28 @@
 .erp-detail-head {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 6px 8px;
+  gap: var(--ui-space-8);
+  padding: var(--ui-space-6) var(--ui-space-8);
   background: linear-gradient(180deg, #f8fafc 0%, #e6ebf2 100%);
   border-bottom: 1px solid var(--erp-line);
 }
-.erp-detail-head strong { font-size: 13px; }
+.erp-detail-head strong { font-size: var(--ui-text-compact); }
 .erp-detail-head .erp-btn { margin-left: auto; }
-.erp-detail-body { flex: 1 1 auto; overflow: auto; padding: 8px; }
+.erp-detail-body { flex: 1 1 auto; overflow: auto; padding: var(--ui-space-8); }
 .erp-detail-metrics {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 1px;
-  margin-bottom: 8px;
+  margin-bottom: var(--ui-space-8);
   background: var(--erp-line-soft);
   border: 1px solid var(--erp-line);
 }
-.erp-detail-metrics div { padding: 4px 6px; background: #fff; text-align: right; }
+.erp-detail-metrics div { padding: var(--ui-space-4) var(--ui-space-6); background: #fff; text-align: right; }
 .erp-detail-metrics span { display: block; color: var(--erp-muted); font-size: 10.5px; }
-.erp-detail-metrics strong { font-size: 13px; }
+.erp-detail-metrics strong { font-size: var(--ui-text-compact); }
 .erp-detail-section-title {
-  margin: 6px 0 4px;
-  padding: 2px 4px;
+  margin: var(--ui-space-6) 0 var(--ui-space-4);
+  padding: var(--ui-space-2) var(--ui-space-4);
   background: #eaeef4;
   border: 1px solid var(--erp-line-soft);
   color: #41506a;
@@ -924,29 +924,29 @@
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 1px;
-  margin: 6px 0 8px;
+  margin: var(--ui-space-6) 0 var(--ui-space-8);
   background: var(--erp-line-soft);
   border: 1px solid var(--erp-line);
 }
-.erp-source-metric { padding: 4px 8px; background: #fff; }
+.erp-source-metric { padding: var(--ui-space-4) var(--ui-space-8); background: #fff; }
 .erp-source-metric > span { display: block; color: var(--erp-muted); font-size: 10.5px; letter-spacing: .3px; }
-.erp-source-metric strong { font-size: 13px; font-weight: 700; }
+.erp-source-metric strong { font-size: var(--ui-text-compact); font-weight: 700; }
 .erp-source-metric strong.neg { color: #b42318; }
 .erp-source-metric strong.pos { color: #027a48; }
 .erp-source-metric small { display: block; margin-top: 1px; color: var(--erp-muted); font-size: 10.5px; }
 /* 工单结算面板：四个小计 + 合计一行铺满，禁止换行多出一片灰底 */
-.erp-source-metrics.is-settlement { grid-template-columns: repeat(5, minmax(0, 1fr)); margin-bottom: 8px; }
+.erp-source-metrics.is-settlement { grid-template-columns: repeat(5, minmax(0, 1fr)); margin-bottom: var(--ui-space-8); }
 .erp-source-metrics.is-settlement .erp-source-metric.is-total {
   background: #f2f6fc;
   border-left: 1px solid var(--erp-line);
 }
 .erp-source-metrics.is-settlement .erp-source-metric.is-total > span { color: #0b4a9b; font-weight: 700; }
-.erp-source-metrics.is-settlement .erp-source-metric.is-total strong { font-size: 14px; color: #0b4a9b; }
+.erp-source-metrics.is-settlement .erp-source-metric.is-total strong { font-size: var(--ui-text-body); color: #0b4a9b; }
 @media (max-width: 1024px) {
   .erp-source-metrics { grid-template-columns: 1fr; }
   .erp-source-metrics.is-settlement { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-.erp-detail-list { width: 100%; border-collapse: separate; border-spacing: 0; background: #fff; border: 1px solid var(--erp-line); font-size: 12px; }
+.erp-detail-list { width: 100%; border-collapse: separate; border-spacing: 0; background: #fff; border: 1px solid var(--erp-line); font-size: var(--ui-text-caption); }
 .erp-detail-list th, .erp-detail-list td {
   padding: 2px 5px;
   border-right: 1px solid var(--erp-line-soft);
@@ -981,13 +981,13 @@
      行列、把工具栏甩到页面底部。这里必须显式清零。 */
   grid-area: auto;
   position: static;
-  margin-bottom: 6px;
+  margin-bottom: var(--ui-space-6);
   border: 1px solid var(--erp-line);
   border-radius: var(--erp-radius);
 }
-.service-order-map-page .erp-toolbar .erp-badge strong { font-size: 12px; color: var(--erp-ink); }
+.service-order-map-page .erp-toolbar .erp-badge strong { font-size: var(--ui-text-caption); color: var(--erp-ink); }
 .erp-map-progress { color: var(--erp-muted); font-size: 11px; }
-.erp-map-progress:not(:empty)::before { content: "·"; margin: 0 6px; color: var(--erp-line); }
+.erp-map-progress:not(:empty)::before { content: "·"; margin: 0 var(--ui-space-6); color: var(--erp-line); }
 
 /* ---- FilterBar：一行放得下，控件 26px ---- */
 .service-order-map-page .map-toolbar {
@@ -995,7 +995,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 5px 6px;
-  margin-bottom: 6px;
+  margin-bottom: var(--ui-space-6);
   padding: 5px 8px;
   background: var(--erp-head);
   border: 1px solid var(--erp-line);
@@ -1004,19 +1004,19 @@
 .service-order-map-page .map-toolbar .map-search-field { flex: 1 1 240px; min-width: 168px; max-width: none; }
 .service-order-map-page .map-toolbar .map-search-field input {
   min-height: 26px;
-  padding: 2px 6px;
+  padding: var(--ui-space-2) var(--ui-space-6);
   border: 1px solid #a9b4c5;
   border-radius: var(--erp-radius);
-  font-size: 12px;
+  font-size: var(--ui-text-caption);
 }
 .service-order-map-page .map-toolbar .map-filter-select { flex: 0 1 148px; min-width: 112px; max-width: 168px; }
 .service-order-map-page .map-toolbar .multi-select summary {
   justify-content: space-between;
   min-height: 26px;
-  padding: 2px 6px;
+  padding: var(--ui-space-2) var(--ui-space-6);
   border: 1px solid #a9b4c5;
   border-radius: var(--erp-radius);
-  font-size: 12px;
+  font-size: var(--ui-text-caption);
 }
 /* 折叠箭头改成 ERP/C-S 惯例的实心小三角，不再用旋转的 ">" */
 .service-order-map-page .map-toolbar .multi-select summary::after {
@@ -1039,10 +1039,10 @@
   box-shadow: 3px 3px 6px rgba(15, 23, 42, .22);
 }
 .service-order-map-page .map-toolbar .multi-select-menu label {
-  gap: 6px;
+  gap: var(--ui-space-6);
   padding: 3px 5px;
   border-radius: 0;
-  font-size: 12px;
+  font-size: var(--ui-text-caption);
   font-weight: 400;
 }
 .service-order-map-page .map-toolbar .multi-select-menu label:hover { background: var(--erp-hover); }
@@ -1052,7 +1052,7 @@
   padding: 0 7px;
   border: 1px solid var(--erp-line);
   border-radius: var(--erp-radius);
-  font-size: 12px;
+  font-size: var(--ui-text-caption);
   color: var(--erp-ink);
   background: #fff;
 }
@@ -1062,8 +1062,8 @@
   .service-order-map-page .map-toolbar .map-search-field,
   .service-order-map-page .map-toolbar .map-filter-select { flex: 1 1 100%; min-width: 0; max-width: none; }
   .service-order-map-page .map-toolbar .map-search-field input,
-  .service-order-map-page .map-toolbar label.map-mode-toggle { min-height: 32px; font-size: 13px; }
-  .service-order-map-page .map-toolbar .multi-select summary { min-height: 32px; font-size: 13px; }
+  .service-order-map-page .map-toolbar label.map-mode-toggle { min-height: 32px; font-size: var(--ui-text-compact); }
+  .service-order-map-page .map-toolbar .multi-select summary { min-height: 32px; font-size: var(--ui-text-compact); }
 }
 
 /* ------------------------------------------------ 服务端提示浮层（.flash-stack） */
@@ -1083,24 +1083,24 @@
    镜像出来的 Tabulator 副本在同一个 document 里，样式按元素选择器给，两份都生效。 */
 .erp-grid .ledger-select-col { width: 34px; text-align: center; }
 .erp-grid .ledger-select-col input[type="checkbox"] { margin: 0; cursor: pointer; }
-.erp-cards .ledger-card-check { display: inline-flex; align-items: center; margin-right: 6px; }
+.erp-cards .ledger-card-check { display: inline-flex; align-items: center; margin-right: var(--ui-space-6); }
 .erp-cards .ledger-card-check input[type="checkbox"] { margin: 0; cursor: pointer; }
 
 /* ------------------------------------------------ Payment Statement（Phase 5A）
    一次实际员工付款的完整付款说明。纯 read model：样式只负责分块与小计表。 */
 .statement-block { margin: 10px 0 18px; }
-.statement-block-title { display: flex; align-items: center; gap: 10px; margin: 6px 0; }
-.statement-subtotal { margin-top: 8px; max-width: 640px; }
+.statement-block-title { display: flex; align-items: center; gap: var(--ui-space-10); margin: var(--ui-space-6) 0; }
+.statement-subtotal { margin-top: var(--ui-space-8); max-width: 640px; }
 .statement-subtotal td { background: var(--panel-alt, #fafafa); }
 .statement-review-warn { border-color: #fde68a; color: #92400e; background: #fffbeb; }
 .erp-app .text-danger { color: var(--danger, #b91c1c); }
 
 /* ERP compact filters and multi-select controls */
-.erp-filterbar { display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:8px 10px; align-items:end; padding:8px 10px; border-bottom:1px solid var(--erp-border,#d9dee7); background:var(--erp-panel,#fff); }
-.service-order-filterbar { grid-template-columns:minmax(210px,1.8fr) repeat(8,minmax(95px,1fr)) auto; gap:6px 8px; overflow-x:auto; }
+.erp-filterbar { display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:var(--ui-space-8) var(--ui-space-10); align-items:end; padding:var(--ui-space-8) var(--ui-space-10); border-bottom:1px solid var(--erp-border,#d9dee7); background:var(--erp-panel,#fff); }
+.service-order-filterbar { grid-template-columns:minmax(210px,1.8fr) repeat(8,minmax(95px,1fr)) auto; gap:var(--ui-space-6) var(--ui-space-8); overflow-x:auto; }
 .erp-filterbar label { display:grid; gap:3px; min-width:0; font-size:11px; color:var(--erp-muted,#5b6574); }
-.erp-filterbar input,.erp-filterbar select { width:100%; min-width:0; height:28px; min-height:28px; padding:3px 7px; font-size:12px; }
-.erp-filterbar .erp-filter-actions { display:flex; gap:6px; align-items:center; min-height:28px; white-space:nowrap; }
+.erp-filterbar input,.erp-filterbar select { width:100%; min-width:0; height:28px; min-height:28px; padding:3px 7px; font-size:var(--ui-text-caption); }
+.erp-filterbar .erp-filter-actions { display:flex; gap:var(--ui-space-6); align-items:center; min-height:28px; white-space:nowrap; }
 .erp-app .erp-grid input[type="checkbox"],
 .erp-app .erp-toolbar input[type="checkbox"],
 .erp-app .erp-filterbar input[type="checkbox"],
@@ -1121,7 +1121,7 @@
   min-width: 0;
   max-width: 100%;
   padding: 2px 5px;
-  font-size: 12px;
+  font-size: var(--ui-text-caption);
   line-height: normal;
 }
 .erp-filter .erp-field > input[type="date"] { width: 100%; }
@@ -1133,7 +1133,7 @@
     width: 100%;
     height: 32px;
     min-height: 32px;
-    font-size: 13px;
+    font-size: var(--ui-text-compact);
   }
   .erp-filter > .erp-filter-note { grid-column: 1 / -1; }
 }
@@ -1143,11 +1143,11 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
-  padding: 6px 0 2px;
-  font-size: 13px;
+  gap: var(--ui-space-8);
+  padding: var(--ui-space-6) 0 var(--ui-space-2);
+  font-size: var(--ui-text-compact);
 }
-.attachment-pager .pager { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-left: auto; }
-.attachment-pager .pager-jump { display: flex; align-items: center; gap: 4px; }
-.attachment-pager .pager-jump label { display: flex; align-items: center; gap: 4px; white-space: nowrap; }
-.attachment-pager .pager-jump input[type="number"] { width: 64px; padding: 2px 4px; text-align: center; }
+.attachment-pager .pager { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ui-space-6); margin-left: auto; }
+.attachment-pager .pager-jump { display: flex; align-items: center; gap: var(--ui-space-4); }
+.attachment-pager .pager-jump label { display: flex; align-items: center; gap: var(--ui-space-4); white-space: nowrap; }
+.attachment-pager .pager-jump input[type="number"] { width: 64px; padding: var(--ui-space-2) var(--ui-space-4); text-align: center; }
