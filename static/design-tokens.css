@@ -1,0 +1,67 @@
+:root {
+  --ui-space-0: 0;
+  --ui-space-2: 2px;
+  --ui-space-4: 4px;
+  --ui-space-6: 6px;
+  --ui-space-8: 8px;
+  --ui-space-10: 10px;
+  --ui-space-12: 12px;
+  --ui-space-16: 16px;
+  --ui-space-20: 20px;
+  --ui-space-24: 24px;
+  --ui-space-28: 28px;
+  --ui-space-32: 32px;
+  --ui-space-36: 36px;
+  --ui-space-40: 40px;
+  --ui-space-48: 48px;
+  --ui-space-52: 52px;
+  --ui-space-56: 56px;
+  --ui-radius-none: 0;
+  --ui-radius-small: 2px;
+  --ui-radius-medium: 4px;
+  --ui-radius-large: 8px;
+  --ui-radius-card: 12px;
+  --ui-radius-pill: 9999px;
+  --ui-text-caption: 12px;
+  --ui-text-compact: 13px;
+  --ui-text-body: 14px;
+  --ui-text-section: 16px;
+  --ui-text-subtitle: 20px;
+  --ui-text-title: 24px;
+  --ui-text-display: 32px;
+  --ui-leading-compact: 18px;
+  --ui-leading-body: 20px;
+  --ui-target-touch: 44px;
+  --ui-target-large: 48px;
+  --ui-size-login-panel: 440px;
+  --ui-size-brand-mark: 56px;
+  --ui-size-erp-action: 28px;
+  --ui-size-erp-action-compact: 32px;
+  --ui-erp-action-inset: 9px;
+  /* Existing compact field controls and camera notification bounds. */
+  --ui-field-segment-inset: 3px;
+  --ui-field-secondary-control: 36px;
+  --ui-field-selection-mark: .78em;
+  --ui-field-notice-height: 4.5em;
+  --ui-field-notice-width: 140px;
+  --ui-field-notice-leading: 1.35;
+  --ui-field-control-leading: 1.2;
+  --ui-field-calendar-icon: 17px;
+  --ui-grid-columns: 4;
+  --ui-page-gutter: var(--ui-space-12);
+  --ui-grid-gap: var(--ui-space-12);
+}
+
+@media (min-width: 480px) {
+  :root { --ui-page-gutter: var(--ui-space-16); }
+}
+@media (min-width: 640px) {
+  :root { --ui-grid-columns: 8; --ui-grid-gap: var(--ui-space-16); }
+}
+@media (min-width: 1024px) {
+  :root { --ui-grid-columns: 12; --ui-page-gutter: var(--ui-space-24); --ui-grid-gap: var(--ui-space-20); }
+}
+/* 1366px retains the x-large grid geometry. */
+@media (min-width: 1920px) {
+  :root { --ui-page-gutter: var(--ui-space-32); --ui-grid-gap: var(--ui-space-24); }
+}

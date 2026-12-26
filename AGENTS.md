@@ -1,5 +1,11 @@
 # Agent instructions for this repository
 
+## Frontend design and rendered verification
+
+- Before creating or modifying a frontend page, read `DESIGN.md` and apply `.agents/skills/frontend-design/SKILL.md`.
+- Use shared Design Tokens for spacing, radii, typography, and fixed component geometry. Run `node scripts/check-design-tokens.cjs HEAD`.
+- Render affected pages and states, capture and inspect desktop, mobile, and landscape screenshots, then fix and recheck alignment, whitespace, hierarchy, clipping, and mobile fit before completion. Follow the evidence requirements in `DESIGN.md`.
+
 ## Interface style and button contract
 
 - Keep management interfaces in the established compact ERP style.
