@@ -33,6 +33,8 @@
   --ui-leading-body: 20px;
   --ui-target-touch: 44px;
   --ui-target-large: 48px;
+  --ui-photo-gallery-tile-min: 128px;
+  --ui-field-gallery-bar-offset: 76px;
   --ui-size-login-panel: 440px;
   --ui-size-brand-mark: 56px;
   --ui-size-erp-action: 28px;

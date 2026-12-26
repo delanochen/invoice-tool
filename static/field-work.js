@@ -19,6 +19,9 @@
   let manualUploadInProgress = false;
   let batch = null, timeAuthorized = false, useSystemTime = true, draftSelection = null;
   let ledgerPhotos = [], ledgerPhotoIndex = 0, ledgerTouchStart = null;
+  let ledgerQuery = null, ledgerLoading = false, ledgerTruncated = false;
+  let ledgerRequestNumber = 0, ledgerGalleryOpen = false, ledgerZipBusy = false;
+  const ledgerSelection = new Set();
   let cachedQueuePhotos = [], draftPhotoIndex = 0, draftSwipable = false;
   let captureMode = 'camera', deviceStatusText = '', groupTimeResolve = null;
   let uploadWatermark = false, pendingUploadWatermark = false, wmItems = [], wmBusy = false;
@@ -714,6 +717,16 @@
     $('nameplatePendingConfirm').hidden = true;
     $('retryPendingNameplate').hidden = true;
   }
+  function openRecognitionPage() {
+    const dialog = $('recognitionDialog');
+    const image = $('recognitionPageImage');
+    const source = nameplateDrawnUrl || nameplatePreview;
+    image.hidden = !source;
+    if (source) image.src = source;
+    else image.removeAttribute('src');
+    if (!dialog.open) dialog.showModal();
+  }
+
   function showPendingNameplate(file, options = {}) {
     clearNameplatePreview();
     nameplateBlob = file;
@@ -777,7 +790,7 @@
       $('nameplateStatus').textContent = '识别完成，请核对。';
       $('nameplatePendingConfirm').hidden = false;
       hideRecognizeProgress();
-      if (!$('recognitionDialog').open) $('recognitionDialog').showModal();
+      openRecognitionPage();
     } catch (error) {
       if (!recognizeCancelled) {
         showPendingNameplateFailure(error, !saveDraft || nameplateDrafts.has(file));
@@ -1025,7 +1038,7 @@
       applyRecognizedDevice(result.candidates?.[0], result.equipment_model);
       $('nameplateStatus').textContent = '识别完成，请核对。';
       $('nameplatePendingConfirm').hidden = false;
-      $('recognitionDialog').showModal();
+      openRecognitionPage();
     } catch(error) {
       if (!automatic && !faultMode && nameplateBlob && !recognizeCancelled) {
         showPendingNameplateFailure(error, nameplateDrafts.has(nameplateBlob));
@@ -1109,10 +1122,37 @@
       request.onerror = () => reject(request.error);
     }));
   }
+  const profilePages = new Map([
+    ['#profile', 'profile'],
+    ['#profile/settings', 'profileSettings'],
+    ['#profile/photo-tags', 'profilePhotoTags'],
+  ]);
+
+  function updateProfileAddress(hash, push = false) {
+    const url = new URL(window.location.href);
+    if (url.hash === hash) return;
+    url.hash = hash;
+    const state = { ...history.state, fieldProfileChild: push };
+    if (push) history.pushState(state, '', url);
+    else history.replaceState(state, '', url);
+  }
+
+  function showProfilePageFromAddress() {
+    const name = profilePages.get(window.location.hash);
+    if (!name || !identityReady) return;
+    panel(name);
+    const heading = document.querySelector('[data-panel="' + name + '"] :is(h1,h2)');
+    heading?.setAttribute('tabindex', '-1');
+    heading?.focus({ preventScroll: true });
+    window.scrollTo(0, 0);
+  }
+
   function panel(name) {
+    if (name === 'profile') updateProfileAddress('#profile');
+    else if (!name.startsWith('profile') && profilePages.has(window.location.hash)) updateProfileAddress('');
     document.body.dataset.panel = name;
     document.querySelectorAll('[data-panel]').forEach(el => { el.hidden = el.dataset.panel !== name; });
-    document.querySelectorAll('[data-tab]').forEach(el => el.setAttribute('aria-current', el.dataset.tab === name ? 'page':'false'));
+    document.querySelectorAll('[data-tab]').forEach(el => el.setAttribute('aria-current', el.dataset.tab === (name.startsWith('profile') ? 'profile' : name) ? 'page':'false'));
     if (name !== 'camera') stopCamera();
     if (name === 'orders') renderOrders();
     if (name === 'ledger') { seedLedgerDateDefaults(); loadLedger(); }
@@ -1136,6 +1176,12 @@
   }
   function lock(message) {
     bootstrapGeneration++;
+    ledgerRequestNumber++;
+    ledgerLoading = false;
+    ledgerQuery = null;
+    ledgerPhotos = [];
+    ledgerSelection.clear();
+    if ($('ledgerShareDialog')?.open) $('ledgerShareDialog').close();
     if ($('captureDateDialog').open) finishCaptureDate(null);
     deleteDraftSnapshot = null; $('deleteAllDraftsDialog').close();
     identityReady = false;
@@ -1180,7 +1226,7 @@
     $('workspace').hidden = false;
     // 首屏补上 panel 状态：拍照页的扁平样式依赖 body[data-panel="camera"]。
     // 只在首次初始化时设置，避免回到前台/网络恢复时把用户从其它 tab 踢回拍照。
-    if (!document.body.dataset.panel) panel('camera');
+    if (!document.body.dataset.panel) panel(profilePages.get(window.location.hash) || 'camera');
     $('operatorName').textContent = profile.user.name;
     $('profileName').textContent = profile.user.name;
     $('headerVersion').textContent = profile.version ? 'V' + profile.version : '';
@@ -1994,7 +2040,7 @@
       list.append(btn);
     });
     if (!activeAccountTags().length && !tagSelected.size) {
-      list.append(textNode('p', '还没有标签，请到「我的 → 常用照片标签」里添加。', 'muted'));
+      list.append(textNode('p', '还没有标签，请到「我的 → 照片标签」里添加。', 'muted'));
     }
     $('tagCount').textContent = fieldText(`已选 ${tagSelected.size}/${PHOTO_TAG_MAX}`);
   }
@@ -2006,7 +2052,7 @@
     }
     renderTagChips();
   }
-  // 标签的新增只在「我的 → 常用照片标签」里做，拍照流程只负责选择已有标签。
+  // 标签的新增只在「我的 → 照片标签」里做，拍照流程只负责选择已有标签。
   async function addManagedTag() {
     const input = $('manageTagInput'); if (!input) return;
     const label = input.value.trim().slice(0, PHOTO_TAG_LABEL_LIMIT);
@@ -2155,7 +2201,7 @@
         $('nameplatePending').hidden = false;
         $('nameplatePendingConfirm').hidden = false;
         hideRecognizeProgress();
-        if (!$('recognitionDialog').open) $('recognitionDialog').showModal();
+        openRecognitionPage();
       } else if (photo.photo_role === 'container') {
         pending.container_number = result.container_number || '';
         photo.recognized_container = pending.container_number;
@@ -2858,20 +2904,117 @@
     setKindChoiceActive(null); $('photoNote').value=''; resizePhotoNote(); setUploadWatermark(false);
     await renderQueue();
   }
+  function updateLedgerSelection() {
+    const count = ledgerSelection.size;
+    $('ledgerSelectionCount').textContent = fieldText('已选') + ' ' + count + ' ' + fieldText('张');
+    $('ledgerSelectAll').disabled = ledgerLoading || ledgerTruncated || count === ledgerPhotos.length;
+    $('ledgerClearSelection').disabled = ledgerLoading || !count;
+    $('ledgerShareSelected').disabled = ledgerLoading || !count;
+    $('ledgerZipSelected').disabled = ledgerLoading || !count || ledgerZipBusy;
+    $('ledgerGalleryGrid').querySelectorAll('input[type="checkbox"]').forEach(input => {
+      input.checked = ledgerSelection.has(Number(input.value));
+    });
+  }
+  function setLedgerGallery(open) {
+    ledgerGalleryOpen = open;
+    $('ledgerGalleryToggle').setAttribute('aria-pressed', String(open));
+    $('ledgerGalleryToggle').textContent = fieldText(open ? '返回台账' : '相册选择');
+    $('ledgerGallery').hidden = !open;
+    $('ledgerList').hidden = open;
+    $('photoBatchDownload').hidden = open || ledgerLoading || !ledgerPhotos.length || ledgerTruncated;
+    if (open) renderLedgerGallery();
+  }
+  function renderLedgerGallery() {
+    const status = $('ledgerGalleryStatus');
+    status.textContent = fieldText(ledgerLoading ? '正在查询照片…' : ledgerQuery === null
+      ? '照片未加载，请重新查询。' : ledgerTruncated
+      ? '只显示前 2000 张。请缩小筛选范围后全选。' : ledgerPhotos.length ? '' : '没有符合条件的照片。');
+    status.hidden = !status.textContent;
+    const cards = ledgerPhotos.map((photo, index) => {
+      const card = textNode('div', '', 'ledger-gallery-card');
+      const thumbnail = document.createElement('button');
+      thumbnail.type = 'button';
+      thumbnail.className = 'ledger-gallery-thumbnail';
+      const time = window.formatPhotoTime(photo.captured_at, photo.timezone_name);
+      const description = [photo.position_number, time].filter(Boolean).join(' · ');
+      thumbnail.setAttribute('aria-label', fieldText('查看照片') + ' ' + description);
+      thumbnail.addEventListener('click', () => openLedgerPhoto(index));
+      const image = document.createElement('img');
+      image.src = photo.thumbnail;
+      image.alt = '';
+      image.loading = 'lazy';
+      thumbnail.append(image);
+      const checkbox = document.createElement('input');
+      checkbox.type = 'checkbox';
+      checkbox.value = photo.id;
+      checkbox.disabled = ledgerLoading;
+      checkbox.setAttribute('aria-label', fieldText('选择照片') + ' ' + description);
+      checkbox.addEventListener('change', () => {
+        if (checkbox.checked) ledgerSelection.add(Number(photo.id));
+        else ledgerSelection.delete(Number(photo.id));
+        updateLedgerSelection();
+      });
+      card.append(thumbnail, checkbox, textNode('span', description, 'ledger-gallery-caption'));
+      return card;
+    });
+    $('ledgerGalleryGrid').replaceChildren(...cards);
+    updateLedgerSelection();
+  }
+  async function downloadLedgerSelection(query, photos) {
+    if (ledgerZipBusy || !photos.length) return;
+    ledgerZipBusy = true;
+    updateLedgerSelection();
+    try {
+      const response = await requestAPI('/api/field/photos.zip?' + query, {
+        method: 'POST',
+        headers: {'Content-Type':'application/json', 'X-Field-Token':profile.csrf},
+        body: JSON.stringify({photo_ids:photos.map(photo => Number(photo.id))}),
+      });
+      if (!response.ok || !response.headers.get('Content-Type')?.startsWith('application/zip')) {
+        const result = await response.json().catch(() => ({}));
+        throw new Error(result.error || '无法下载所选照片，请重新查询后重试。');
+      }
+      const href = URL.createObjectURL(await response.blob());
+      const link = document.createElement('a');
+      link.href = href;
+      link.download = 'selected-field-photos.zip';
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(href), 10000);
+    } finally {
+      ledgerZipBusy = false;
+      updateLedgerSelection();
+    }
+  }
   async function loadLedger() {
     if (!identityReady) return;
-    $('photoBatchDownload').hidden = true;
+    const requestNumber = ++ledgerRequestNumber;
     const params = new URLSearchParams(new FormData($('ledgerFilter')));
+    const query = params.toString();
+    if (ledgerQuery !== query) ledgerSelection.clear();
+    ledgerLoading = true;
+    ledgerPhotos = [];
+    $('photoBatchDownload').hidden = true;
+    if (ledgerGalleryOpen) renderLedgerGallery();
     $('exportLedger').href = '/api/field/photos.xlsx?'+params;
     $('repairReport').href = '/reports/field-repairs?'+params;
     try {
       const response = await requestAPI('/api/field/photos?'+params,{cache:'no-store'});
+      if (requestNumber !== ledgerRequestNumber) return;
       if (response.status === 401 || response.status === 403) { lock('请重新登录后查询台账。'); return; }
       if (!response.ok) throw new Error('查询失败');
-      const result = await response.json(); ledgerPhotos = result.rows; $('ledgerList').replaceChildren();
+      const result = await response.json();
+      if (requestNumber !== ledgerRequestNumber) return;
+      ledgerPhotos = result.rows;
+      ledgerQuery = query;
+      ledgerTruncated = result.truncated;
+      const available = new Set(ledgerPhotos.map(photo => Number(photo.id)));
+      for (const id of ledgerSelection) if (!available.has(id)) ledgerSelection.delete(id);
+      $('ledgerList').replaceChildren();
       $('photoBatchDownload').dataset.photoQuery = params.toString();
       $('photoBatchDownload').querySelector('[data-photo-zip]').href = '/api/field/photos.zip?'+params;
-      $('photoBatchDownload').hidden = !result.rows.length || result.truncated;
+      $('photoBatchDownload').hidden = ledgerGalleryOpen || !result.rows.length || result.truncated;
       const table = document.createElement('table'); table.className = 'ledger-table';
       const thead = document.createElement('thead'), headerRow = document.createElement('tr');
       ['照片','照片类型','工单','客户','站点','铭牌号','位置号','集装箱号','施工员','实际拍摄账号','拍摄时间','接收时间','水印','现场位置','标签','备注','来源'].forEach(label => headerRow.append(textNode('th',fieldText(label))));
@@ -2905,7 +3048,17 @@
           if(index===10 && photo.location_verified){const locationLink=document.createElement('a');locationLink.href=`https://www.google.com/maps?q=${photo.latitude},${photo.longitude}`;locationLink.target='_blank';locationLink.rel='noopener';locationLink.textContent=cell.textContent;cell.replaceChildren(locationLink);} row.append(cell); });
         tbody.append(row);
       });
-    } catch(error) { setFieldText('ledgerList', '台账需要联网查看。待上传照片请到“拍照”页面查看。'); }
+    } catch(error) {
+      if (requestNumber !== ledgerRequestNumber) return;
+      ledgerQuery = null;
+      ledgerSelection.clear();
+      setFieldText('ledgerList', '台账需要联网查看。待上传照片请到“拍照”页面查看。');
+    } finally {
+      if (requestNumber === ledgerRequestNumber) {
+        ledgerLoading = false;
+        if (ledgerGalleryOpen) renderLedgerGallery();
+      }
+    }
   }
   function openLedgerPhoto(index) {
     if (!ledgerPhotos.length) return;
@@ -3781,7 +3934,7 @@
   $('nameplatePendingConfirm').addEventListener('click', () => {
     if ($('recognitionDialog').open) return;
     if (!$('recognizedNumber').textContent.trim() && nameplateBlob) { recognizeNameplateFile(nameplateBlob); return; }
-    $('recognitionDialog').showModal();
+    openRecognitionPage();
   });
   $('retryRecognitionFile').addEventListener('change', () => { const [file] = chosenFiles($('retryRecognitionFile')); $('recognitionDialog').close(); if (file) recognizeNameplateFile(file); });
   $('retrySamePhoto').addEventListener('click', () => {
@@ -4157,7 +4310,78 @@
     scale => setImageAttachmentPreviewZoom(scale));
   document.addEventListener('keydown',event=>{if(!$('ledgerPhotoDialog').open)return;if(event.key==='ArrowLeft')openLedgerPhoto(ledgerPhotoIndex-1);if(event.key==='ArrowRight')openLedgerPhoto(ledgerPhotoIndex+1);});
   $('ledgerFilter').addEventListener('submit', event => { event.preventDefault(); loadLedger(); });
+  $('ledgerFilter').elements.position_number.addEventListener('input', () => {
+    $('ledgerFilter').elements.position_exact.value = '';
+  });
+  $('ledgerGalleryToggle').addEventListener('click', () => {
+    setLedgerGallery(!ledgerGalleryOpen);
+    $(ledgerGalleryOpen ? 'ledgerGallery' : 'ledgerFilter').scrollIntoView({block:'start'});
+  });
+  $('ledgerSelectAll').addEventListener('click', () => {
+    for (const photo of ledgerPhotos) ledgerSelection.add(Number(photo.id));
+    updateLedgerSelection();
+  });
+  $('ledgerClearSelection').addEventListener('click', () => {
+    ledgerSelection.clear();
+    updateLedgerSelection();
+  });
+  $('ledgerShareSelected').addEventListener('click', () => {
+    const photos = ledgerPhotos.filter(photo => ledgerSelection.has(Number(photo.id)));
+    const query = ledgerQuery;
+    if (!photos.length || query === null) return;
+    $('photoBatchDownload').dispatchEvent(new CustomEvent('field:share-selected', {
+      detail: {photos, download: () => downloadLedgerSelection(query, photos)},
+    }));
+  });
+  $('ledgerZipSelected').addEventListener('click', async () => {
+    const photos = ledgerPhotos.filter(photo => ledgerSelection.has(Number(photo.id)));
+    try {
+      await downloadLedgerSelection(ledgerQuery, photos);
+    } catch (error) {
+      $('ledgerGalleryStatus').textContent = error.message;
+      $('ledgerGalleryStatus').hidden = false;
+    }
+  });
+  $('viewDevicePhotos').addEventListener('click', () => {
+    const repair = activeRepair;
+    const order = chosenOrder();
+    if (!repair || !order || !repair.position_number) return;
+    const form = $('ledgerFilter');
+    const orderSelect = $('ledgerOrder');
+    if (![...orderSelect.options].some(option => option.value === String(order.id))) {
+      orderSelect.add(new Option(order.order_number + ' · ' + order.client_name, order.id));
+    }
+    orderSelect.value = String(order.id);
+    form.elements.photo_type.value = 'equipment';
+    form.elements.position_number.value = repair.position_number;
+    form.elements.position_exact.value = '1';
+    form.elements.equipment_number.value = '';
+    form.elements.container_number.value = '';
+    form.elements.date_from.value = repair.maintenance_date || localDateString(new Date());
+    form.elements.date_to.value = form.elements.date_from.value;
+    panel('ledger');
+    setLedgerGallery(true);
+    $('ledgerGallery').scrollIntoView({block:'start'});
+  });
   document.querySelectorAll('[data-tab]').forEach(button => button.addEventListener('click', () => panel(button.dataset.tab)));
+  $('profileOrders').addEventListener('click', () => {
+    panel('orders');
+    $('orderSearch').focus();
+  });
+  document.querySelectorAll('[data-profile-page]').forEach(button => {
+    button.addEventListener('click', () => {
+      const next = button.dataset.profilePage;
+      if (next === 'profile' && history.state?.fieldProfileChild) {
+        history.back();
+        return;
+      }
+      const hash = [...profilePages].find(([, name]) => name === next)?.[0];
+      if (!hash) return;
+      updateProfileAddress(hash, next !== 'profile');
+      showProfilePageFromAddress();
+    });
+  });
+  window.addEventListener('hashchange', showProfilePageFromAddress);
   $('fieldLogout').addEventListener('click', () => { localStorage.removeItem(SESSION_KEY); identityReady = false; stopCamera(); });
   window.addEventListener('storage', event => { if (event.key === SESSION_KEY && event.newValue === null) lock('账号已退出，请重新登录。'); });
   // 页面重新可见或从缓存恢复时，缓存的 IDB 句柄可能已被系统关闭：只作废缓存，下次访问自动重连。

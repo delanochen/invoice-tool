@@ -1194,8 +1194,11 @@ def register_field_routes(app, api):
         # 外部员工只看被指派工单，外部管理员只看本客户工单。
         return api['service_order_access_filters']()
 
-    def photo_rows():
+    def photo_rows(photo_ids=None):
         clauses, params = photo_clauses()
+        if photo_ids is not None:
+            clauses.append('p.id in (' + ','.join('?' for _ in photo_ids) + ')')
+            params.extend(photo_ids)
         order_number = request.args.get('order_number', '').strip()
         if order_number:
             clauses.append('instr(lower(service_orders.order_number), lower(?)) > 0')
@@ -1207,7 +1210,10 @@ def register_field_routes(app, api):
         for key in ('equipment_number', 'position_number', 'container_number'):
             value = request.args.get(key, '').strip()
             if value:
-                clauses.append(f'instr(lower(p.{key}), lower(?)) > 0')
+                if key == 'position_number' and request.args.get('position_exact') == '1':
+                    clauses.append('lower(p.position_number) = lower(?)')
+                else:
+                    clauses.append(f'instr(lower(p.{key}), lower(?)) > 0')
                 params.append(value)
         site = request.args.get('site', '').strip()
         if site:
@@ -2403,10 +2409,21 @@ def register_field_routes(app, api):
         buffer.seek(0)
         return send_file(buffer, as_attachment=True, download_name='field-photos.xlsx', mimetype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
 
-    @app.get('/api/field/photos.zip')
+    @app.route('/api/field/photos.zip', methods=['GET', 'POST'])
     @access
     def field_photo_download_zip():
-        rows = photo_rows()
+        photo_ids = None
+        if request.method == 'POST':
+            check_write()
+            data = request.get_json(silent=True)
+            photo_ids = data.get('photo_ids') if isinstance(data, dict) else None
+            if (not isinstance(photo_ids, list) or not 1 <= len(photo_ids) <= 2000
+                    or any(type(photo_id) is not int or not 0 < photo_id <= 2**53 - 1 for photo_id in photo_ids)
+                    or len(set(photo_ids)) != len(photo_ids)):
+                return jsonify(error='请选择有效的照片，最多 2000 张。'), 422
+        rows = photo_rows(photo_ids)
+        if photo_ids is not None and len(rows) != len(photo_ids):
+            return jsonify(error='部分所选照片已不存在或无权查看，请重新查询后选择。'), 409
         if len(rows) > 2000:
             return jsonify(error='结果超过 2000 张，请缩小日期或工单范围后下载。'), 422
         if not rows:
@@ -2418,7 +2435,7 @@ def register_field_routes(app, api):
                 for row, path in paths:
                     order = secure_filename(row['order_number']) or str(row['order_id'])
                     name = path.name
-                    if re.fullmatch(r'\d{8}_\d{6}-u\d+-[0-9a-f]{32}\.jpg', name):
+                    if photo_ids is not None or re.fullmatch(r'\d{8}_\d{6}-u\d+-[0-9a-f]{32}\.jpg', name):
                         name = f"{row['id']}-{name}"
                     archive.write(path, f"{order}/{row['capture_date']}/{name}")
             buffer.seek(0)

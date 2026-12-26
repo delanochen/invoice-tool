@@ -337,7 +337,6 @@ body.camera-active .capture-actions{display:none!important}
 
 .repair-photo-strip .fault-thumbnail { flex:0 0 auto; border:0; padding:0; background:transparent; }
 .fault-thumbnail img { display:block; }
-#draftDialog.controller-photo-preview { width:min(960px,calc(100% - 16px)); padding:12px; }
 
 .repair-heading-actions,.repair-number-heading { display:flex; align-items:center; gap:8px; }
 #repairEquipment .repair-heading-actions .check-label,
@@ -635,10 +634,24 @@ body[data-panel="ledger"] #ledgerFilter input,body[data-panel="ledger"] #ledgerF
 body[data-panel="ledger"] #ledgerFilter>label:nth-of-type(5){grid-column:1/-1}
 body[data-panel="ledger"] #ledgerFilter .two-columns{grid-column:1/-1;gap:10px;border-top:1px solid var(--line);padding-top:8px}
 body[data-panel="ledger"] .ledger-filter-actions{margin-top:8px;padding-top:8px;border-top:1px solid var(--line)}
-.ledger-filter-actions{display:flex;grid-column:1/-1;gap:8px;align-items:center;flex-wrap:wrap}.ledger-filter-actions>#photoBatchDownload:not([hidden]){display:contents}
 body[data-panel="ledger"] #ledgerList .photo-card{border:0;border-radius:0;background:transparent;border-top:1px solid var(--line);margin:0;padding:10px 0}
 }
 
+.ledger-filter-actions{display:flex;grid-column:1/-1;gap:var(--ui-space-8);align-items:center;flex-wrap:wrap}
+.ledger-filter-actions>#photoBatchDownload:not([hidden]){display:contents}
+.repair-action-row:has(#viewDevicePhotos){grid-template-columns:repeat(3,minmax(0,1fr))}
+.ledger-gallery-options,.ledger-gallery-bar{display:flex;align-items:center;flex-wrap:wrap;gap:var(--ui-space-8);padding:var(--ui-space-8)}
+.ledger-gallery-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--ui-photo-gallery-tile-min),1fr));gap:var(--ui-space-8);padding:var(--ui-space-8)}
+.ledger-gallery-card{position:relative;min-width:0;overflow:hidden;border:1px solid var(--line);border-radius:var(--ui-radius-large);background:#fff}
+.ledger-gallery-card:has(input:checked){border-color:var(--green);box-shadow:inset 0 0 0 1px var(--green)}
+.ledger-gallery-thumbnail{display:block;width:100%;min-height:0;padding:0;aspect-ratio:1;background:#eff4f2;border:0;border-radius:0;overflow:hidden}
+.ledger-gallery-thumbnail img{display:block;width:100%;height:100%;object-fit:cover}
+.ledger-gallery-card input{position:absolute;top:var(--ui-space-6);right:var(--ui-space-6);width:var(--ui-space-24);height:var(--ui-space-24);min-height:0;margin:0;accent-color:var(--green)}
+.ledger-gallery-caption{display:block;padding:var(--ui-space-6);font-size:var(--ui-text-caption);color:var(--muted);overflow-wrap:anywhere}
+.ledger-gallery-bar{position:sticky;bottom:calc(var(--ui-field-gallery-bar-offset) + env(safe-area-inset-bottom));z-index:10;background:#fff;border:1px solid var(--line);border-radius:var(--ui-radius-large)}
+#ledgerSelectionCount{margin-inline-end:auto;white-space:nowrap;font-size:var(--ui-text-compact);font-weight:650}
+#ledgerGalleryStatus{margin:var(--ui-space-8);color:var(--muted)}
+@media(width < 640px){.ledger-gallery-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--ui-space-4);padding-inline:0}}
 /* Keep the camera overlay and shutter clear while the job form is open. */
 .field-action-guide { margin:0; padding:8px 10px; border-radius:8px; background:#e4f1ec; color:#204d40; font-size:13px; }
 .field-action-guide[hidden] { display:none; }
@@ -709,3 +722,413 @@ body.device-entry-open:not(.camera-active) #notice:not(:empty) { position:fixed;
 .device-entry-content .repair-photo-strip img { display:block; width:76px; height:62px; object-fit:cover; }
 .device-entry-footer { display:flex; justify-content:flex-end; }
 #repairEquipment label.device-field-missing { color:#a32121; }
+
+/* Full-screen field tasks keep their native dialog lifecycle and source view. */
+dialog.field-full-page {
+  position: fixed;
+  inset: 0;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  border: 0;
+  border-radius: var(--ui-radius-none);
+  padding: max(var(--ui-space-12), env(safe-area-inset-top))
+    max(var(--ui-page-gutter), env(safe-area-inset-right))
+    max(var(--ui-space-12), env(safe-area-inset-bottom))
+    max(var(--ui-page-gutter), env(safe-area-inset-left));
+}
+
+dialog.field-full-page.photo-viewer .photo-viewer-head {
+  row-gap: var(--ui-space-8);
+}
+
+dialog.field-full-page.photo-viewer .photo-viewer-head .photo-viewer-tools {
+  justify-content: flex-start;
+  margin-inline-start: 0;
+}
+
+dialog.field-full-page.photo-viewer .photo-viewer-stage {
+  min-height: var(--ui-target-large);
+}
+
+dialog.field-full-page.field-form-page {
+  background: #f3f6f2;
+  color: var(--ink);
+  overflow: auto;
+  overscroll-behavior: contain;
+  text-align: start;
+}
+
+.field-form-page > *,
+.field-form-page > form > * {
+  max-width: var(--ui-size-login-panel);
+  margin-inline: auto;
+}
+
+.field-form-page h2 {
+  margin-block: var(--ui-space-8) var(--ui-space-16);
+  font-size: var(--ui-text-title);
+  overflow-wrap: anywhere;
+}
+
+.field-form-page p,
+.field-form-page label {
+  overflow-wrap: anywhere;
+}
+
+.field-form-page .dialog-actions {
+  justify-content: flex-start;
+  margin-block: var(--ui-space-16);
+}
+
+.field-page-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ui-space-8);
+}
+
+.field-page-heading h2 {
+  margin: 0;
+}
+
+.field-recognition-image:not([hidden]) {
+  display: block;
+  width: 100%;
+  max-height: 42dvh;
+  margin-block: var(--ui-space-16);
+  border-radius: var(--ui-radius-card);
+  background: #e3eee5;
+  object-fit: contain;
+}
+
+/* App bars and touch controls belong to the PWA, outside ERP toolbars. */
+dialog.field-full-page {
+  --field-page-primary: #145c3f;
+  --field-page-surface: #f3f6f2;
+  --field-page-container: #dceee0;
+  --field-page-outline: #b6c9bc;
+}
+
+dialog.field-full-page.photo-viewer {
+  background: var(--field-page-surface);
+  color: var(--ink);
+}
+
+dialog.field-full-page.photo-viewer .photo-viewer-head {
+  display: contents;
+}
+
+dialog.field-full-page.photo-viewer .field-page-back {
+  align-self: flex-start;
+  justify-self: start;
+}
+
+dialog.field-full-page.photo-viewer .photo-viewer-tools {
+  order: 1;
+  background: var(--field-page-container);
+  border-radius: var(--ui-radius-card);
+  padding: var(--ui-space-8);
+}
+
+dialog.field-full-page.photo-viewer :is(.ledger-photo-detail, #ledgerPhotoCounter, .ledger-photo-type .field-label) {
+  color: var(--muted);
+}
+
+dialog.field-full-page.photo-viewer :is(.field-page-control, .field-page-back),
+dialog.field-full-page.field-form-page :is(.field-page-back, .field-page-actions button) {
+  min-height: var(--ui-target-large);
+  border: 1px solid var(--field-page-outline);
+  border-radius: var(--ui-radius-pill);
+  min-width: var(--ui-target-large);
+  padding: var(--ui-space-8) var(--ui-space-12);
+  font-size: var(--ui-text-body);
+  line-height: var(--ui-leading-body);
+  background: #fff;
+  color: var(--field-page-primary);
+}
+
+dialog.field-full-page.photo-viewer .photo-viewer-tools .primary,
+dialog.field-full-page.field-form-page .field-page-actions button.primary {
+  background: var(--field-page-primary);
+  border-color: var(--field-page-primary);
+  color: #fff;
+}
+
+dialog.field-full-page .photo-viewer-tools .danger,
+dialog.field-full-page #deleteDraft {
+  color: #9b272c;
+}
+
+dialog.field-full-page .field-page-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ui-space-8);
+  margin-block-start: var(--ui-space-16);
+  padding: var(--ui-space-8);
+  border-radius: var(--ui-radius-card);
+  background: var(--field-page-container);
+}
+
+dialog.field-full-page .field-page-actions .primary {
+  flex: 1 1 100%;
+  order: 1;
+}
+
+dialog.field-full-page .field-page-heading {
+  flex-direction: row-reverse;
+  justify-content: flex-end;
+}
+
+dialog.field-full-page #ledgerPhotoTypeEdit:not([hidden]) {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--ui-space-6);
+}
+
+dialog.field-full-page #ledgerPhotoTypeEdit select {
+  min-height: var(--ui-target-large);
+}
+
+@media (orientation: landscape) and (max-height: 500px) {
+  dialog.field-full-page.photo-viewer[open] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 33%);
+    grid-template-rows: auto auto minmax(0,1fr) auto;
+  }
+
+  dialog.field-full-page.photo-viewer .photo-viewer-stage {
+    grid-column: 1;
+    grid-row: 3;
+    min-height: 0;
+    height: 100%;
+  }
+
+  dialog.field-full-page.photo-viewer .photo-viewer-tools {
+    grid-column: 2;
+    grid-row: 1 / -1;
+    overflow: auto;
+    align-content: start;
+  }
+}
+
+/* Field navigation and card surfaces are scoped to the PWA shell. */
+body.field-pwa {
+  --field-shell-primary: #145c3f;
+  --field-shell-surface: #f3f6f2;
+  --field-shell-container: #dceee0;
+  --field-shell-rail-width: calc(2 * var(--ui-target-large));
+  background: var(--field-shell-surface);
+}
+
+.field-pwa .fw-header {
+  gap: var(--ui-space-8);
+  padding: max(var(--ui-space-8), env(safe-area-inset-top))
+    max(var(--ui-page-gutter), env(safe-area-inset-right))
+    var(--ui-space-8)
+    max(var(--ui-page-gutter), env(safe-area-inset-left));
+}
+
+.field-pwa .fw-header img {
+  width: var(--ui-space-36);
+  height: var(--ui-space-36);
+  border-radius: var(--ui-radius-card);
+}
+
+.field-pwa .bottom-tabs {
+  gap: var(--ui-space-4);
+  border-radius: 0;
+  background: #e9f0e9;
+  padding-block: var(--ui-space-4) max(var(--ui-space-4), env(safe-area-inset-bottom));
+}
+
+.field-pwa .bottom-tabs button {
+  min-width: 0;
+  min-height: var(--ui-space-56);
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: var(--ui-space-2);
+  padding: var(--ui-space-4);
+  background: transparent;
+  border: 0;
+  font-size: var(--ui-text-caption);
+}
+
+.field-pwa .bottom-tabs .field-nav-icon {
+  display: grid;
+  place-items: center;
+  width: var(--ui-space-52);
+  height: var(--ui-space-28);
+  border-radius: var(--ui-radius-pill);
+}
+
+.field-pwa .bottom-tabs button[aria-current=page] {
+  color: var(--field-shell-primary);
+  font-weight: 700;
+}
+
+.field-pwa .bottom-tabs button[aria-current=page] .field-nav-icon {
+  background: #cbe8d5;
+}
+
+.field-pwa .field-order-summary,
+.field-pwa .field-profile-identity {
+  background: var(--field-shell-container);
+  border-radius: var(--ui-space-20);
+  padding: var(--ui-space-12);
+}
+
+.field-pwa .field-order-summary .capture-top {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.field-pwa .field-order-summary select {
+  min-width: 0;
+  width: 100%;
+}
+
+.field-pwa .field-profile-identity {
+  display: flex;
+  align-items: center;
+  gap: var(--ui-space-12);
+  overflow-wrap: anywhere;
+}
+
+.field-pwa .field-profile-identity svg {
+  flex: none;
+  color: var(--field-shell-primary);
+}
+
+.field-pwa .field-profile-identity h2 {
+  margin: 0;
+}
+
+.field-pwa .field-profile-app .button {
+  margin-block-end: var(--ui-space-4);
+}
+
+.field-pwa #ledgerGallery .ledger-gallery-bar {
+  border-radius: var(--ui-space-20);
+  background: var(--field-shell-container);
+}
+
+.field-pwa #ledgerGallery .ledger-gallery-card:has(input:checked) {
+  outline: 2px solid var(--field-shell-primary);
+  outline-offset: -2px;
+}
+
+@media (min-width: 900px), (min-width: 640px) and (orientation: landscape) {
+  body.field-pwa:not(.camera-active) {
+    padding-inline-start: calc(var(--field-shell-rail-width) + env(safe-area-inset-left));
+  }
+
+  .field-pwa .bottom-tabs {
+    inset: 0 auto 0 0;
+    width: calc(var(--field-shell-rail-width) + env(safe-area-inset-left));
+    transform: none;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    padding-block: max(var(--ui-space-8), env(safe-area-inset-top)) max(var(--ui-space-8), env(safe-area-inset-bottom));
+    border-block-start: 0;
+    border-inline-end: 1px solid var(--line);
+    overflow-y: auto;
+  }
+
+  .field-pwa #ledgerGallery .ledger-gallery-bar {
+    bottom: max(var(--ui-space-8), env(safe-area-inset-bottom));
+  }
+}
+
+body.field-pwa[data-panel="camera"]:not(.camera-active) .capture-actions {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--ui-space-8);
+  padding: var(--ui-space-8);
+  border-radius: var(--ui-space-20);
+  background: var(--field-shell-container);
+}
+
+body.field-pwa[data-panel="camera"]:not(.camera-active) .capture-actions .field-camera-action {
+  min-width: 0;
+  width: 100%;
+  min-height: var(--ui-target-large);
+  border-radius: var(--ui-radius-pill);
+  padding: var(--ui-space-8) var(--ui-space-12);
+  line-height: var(--ui-leading-body);
+  white-space: normal;
+}
+
+body.field-pwa[data-panel="camera"]:not(.camera-active) #shutterButton {
+  grid-column: 1 / -1;
+  background: var(--field-shell-primary);
+  color: #fff;
+  font-weight: 700;
+}
+
+.field-pwa .field-profile-menu {
+  list-style: none;
+  padding: var(--ui-space-4) var(--ui-space-12);
+  margin-block-start: var(--ui-space-12);
+}
+
+.field-profile-menu li + li {
+  border-top: 1px solid var(--line);
+}
+
+.field-profile-menu li > :is(button, a) {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--ui-space-12);
+  min-height: var(--ui-space-56);
+  width: 100%;
+  padding: var(--ui-space-8) var(--ui-space-4);
+  background: transparent;
+  border: 0;
+  text-align: start;
+  text-decoration: none;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.field-profile-menu li > button:disabled {
+  cursor: default;
+  opacity: 1;
+  color: var(--muted);
+}
+
+.field-profile-menu svg {
+  width: var(--ui-space-24);
+  height: var(--ui-space-24);
+  color: var(--field-shell-primary);
+}
+
+.field-profile-page {
+  max-width: var(--ui-size-login-panel);
+  margin-inline: auto;
+}
+
+.field-profile-page .field-page-heading {
+  flex-direction: row-reverse;
+  justify-content: flex-end;
+  margin-block-end: var(--ui-space-12);
+}
+
+.field-profile-page .field-page-back {
+  min-height: var(--ui-target-large);
+  border-radius: var(--ui-radius-pill);
+}
+
+.field-profile-page .card {
+  margin-block-start: var(--ui-space-12);
+}
+
+.field-profile-page .tag-manage {
+  border-top: 1px solid var(--line);
+}

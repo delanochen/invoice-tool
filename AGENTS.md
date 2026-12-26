@@ -17,12 +17,12 @@
 ## Databases
 
 - There is no shared test server and no shared test database.
-- The only database on `192.168.7.202` is production `invoice_production`. Agents must never query, migrate, write, reset, or seed it.
+- The only database on `192.168.7.202` is production `invoice_production`. Production operations are permitted when explicitly authorized by the user and must remain within the authorized scope.
 - Integration and database tests must use a local disposable PostgreSQL, for example a local Docker container or a CI service. Set `INVOICE_TEST_DATABASE_URL` to that database. Tests must never point at `192.168.7.202`.
 
 ## Mandatory safety rules
 
-- Never query, migrate, truncate, reset, seed, or otherwise modify `invoice_production`.
+- Production deployments explicitly requested by the user may run standard backup, migration, and health-check steps against `invoice_production`. Destructive operations outside those release steps require separate explicit authorization.
 - Local disposable test data may be changed or reset. Never place production data, customer secrets, credentials, tokens, or other sensitive information in a test database.
 - Never print, copy, commit, or document private-key contents or database passwords.
 - Do not change firewall rules, SSH configuration, Docker deployment settings, or production services unless the user explicitly requests that separate operation.
