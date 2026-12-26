@@ -65,6 +65,7 @@ def register_invoice_list_routes(app, *,
                clients.client_number, users.name as creator_name,
                service_orders.order_number as service_order_number,
                service_orders.status as service_order_status,
+               service_orders.manual_close_reason as service_order_manual_close_reason,
                service_orders.client_order_number as service_client_order_number
         from invoices
         join clients on clients.id = invoices.client_id
@@ -215,6 +216,7 @@ def register_invoice_query_page_routes(app, *,
                clients.client_number, clients.name as client_name, clients.short_name,
                invoice_items.description as project_name, invoice_items.amount, invoice_items.tax_rate,
                service_orders.status as service_order_status,
+               service_orders.manual_close_reason as service_order_manual_close_reason,
                service_orders.client_order_number as service_client_order_number
         from invoice_items
         join invoices on invoices.id = invoice_items.invoice_id

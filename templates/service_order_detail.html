@@ -41,7 +41,8 @@
       {{ order.order_number }}
       <small>{{ order.client_name }}{% if order.buyer_owner %} · {{ order.buyer_owner }}{% endif %}{% if order.buyer_equipment_manufacturer %} · {{ order.buyer_equipment_manufacturer }}{% endif %} · {{ order.client_order_number }}</small>
     </div>
-    <span class="status {{ 'completed' if order.status == 'closed' else 'draft' }}">{{ {"closed": "已关闭", "completed": "已完成", "settling": "结算中", "not_started": "未开始", "open": "进行中"}.get(order.status, order.status) }}</span>
+    {% set manual_close = order.status == 'closed' and order.manual_close_reason %}
+    <span class="status {{ 'closed-manual' if manual_close else ('completed' if order.status == 'closed' else 'draft') }}"{% if manual_close %} title="关闭原因：{{ order.manual_close_reason }}"{% endif %}>{{ '已关闭（临时）' if manual_close else {"closed": "已关闭", "completed": "已完成", "settling": "结算中", "not_started": "未开始", "open": "进行中"}.get(order.status, order.status) }}</span>
     <span class="erp-toolbar-spacer"></span>
     <div class="erp-toolbar-group">
       <a class="erp-btn" download href="{{ url_for('download_service_order_attachments', order_id=order.id) }}">批量下载附件</a>
@@ -147,7 +148,7 @@
           {% if can_view_invoices() %}
             <p><strong>开票状态</strong><span class="status {% if invoices %}completed{% else %}draft{% endif %}">{% if invoices %}已开票{% else %}未开票{% endif %}</span></p>
           {% endif %}
-          <p><strong>工单状态</strong><span>{{ {"closed": "已关闭", "completed": "已完成", "settling": "结算中", "not_started": "未开始", "open": "进行中"}.get(order.status, order.status) }}</span></p>
+          <p><strong>工单状态</strong><span>{{ '已关闭（临时）' if order.status == 'closed' and order.manual_close_reason else {"closed": "已关闭", "completed": "已完成", "settling": "结算中", "not_started": "未开始", "open": "进行中"}.get(order.status, order.status) }}</span></p>
           {% if order.manual_close_reason %}<p><strong>关闭原因</strong><span>{{ order.manual_close_reason }}</span></p>{% endif %}
         </div>
       </div>
@@ -508,7 +509,7 @@
     <span class="sep"></span>
     <span>客户 <b>{{ order.client_name }}</b></span>
     <span class="sep"></span>
-    <span>状态 <b>{{ {"closed": "已关闭", "completed": "已完成", "settling": "结算中", "not_started": "未开始", "open": "进行中"}.get(order.status, order.status) }}</b></span>
+    <span>状态 <b>{{ '已关闭（临时）' if order.status == 'closed' and order.manual_close_reason else {"closed": "已关闭", "completed": "已完成", "settling": "结算中", "not_started": "未开始", "open": "进行中"}.get(order.status, order.status) }}</b></span>
     <span class="sep"></span>
     <span>类型 <b>{{ order.work_order_type_name or "-" }}</b></span>
   </footer>

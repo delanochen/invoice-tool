@@ -28,5 +28,35 @@ class BuyerWorkOrderCompletionKpiTests(unittest.TestCase):
         )
 
 
+class TemporaryClosureVisualDistinctionTests(unittest.TestCase):
+    """临时关闭要和真正完工在视觉上分开，不能沿用完成态的绿色。"""
+
+    def setUp(self):
+        self.css = (ROOT / "static/styles.css").read_text(encoding="utf-8")
+
+    def test_css_defines_a_manual_close_style(self):
+        self.assertIn(".status.closed-manual", self.css)
+        self.assertIn("tr.closed-manual", self.css)
+
+    def test_order_screens_use_the_manual_close_style(self):
+        for relative in (
+            "templates/service_order_detail.html",
+            "templates/service_orders.html",
+            "templates/service_order_query.html",
+            "templates/contract_detail.html",
+            "templates/invoices.html",
+            "templates/reports.html",
+        ):
+            html = (ROOT / relative).read_text(encoding="utf-8")
+            self.assertIn("closed-manual", html, msg=relative)
+            self.assertIn("manual_close_reason", html, msg=relative)
+
+    def test_invoice_queries_expose_the_close_reason(self):
+        queries = (ROOT / "invoice_tool/query_pages/invoices.py").read_text(encoding="utf-8")
+        self.assertEqual(
+            queries.count("as service_order_manual_close_reason"), 2, msg="发票/报表两条查询都要带出关闭原因"
+        )
+
+
 if __name__ == "__main__":
     unittest.main()

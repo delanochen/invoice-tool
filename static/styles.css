@@ -1142,6 +1142,11 @@ th { color: var(--muted); font-size: 13px; font-weight: 700; }
 .service-orders-table tbody tr.closed-invoiced:hover td {
   background: #fff1f0;
 }
+/* 临时关闭（有 manual_close_reason）：没干完活就关，用暖色和"已完工"区分开 */
+.service-orders-table tbody tr.closed-manual td,
+.service-orders-table tbody tr.closed-manual:hover td {
+  background: #fff7e6;
+}
 .service-orders-table tbody tr.open-invoiced td,
 .service-orders-table tbody tr.open-invoiced:hover td {
   background: #ecfdf3;
@@ -1522,6 +1527,8 @@ th { color: var(--muted); font-size: 13px; font-weight: 700; }
 .detail-grid > div { display: grid; gap: 4px; }
 .status.open { background: #ecfdf3; color: var(--ok); }
 .status.closed { background: #f2f4f7; color: var(--muted); }
+/* 临时关闭：已关闭但未完工（可能还没开工），不用完成态的绿色 */
+.status.closed-manual { background: #fff7e6; color: #9a6700; }
 .inline-form { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .inline-form input { min-width: 140px; }
 /* 服务端提示浮层：位置见 static/flash-notice.js（把 --flash-top 设成顶部常驻栏底边 + 8px）。

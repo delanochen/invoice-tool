@@ -110,7 +110,7 @@
           <tbody>
             {% for order in orders %}
               {% set is_paid = order.invoice_count and order.paid_invoice_count == order.invoice_count %}
-              <tr{% if order.status == "closed" and is_paid %} class="closed-paid"{% elif order.status == "closed" and order.invoice_count %} class="closed-invoiced"{% elif order.status != "closed" and order.invoice_count %} class="open-invoiced"{% endif %}>
+              <tr{% if order.status == "closed" and order.manual_close_reason %} class="closed-manual"{% elif order.status == "closed" and is_paid %} class="closed-paid"{% elif order.status == "closed" and order.invoice_count %} class="closed-invoiced"{% elif order.status != "closed" and order.invoice_count %} class="open-invoiced"{% endif %}>
                 {% if not is_external_manager() and not is_external_employee() %}<td class="erp-check-col"><input type="checkbox" name="order_ids" value="{{ order.id }}" form="batchExportForm" class="batch-order-checkbox erp-check" aria-label="选择工单 {{ order.order_number }}"></td>{% endif %}
                 <td><a href="{{ url_for('service_order_detail', order_id=order.id) }}">{{ order.order_number }}</a></td>
                 <td>{{ order.client_name }}</td>
@@ -169,7 +169,7 @@
                 </td>
                 <td>{{ order.work_order_type_name or "-" }}</td>
                 <td>{{ order.site_address }}</td>
-                <td>{{ {"closed": "已关闭", "completed": "已完成", "settling": "结算中", "not_started": "未开始", "open": "进行中"}.get(order.status, order.status) }}</td>
+                <td>{% if order.status == "closed" and order.manual_close_reason %}<span class="status closed-manual" title="关闭原因：{{ order.manual_close_reason }}">已关闭（临时）</span>{% else %}{{ {"closed": "已关闭", "completed": "已完成", "settling": "结算中", "not_started": "未开始", "open": "进行中"}.get(order.status, order.status) }}{% endif %}</td>
               </tr>
             {% else %}
               <tr><td colspan="{{ grid_columns }}" class="empty">还没有工单。</td></tr>
@@ -188,7 +188,7 @@
               <span class="erp-card-customer">{{ order.client_name }}</span>
             </div>
             <div class="erp-card-sub">
-              <span>{{ '已关闭' if order.status == 'closed' else ('结算中' if order.status == 'settling' else ('未开始' if order.status == 'not_started' else '进行中')) }}</span>
+              <span>{{ '已关闭（临时）' if order.status == 'closed' and order.manual_close_reason else ('已关闭' if order.status == 'closed' else ('已完成' if order.status == 'completed' else ('结算中' if order.status == 'settling' else ('未开始' if order.status == 'not_started' else '进行中')))) }}</span>
               <span>{{ order.start_date or '未排期' }}</span>
               <span>{{ order.work_order_type_name or '未分类' }}</span>
             </div>
