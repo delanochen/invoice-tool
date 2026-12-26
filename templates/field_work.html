@@ -31,8 +31,7 @@
         <div class="field-order-summary"><div class="capture-top">
           <label>当前工单<select id="orderSelect"><option value="">请选择工单</option></select></label>
           <label>施工员<select id="technicianSelect"></select></label>
-        </div>
-        <p id="orderContext" class="muted"></p></div>
+        </div></div>
 
         <fieldset id="captureSource" class="capture-kind" hidden><legend>拍照或上传</legend><div class="kind-actions"><button id="cameraMode" class="primary" type="button" aria-pressed="true">拍照</button><button id="uploadMode" type="button" aria-pressed="false">上传</button></div></fieldset>
         <div id="uploadHeader" class="upload-header" hidden>
@@ -42,11 +41,10 @@
           </div>
         </div>
         <div id="captureDetails">
-        <fieldset id="captureKind" class="capture-kind photo-type-block"><legend>本组照片类型</legend><div id="photoTypeSeg" class="upload-type-seg" role="group" aria-label="照片类型"><button class="erp-btn" id="arrivalKind" type="button" data-kind="arrival" aria-pressed="false"><svg class="seg-icon" width="15" height="15" aria-hidden="true"><use href="#pt-arrival"/></svg>进场</button><button class="erp-btn" id="safetyKind" type="button" data-kind="safety" aria-pressed="false"><svg class="seg-icon" width="15" height="15" aria-hidden="true"><use href="#pt-safety"/></svg>自检</button><button class="erp-btn" id="equipmentKind" type="button" data-kind="equipment" aria-pressed="false"><svg class="seg-icon" width="15" height="15" aria-hidden="true"><use href="#pt-equipment"/></svg>设备</button><button class="erp-btn" id="departureKind" type="button" data-kind="departure" aria-pressed="false"><svg class="seg-icon" width="15" height="15" aria-hidden="true"><use href="#pt-departure"/></svg>离场</button></div></fieldset>
+        <fieldset id="captureKind" class="capture-kind photo-type-block"><legend>本组照片类型</legend><div id="photoTypeSeg" class="upload-type-seg" role="group" aria-label="照片类型"><button class="field-type-control" id="arrivalKind" type="button" data-kind="arrival" aria-pressed="false"><svg class="seg-icon" width="15" height="15" aria-hidden="true"><use href="#pt-arrival"/></svg>进场</button><button class="field-type-control" id="safetyKind" type="button" data-kind="safety" aria-pressed="false"><svg class="seg-icon" width="15" height="15" aria-hidden="true"><use href="#pt-safety"/></svg>自检</button><button class="field-type-control" id="equipmentKind" type="button" data-kind="equipment" aria-pressed="false"><svg class="seg-icon" width="15" height="15" aria-hidden="true"><use href="#pt-equipment"/></svg>设备</button><button class="field-type-control" id="departureKind" type="button" data-kind="departure" aria-pressed="false"><svg class="seg-icon" width="15" height="15" aria-hidden="true"><use href="#pt-departure"/></svg>离场</button></div></fieldset>
         <fieldset id="deviceSession" class="device-session repair-workspace" aria-label="设备维修">
           <section class="field-job-card" aria-label="现场作业">
             <p id="fieldJobGuide" class="field-action-guide" role="status" hidden></p>
-            <div id="fieldBatchPlan" hidden><label>计划台数<input id="fieldBatchTotal" type="number" min="1" max="99999" inputmode="numeric"></label></div>
             <div id="fieldReportLinks" hidden>
               <div class="field-report-date-control">
               <button class="erp-btn field-report-date" id="fieldReportDateButton" type="button" aria-label="选择报告日期">
@@ -61,8 +59,8 @@
           </section>
           <div id="repairPending" class="repair-list">
             <div class="field-device-counts muted" role="status">
-              <span>已完成批改 <span id="fieldBatchCount"></span></span>
-              <span>报告设备数 <span id="fieldRepairCount"></span></span>
+              <div id="fieldBatchProgress" class="field-batch-progress" hidden><div class="field-batch-heading"><span>设备完成进度</span><strong id="fieldBatchCount"></strong></div><progress id="fieldBatchBar" aria-label="设备完成进度" hidden></progress></div>
+              <div id="fieldRepairProgress" class="field-batch-heading field-repair-progress" hidden><span>当日已出报告设备</span><strong><span id="fieldRepairCount"></span> 台</strong></div>
             </div>
             <div class="repair-list-heading">
               <label for="pendingRepairs">维修中的设备</label>
@@ -161,9 +159,9 @@
         <video id="viewfinder" autoplay playsinline muted hidden></video><canvas id="previewWatermark" class="preview-watermark" hidden></canvas><div id="ocrGuide" class="ocr-guide" hidden><span>将整张铭牌放入框内</span></div></div>
         <div id="recentCaptures" class="recent-captures" aria-label="本次拍摄的照片" hidden></div>
         <div class="capture-actions">
-          <button id="shutterButton" class="primary capture-primary field-camera-action" type="button">拍照</button>
           <button id="adjustWatermarkTime" class="field-camera-action" type="button"><svg class="watermark-time-icon" aria-hidden="true"><use href="#alarm-clock-icon"/></svg><span>调整时间</span></button>
-          <span class="album-launch capture-secondary"><button class="field-camera-action" id="cameraAlbumButton" type="button">从相册选择</button></span>
+          <button id="shutterButton" class="primary capture-primary field-camera-action" type="button"><svg class="field-camera-action-icon" aria-hidden="true"><use href="#tab-camera"/></svg><span>拍照</span></button>
+          <span class="album-launch capture-secondary"><button class="field-camera-action" id="cameraAlbumButton" type="button"><svg class="field-camera-action-icon" aria-hidden="true"><use href="#pt-other"/></svg><span>选择相册</span></button></span>
         </div>
         <div id="cameraBar" class="camera-bar" hidden><button id="readRepairFault" class="camera-fault" type="button" aria-label="拍照识别故障" hidden>拍摄</button><div class="camera-bar-row"><span class="album-launch camera-side"><button id="cameraBarAlbumButton" type="button" aria-label="从相册选择"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="9" cy="10" r="1.6" fill="currentColor"/><path d="M7 16l3.2-3.2 2.2 2.2L16 11l4 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><span class="nameplate-album-label">相册</span></button></span><button id="takePhoto" class="camera-shutter" type="button" aria-label="拍照" hidden><span class="recognition-shutter-label">拍摄</span></button><button id="flipSafetyCamera" class="camera-flip" type="button" aria-label="切换到前置摄像头" hidden>前置</button><button id="closeCamera" class="camera-close" type="button" aria-label="关闭相机" hidden><span class="camera-close-icon" aria-hidden="true">✕</span><span class="recognition-shutter-label">关闭</span></button></div></div>
         <button id="openCamera" type="button" hidden>打开相机</button>
@@ -199,11 +197,10 @@
         <label>工单<select id="ledgerOrder" name="order_id"><option value="">全部工单</option></select></label>
         <label><span class="field-label"><svg class="seg-icon" width="15" height="15" aria-hidden="true"><use href="#pt-nameplate"/></svg>照片类型</span><select id="ledgerPhotoType" name="photo_type"><option value="">全部类型</option><option value="equipment">设备</option><option value="arrival">进场</option><option value="departure">离场</option><option value="safety">自检</option></select></label>
         <label>铭牌号<input name="equipment_number"></label><label>位置号<input name="position_number"></label><label>集装箱号<input name="container_number"></label>
-        <div class="two-columns"><label>开始日期<input name="date_from" type="date"></label><label>结束日期<input name="date_to" type="date"></label></div>
+        <div class="two-columns ledger-date-range"><label>开始日期<input name="date_from" type="date"></label><label>结束日期<input name="date_to" type="date"></label></div>
         <div class="ledger-filter-actions">
-          <button class="erp-btn primary" type="submit">查询照片</button><a id="exportLedger" class="erp-btn" href="/api/field/photos.xlsx">导出照片台账</a><a id="repairReport" class="erp-btn" href="/reports/field-repairs">设备维修清单</a>
-          <button class="erp-btn" type="button" id="ledgerGalleryToggle" aria-pressed="false">相册选择</button>
-          <span id="photoBatchDownload" hidden data-photo-query=""><a class="erp-btn" data-photo-zip href="/api/field/photos.zip">下载查询结果 ZIP</a></span>
+          <button class="erp-btn primary" type="submit">查询</button><a id="exportLedger" class="erp-btn" href="/api/field/photos.xlsx">导出台账</a><a id="repairReport" class="erp-btn" href="/reports/field-repairs">维修清单</a>
+          <button class="erp-btn" type="button" id="ledgerGalleryToggle" aria-pressed="false">相册模式</button>
         </div>
       </form>
       <div id="ledgerList"></div>
@@ -265,7 +262,7 @@
     <button id="installApp" type="button" hidden>添加到主屏幕</button>
     <p>iPhone：在 Safari 分享菜单选择“添加到主屏幕”。</p>
     <p>后台定位和上传可能暂停，回到这里后会继续。</p>
-    <a class="button" href="{{ url_for('workspace', source='field') }}#%2Fservice-orders">进入管理系统</a>
+    <button type="button" class="button" data-profile-page="profileManagement">进入管理系统</button>
     <a class="button" id="fieldLogout" href="/logout">退出登录</a>
   </div>
 </section>
@@ -282,6 +279,13 @@
     <div id="manageClosedTags" class="tag-chip-list" hidden></div>
   </div>
 </section>
+    <section data-panel="profileManagement" class="field-management-page" aria-labelledby="fieldManagementTitle" hidden>
+      <header class="field-page-heading field-management-heading">
+        <h2 id="fieldManagementTitle">管理系统</h2>
+        <button id="returnFromFieldManagement" class="field-page-back" type="button">返回</button>
+      </header>
+      <iframe id="fieldManagementFrame" title="管理系统" data-src="{{ url_for('workspace', source='field') }}#%2Fservice-orders"></iframe>
+    </section>
   </div>
 </main>
 <nav class="bottom-tabs" aria-label="现场工作导航"><button data-tab="camera" aria-current="page"><span class="field-nav-icon"><svg class="tab-icon" width="20" height="20" aria-hidden="true"><use href="#tab-camera"/></svg></span><span>拍照</span></button><button data-tab="orders"><span class="field-nav-icon"><svg class="tab-icon" width="20" height="20" aria-hidden="true"><use href="#tab-orders"/></svg></span><span>工单</span></button><button data-tab="ledger"><span class="field-nav-icon"><svg class="tab-icon" width="20" height="20" aria-hidden="true"><use href="#tab-ledger"/></svg></span><span>台账</span></button><button data-tab="profile"><span class="field-nav-icon"><svg class="tab-icon" width="20" height="20" aria-hidden="true"><use href="#tab-profile"/></svg></span><span>我的</span></button></nav>

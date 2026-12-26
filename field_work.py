@@ -1178,7 +1178,7 @@ def register_field_routes(app, api):
             where customer_reimbursements.service_order_id = service_orders.id)''')
         return api['db']().execute('''
             select service_orders.id, service_orders.order_number, service_orders.client_name,
-                   service_orders.site_address, buyers.latitude, buyers.longitude,
+                   service_orders.site_address, buyers.latitude, buyers.longitude, buyers.site_size,
                    clients.name as customer_name, manufacturers.warranty_years as manufacturer_warranty_years,
                    manufacturers.warranty_info as manufacturer_warranty_info,
                    work_order_types.code as order_type_code, work_order_types.name as order_type_name,

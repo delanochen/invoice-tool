@@ -4,9 +4,68 @@
 {% block title %}日报查询 - 发票工具{% endblock %}
 
 {% block head %}
+<style>
+@media screen and (max-width: 1024px) {
+  .service-report-query :is(.erp-body, .erp-panel, .erp-filter, .erp-field, .erp-cards, .erp-card) {
+    min-inline-size: 0;
+  }
+  .service-report-query .erp-panel.active > :is(.table-scroll, .erp-grid-wrap) {
+    display: none !important;
+  }
+  .service-report-query :is(.erp-tabs, .erp-summary, .erp-status, .erp-toolbar-group, .erp-card-head, .erp-card-foot) {
+    flex-wrap: wrap;
+    min-inline-size: 0;
+  }
+  .service-report-query :is(.erp-card-customer, .erp-cert-file, .erp-card-code, .erp-status) {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .service-report-query .erp-filter :is(input, select) {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+}
+</style>
 <link rel="stylesheet" href="{{ url_for('static', filename='erp-ui.css', v=app_version) }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='report-multiselect.css', v=app_version) }}">
 {% endblock %}
+
+{% macro mobile_report_summary(groups, by_order=false) %}
+<div class="erp-cards">
+  {% for group in groups %}
+    {% set acc = namespace(service=0, travel=0) %}
+    {% for row in group.list %}
+      {% set acc.service = acc.service + (row.total_service_hours or 0)|float %}
+      {% set acc.travel = acc.travel + (row.travel_hours or 0)|float %}
+    {% endfor %}
+    {% set first = group.list[0] %}
+    <article class="erp-card">
+      <div class="erp-card-head">
+        {% if by_order %}
+          <a class="erp-card-code" href="{{ url_for('service_order_detail', order_id=group.grouper) }}">{{ first.order_number }}</a>
+          <span class="erp-card-customer">{{ first.client_name }}</span>
+        {% else %}
+          <strong class="erp-card-customer">{{ group.grouper }}</strong>
+          {% if first.buyer_owner %}<span>{{ first.buyer_owner }}</span>{% endif %}
+        {% endif %}
+      </div>
+      <div class="erp-card-sub">
+        {% if first.country_name %}<span>{{ first.country_name }}</span>{% endif %}
+        <span>日报 {{ group.list|length }} 份</span>
+        <span>服务 {{ acc.service|hours }}</span>
+        <span>交通 {{ acc.travel|hours }}</span>
+      </div>
+      <div class="erp-cert-file">{{ group.list|map(attribute='worker_names')|reject('none')|unique|join(' / ') or '-' }}</div>
+      {% if by_order %}
+        {% set dates = group.list|map(attribute='report_date')|list %}
+        <div class="erp-card-sub">{{ dates|min }}{% if dates|min != dates|max %} ~ {{ dates|max }}{% endif %}</div>
+      {% endif %}
+    </article>
+  {% else %}
+    <div class="erp-empty">没有符合条件的日报。</div>
+  {% endfor %}
+</div>
+{% endmacro %}
 
 {% block content %}
 {# 只读报表：数据来自 app.py service_report_query() 的一条 SQL，
@@ -20,7 +79,7 @@
 {% set site_count = rows|map(attribute='client_name')|unique|list|length %}
 {% set report_view_url = 'view_service_report' if external_view else 'edit_service_report' %}
 
-<div class="erp-app" data-active-panel="list">
+<div class="erp-app service-report-query" data-active-panel="list">
 
   <!-- ───────────────────────────────── TopToolbar ───────────────────────── -->
   <header class="erp-toolbar no-print">
@@ -167,6 +226,7 @@
           </tbody>
         </table>
       </div>
+      {{ mobile_report_summary(rows|groupby('service_order_id'), true) }}
     </section>
 
     <!-- Panel 3：按站点汇总 -->
@@ -199,6 +259,7 @@
           </tbody>
         </table>
       </div>
+      {{ mobile_report_summary(rows|groupby('client_name')) }}
     </section>
   </div>
 

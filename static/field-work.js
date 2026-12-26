@@ -1126,6 +1126,7 @@
     ['#profile', 'profile'],
     ['#profile/settings', 'profileSettings'],
     ['#profile/photo-tags', 'profilePhotoTags'],
+    ['#profile/management', 'profileManagement'],
   ]);
 
   function updateProfileAddress(hash, push = false) {
@@ -1153,6 +1154,10 @@
     document.body.dataset.panel = name;
     document.querySelectorAll('[data-panel]').forEach(el => { el.hidden = el.dataset.panel !== name; });
     document.querySelectorAll('[data-tab]').forEach(el => el.setAttribute('aria-current', el.dataset.tab === (name.startsWith('profile') ? 'profile' : name) ? 'page':'false'));
+    if (name === 'profileManagement') {
+      const frame = $('fieldManagementFrame');
+      if (!frame.hasAttribute('src')) frame.src = frame.dataset.src;
+    }
     if (name !== 'camera') stopCamera();
     if (name === 'orders') renderOrders();
     if (name === 'ledger') { seedLedgerDateDefaults(); loadLedger(); }
@@ -1175,6 +1180,7 @@
     return date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate());
   }
   function lock(message) {
+    $('fieldManagementFrame').removeAttribute('src');
     bootstrapGeneration++;
     ledgerRequestNumber++;
     ledgerLoading = false;
@@ -1209,7 +1215,7 @@
       if (!response.ok) throw new Error('服务器暂时不可用');
       const next = await response.json();
       if (generation !== bootstrapGeneration) return;
-      if (profile && profile.user.id !== next.user.id) { showRepair(null); resetDevice(); batch = null; clearFaultPhotos(); stopCamera(); clearPreview(); clearRecentCaptures(); currentOrder = null; captureContext = null; $('timezoneName').value = ''; $('ledgerList').replaceChildren(); }
+      if (profile && profile.user.id !== next.user.id) { $('fieldManagementFrame').removeAttribute('src'); showRepair(null); resetDevice(); batch = null; clearFaultPhotos(); stopCamera(); clearPreview(); clearRecentCaptures(); currentOrder = null; captureContext = null; $('timezoneName').value = ''; $('ledgerList').replaceChildren(); }
       profile = next;
       try { localStorage.setItem(SESSION_KEY, JSON.stringify(profile)); }
       catch (_) { notice('无法保存离线登录资料，请检查手机存储空间。',true); }
@@ -1280,13 +1286,11 @@
     $('orderSelect').value = currentOrder ? String(currentOrder.id) : '';
     $('captureSource').hidden = true;
     $('cameraOrder').textContent = currentOrder ? currentOrder.order_number + ' · ' + currentOrder.client_name : '';
-    setFieldText('orderContext', currentOrder ? [currentOrder.customer_name,currentOrder.site_address].filter(Boolean).join(' · ') : '请先选择照片所属工单。');
     if (profile) localStorage.setItem(orderStorageKey(), String(currentOrder?.id || ''));
     if (previous !== currentOrder?.id) {
       saveRepairDraft();
       $('fieldReportDownloads').replaceChildren();
-      $('fieldBatchCount').textContent = '';
-      $('fieldRepairCount').textContent = '';
+      clearReportProgress();
       collapseReportFiles();
       showRepair(null);
       batch = null;
@@ -2918,10 +2922,9 @@
   function setLedgerGallery(open) {
     ledgerGalleryOpen = open;
     $('ledgerGalleryToggle').setAttribute('aria-pressed', String(open));
-    $('ledgerGalleryToggle').textContent = fieldText(open ? '返回台账' : '相册选择');
+    $('ledgerGalleryToggle').textContent = fieldText(open ? '返回台账' : '相册模式');
     $('ledgerGallery').hidden = !open;
     $('ledgerList').hidden = open;
-    $('photoBatchDownload').hidden = open || ledgerLoading || !ledgerPhotos.length || ledgerTruncated;
     if (open) renderLedgerGallery();
   }
   function renderLedgerGallery() {
@@ -2995,7 +2998,6 @@
     if (ledgerQuery !== query) ledgerSelection.clear();
     ledgerLoading = true;
     ledgerPhotos = [];
-    $('photoBatchDownload').hidden = true;
     if (ledgerGalleryOpen) renderLedgerGallery();
     $('exportLedger').href = '/api/field/photos.xlsx?'+params;
     $('repairReport').href = '/reports/field-repairs?'+params;
@@ -3012,9 +3014,6 @@
       const available = new Set(ledgerPhotos.map(photo => Number(photo.id)));
       for (const id of ledgerSelection) if (!available.has(id)) ledgerSelection.delete(id);
       $('ledgerList').replaceChildren();
-      $('photoBatchDownload').dataset.photoQuery = params.toString();
-      $('photoBatchDownload').querySelector('[data-photo-zip]').href = '/api/field/photos.zip?'+params;
-      $('photoBatchDownload').hidden = ledgerGalleryOpen || !result.rows.length || result.truncated;
       const table = document.createElement('table'); table.className = 'ledger-table';
       const thead = document.createElement('thead'), headerRow = document.createElement('tr');
       ['照片','照片类型','工单','客户','站点','铭牌号','位置号','集装箱号','施工员','实际拍摄账号','拍摄时间','接收时间','水印','现场位置','标签','备注','来源'].forEach(label => headerRow.append(textNode('th',fieldText(label))));
@@ -3209,9 +3208,6 @@
           [photoId, 'Step ' + (steps.findIndex(step => step.id === stepId) + 1)])),
       ...Object.fromEntries(Object.entries(serviceFields).map(([name, id]) => [name, $(id).value.trim()]))};
   }
-  function jobStorageKey(order) {
-    return 'field-job:' + profile?.user.id + ':' + order.id;
-  }
   function syncReportDate() {
     const input = $('fieldReportDate');
     if (!input.value) input.value = localDate();
@@ -3264,15 +3260,27 @@
     if (types.some(type => ['repair', 'fault repair', 'accident repair', 'corrective maintenance', '事故维修', '故障维修', '设备维修', '维修'].includes(type))) return 'repair';
     return '';
   }
+  function plannedSiteUnits(siteSize) {
+    const match = String(siteSize || '').trim().match(/^([1-9]\d*)(?:\s*(?:台(?:设备|机组)?|units?))?$/i);
+    const total = Number(match?.[1]);
+    return Number.isSafeInteger(total) ? total : 0;
+  }
+  function clearReportProgress() {
+    $('fieldBatchCount').textContent = '';
+    $('fieldRepairCount').textContent = '';
+    $('fieldBatchBar').hidden = true;
+  }
+  function setReportProgressMode(mode) {
+    $('fieldBatchProgress').hidden = mode !== 'batch';
+    $('fieldRepairProgress').hidden = mode !== 'repair';
+  }
   function updateJobMode() {
-    const order = chosenOrder();
     const mode = activeRepair ? activeRepair.job_mode || '' : orderJobMode();
-    $('fieldBatchPlan').hidden = mode !== 'batch';
+    setReportProgressMode(mode);
     $('fieldReportLinks').hidden = mode === '';
     $('fieldRepairDetails').hidden = !activeRepair || mode !== 'repair';
     if (!batch?.type && mode) setKindChoiceActive('equipment');
     syncReportDate();
-    if (order) $('fieldBatchTotal').value = localStorage.getItem(jobStorageKey(order)) || '';
     $('completeRepair').textContent = mode === 'batch' ? '保存并下一台' : '结案';
   }
   async function loadChillerReports(showLinks = true, silent = false, auto = false, latest = false) {
@@ -3295,9 +3303,23 @@
       $('fieldReportDate').value = data.report_date;
       syncReportDate();
     }
-    const total = $('fieldBatchTotal').value;
-    $('fieldBatchCount').textContent = data.batch_count + (total ? '/' + total : '');
-    $('fieldRepairCount').textContent = data.rows.length;
+    const mode = activeRepair?.job_mode || orderJobMode(order);
+    setReportProgressMode(mode);
+    if (mode === 'batch') {
+      const total = plannedSiteUnits(order.site_size);
+      $('fieldBatchCount').textContent = total ? data.batch_count + ' / ' + total + ' 台' : data.batch_count + ' 台';
+      $('fieldBatchBar').hidden = !total;
+      if (total) {
+        $('fieldBatchBar').max = total;
+        $('fieldBatchBar').value = Math.min(data.batch_count, total);
+      }
+    } else if (mode === 'repair') {
+      $('fieldRepairCount').textContent = data.rows.length;
+    } else {
+      // Some legacy orders determine the photo type from existing reports.
+      $('fieldBatchCount').textContent = data.batch_count;
+      $('fieldRepairCount').textContent = data.rows.length;
+    }
     if (batch?.type) setKindChoiceActive(batch.type);
     else if (data.batch_count || data.rows.length || orderJobMode() || activeRepair) setKindChoiceActive('equipment');
     if (!showLinks) return;
@@ -3476,12 +3498,6 @@
     $('fieldReportList').setAttribute('aria-expanded', 'false');
     $('fieldReportList').textContent = '展开文件';
   }
-  $('fieldBatchTotal').addEventListener('change', () => {
-    const order = chosenOrder();
-    if (!order || !$('fieldBatchTotal').checkValidity()) return;
-    localStorage.setItem(jobStorageKey(order), $('fieldBatchTotal').value);
-    loadChillerReports(false).catch(error => notice(error.message, true));
-  });
   $('fieldReportDateButton').addEventListener('click', () => {
     const input = $('fieldReportDate');
     try {
@@ -3495,8 +3511,7 @@
     if (!$('fieldReportDate').value) return;
     $('fieldReportDateText').textContent = $('fieldReportDate').value;
     $('fieldReportDownloads').replaceChildren();
-    $('fieldBatchCount').textContent = '';
-    $('fieldRepairCount').textContent = '';
+    clearReportProgress();
     collapseReportFiles();
     autoLoadChillerReports();
   }
@@ -4329,7 +4344,7 @@
     const photos = ledgerPhotos.filter(photo => ledgerSelection.has(Number(photo.id)));
     const query = ledgerQuery;
     if (!photos.length || query === null) return;
-    $('photoBatchDownload').dispatchEvent(new CustomEvent('field:share-selected', {
+    $('ledgerGallery').dispatchEvent(new CustomEvent('field:share-selected', {
       detail: {photos, download: () => downloadLedgerSelection(query, photos)},
     }));
   });
@@ -4380,6 +4395,17 @@
       updateProfileAddress(hash, next !== 'profile');
       showProfilePageFromAddress();
     });
+  });
+  function returnFromFieldManagement() {
+    updateProfileAddress('#profile/settings');
+    showProfilePageFromAddress();
+  }
+  $('returnFromFieldManagement').addEventListener('click', returnFromFieldManagement);
+  window.addEventListener('message', event => {
+    if (event.origin !== window.location.origin || event.source !== $('fieldManagementFrame').contentWindow) return;
+    if (event.data?.type === 'workspace:return-to-field' && document.body.dataset.panel === 'profileManagement') {
+      returnFromFieldManagement();
+    }
   });
   window.addEventListener('hashchange', showProfilePageFromAddress);
   $('fieldLogout').addEventListener('click', () => { localStorage.removeItem(SESSION_KEY); identityReady = false; stopCamera(); });

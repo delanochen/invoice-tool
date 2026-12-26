@@ -6,6 +6,13 @@
   const mobileBack = document.getElementById('workspaceMobileBack');
   const mobileBackLabel = document.getElementById('workspaceMobileBackLabel');
   const fromField = new URL(location.pathname + (location.search || ''), location.origin).searchParams.get('source') === 'field';
+  const embeddedFromField = fromField && window.parent && window.parent !== window;
+  if (embeddedFromField) document.documentElement.classList.remove('workspace-embedded');
+
+  function openFieldWork(url = '/field/') {
+    if (embeddedFromField) window.parent.postMessage({type:'workspace:return-to-field'}, location.origin);
+    else location.assign(url);
+  }
   const mobileMenu = document.getElementById('workspaceMobileMenu');
   const AUTO_RETRY_DELAYS = [1200, 3000, 7000];
   const LOAD_TIMEOUT = 45000;
@@ -188,7 +195,7 @@
       // 现场工作（/field/）是独立的手机端页面，不放进工作区 iframe，也不另开浏览器标签：
       // iframe 内的原生导航只会替换当前 iframe，因此必须由外壳主动执行顶层导航。
       // 返回走页面内的「进入管理系统」。工作区外壳的未保存改动由 beforeunload 兜底提示。
-      if (url && /^\/field\/?(?:[?#]|$)/.test(url)) { event.preventDefault(); location.assign(url); return; }
+      if (url && /^\/field\/?(?:[?#]|$)/.test(url)) { event.preventDefault(); openFieldWork(url); return; }
       if (link.target) return;
       if (!url || link.getAttribute('href').startsWith('#') || /\.(?:pdf|zip|xlsx?|csv|jpe?g|png|webp)(?:[?#]|$)|\/(?:download|preview|print|export)(?:[/?-]|$)|^\/field\/?(?:[?#]|$)|^\/attachments?\/|^\/thumbnails?\//i.test(url)) return;
       // 同一页面的翻页/筛选（路径相同，只有 page、q 之类查询参数变化）留在当前标签内导航，
@@ -323,7 +330,7 @@
   function goBack() {
     closeMobileMenu();
     if (fromField && !hasPreviousVisit()) {
-      location.assign('/field/');
+      openFieldWork();
       return;
     }
     if (!active) return;
