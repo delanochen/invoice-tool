@@ -130,7 +130,7 @@
                 <td>{{ order.client_name }}</td>
                 <td>{{ order.work_order_type_name or "-" }}</td>
                 <td>{{ order.client_order_number }}</td>
-                <td>{{ "已关闭" if order.status == "closed" else "进行中" }}</td>
+                <td>{{ {"closed": "已关闭", "completed": "已完成", "settling": "结算中", "not_started": "未开始", "open": "进行中"}.get(order.status, order.status) }}</td>
               </tr>
             {% else %}
               <tr><td colspan="5" class="empty">还没有关联合同的工单。</td></tr>
@@ -148,7 +148,7 @@
             <div class="erp-card-sub">
               <span>{{ order.work_order_type_name or '-' }}</span>
               <span>{{ order.client_order_number or '未填写服务订单号码' }}</span>
-              <span>{{ "已关闭" if order.status == "closed" else "进行中" }}</span>
+              <span>{{ {"closed": "已关闭", "completed": "已完成", "settling": "结算中", "not_started": "未开始", "open": "进行中"}.get(order.status, order.status) }}</span>
             </div>
             <div class="erp-card-foot">
               <a class="erp-btn" href="{{ url_for('service_order_detail', order_id=order.id) }}">工单详情</a>

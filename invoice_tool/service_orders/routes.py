@@ -9,6 +9,7 @@ from .settlement_dates import optional_settlement_date, exact_settlement_date_fi
 from decimal import Decimal
 from flask import abort, flash, g, redirect, render_template, request, url_for
 from invoice_tool.invoices import order_links as _invoice_order_links
+from invoice_tool.service_orders.services import manual_order_status
 
 
 def register_service_order_routes(app, *,
@@ -93,7 +94,7 @@ def register_service_order_routes(app, *,
                 "or work_order_types.name like ?)"
             )
             params.extend([f"%{q}%"] * 8)
-        if status in {"not_started", "open", "settling", "closed"}:
+        if status in {"not_started", "open", "settling", "completed", "closed"}:
             clauses.append("service_orders.status = ?")
             params.append(status)
         if client_id.isdigit():
@@ -512,12 +513,12 @@ def register_service_order_routes(app, *,
             ):
                 flash("关联报价单必须属于所选客户。", "error")
                 return redirect(url_for("edit_service_order", order_id=order_id))
-            if (
-                request.form.get("status") == "closed"
-                and order["status"] != "closed"
-                and service_order_dependency_counts(order_id)["invoices"] == 0
-            ):
-                flash("该工单尚未开具发票，不能变更为“已完成”。请先为工单开具发票。", "error")
+            try:
+                status, close_reason, status_before_close = manual_order_status(
+                    db(), order_id, request.form.get("status"), request.form.get("close_reason", "").strip()[:500]
+                )
+            except ValueError as error:
+                flash(str(error), "error")
                 return redirect(url_for("edit_service_order", order_id=order_id))
             new_contract_id = contract["id"] if contract else None
             new_quotation_id = quotation["id"] if quotation else None
@@ -533,7 +534,7 @@ def register_service_order_routes(app, *,
                 update service_orders
                 set client_id = ?, contract_id = ?, quotation_id = ?, settlement_basis = ?, buyer_id = ?, manufacturer_id = ?, client_name = ?, buyer_contact_name = ?, buyer_contact_details = ?,
                     site_address = ?, client_order_number = ?, start_date = ?, expected_settlement_date = ?,
-                    work_order_type_id = ?, status = ?, region_code = ?, country_code = ?
+                    work_order_type_id = ?, status = ?, manual_close_reason = ?, status_before_manual_close = ?, region_code = ?, country_code = ?
                 where id = ?
                 """,
                 (
@@ -551,13 +552,19 @@ def register_service_order_routes(app, *,
                     request.form.get("start_date") or None,
                     optional_settlement_date(request.form.get("expected_settlement_date")),
                     work_order_type["id"],
-                    request.form.get("status", "open"),
+                    status,
+                    close_reason,
+                    status_before_close,
                     country["region_code"],
                     country["code"],
                     order_id,
                 ),
             )
             note = "修改工单信息"
+            if status != order["status"]:
+                note += f" · 工单状态 {order['status']} → {status}"
+                if close_reason:
+                    note += f" · 关闭原因：{close_reason}"
             if settlement_basis != (order["settlement_basis"] or "contract_actual"):
                 note += f"；结算依据改为{settlement_basis_label(settlement_basis)}"
             log_action("update", "service_order", order_id, order["order_number"], note)

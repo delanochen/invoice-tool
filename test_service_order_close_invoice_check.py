@@ -1,13 +1,4 @@
-"""工单未开发票不能变更为“已完成”（v0.1.355 业务校验）。
-
-用户诉求：如果工单还没有开发票，不能把工单的状态变更为“已完成”。
-
-契约：
-- 编辑工单提交 status=closed，而该工单没有任何非 void 发票 → 拒绝保存，
-  工单状态保持原值，并提示先开具发票；
-- 工单已有非 void 发票（含草稿/已开票）→ 允许变更为已完成；
-- void 的发票不算“已开发票”。
-"""
+"""Regression tests for manual work-order closure and reopening."""
 import importlib.util
 import shutil
 import tempfile
@@ -128,24 +119,38 @@ class ServiceOrderCloseInvoiceCheckTest(unittest.TestCase):
                 "select status from service_orders where id = ?", (self.order_id,)
             ).fetchone()["status"]
 
-    def test_cannot_close_without_invoice(self):
-        """无发票时提交“已完成”被拒绝，工单状态保持进行中。"""
-        response = self.http.post(f"/service-orders/{self.order_id}/edit", data=self._edit_form_data(status="closed"))
+    def _post_status(self, status, reason=""):
+        data = self._edit_form_data(status=status)
+        data["close_reason"] = reason
+        response = self.http.post(f"/service-orders/{self.order_id}/edit", data=data)
         self.assertEqual(response.status_code, 302)
+
+    def test_manual_close_requires_reason(self):
+        self._post_status("closed")
         self.assertEqual(self._order_status(), "open")
 
-    def test_can_close_after_invoice(self):
-        """已有非 void 发票后可正常变更为已完成。"""
-        self._insert_invoice(status="issued")
-        response = self.http.post(f"/service-orders/{self.order_id}/edit", data=self._edit_form_data(status="closed"))
-        self.assertEqual(response.status_code, 302)
+    def test_can_close_and_reopen_to_previous_status(self):
+        self._post_status("not_started")
+        self._post_status("closed", "Customer cancelled")
+        self.assertEqual(self._order_status(), "closed")
+        html = self.http.get(f"/service-orders/{self.order_id}/edit").get_data(as_text=True)
+        self.assertIn("Customer cancelled", html)
+        self.assertIn('value="reopen"', html)
+        self._post_status("reopen")
+        self.assertEqual(self._order_status(), "not_started")
+
+    def test_active_invoice_blocks_manual_close(self):
+        self._insert_invoice(status="completed")
+        self._post_status("closed", "Customer cancelled")
+        self.assertEqual(self._order_status(), "open")
+
+    def test_void_invoice_does_not_block_manual_close(self):
+        self._insert_invoice(status="void")
+        self._post_status("closed", "Customer cancelled")
         self.assertEqual(self._order_status(), "closed")
 
-    def test_void_invoice_does_not_count(self):
-        """只有 void 发票仍视为未开发票，拒绝变更为已完成。"""
-        self._insert_invoice(status="void")
-        response = self.http.post(f"/service-orders/{self.order_id}/edit", data=self._edit_form_data(status="closed"))
-        self.assertEqual(response.status_code, 302)
+    def test_completed_cannot_be_selected_manually(self):
+        self._post_status("completed")
         self.assertEqual(self._order_status(), "open")
 
     def test_open_status_always_allowed(self):
@@ -165,12 +170,10 @@ class ServiceOrderCloseInvoiceCheckTest(unittest.TestCase):
         self.assertEqual(response.status_code, 302)
         self.assertEqual(self._order_status(), "closed")
 
-    def test_edit_form_disables_closed_without_invoice(self):
-        """未开票工单的编辑表单中“已完成”选项应被禁用并带提示。"""
+    def test_edit_form_offers_manual_close_without_invoice(self):
         html = self.http.get(f"/service-orders/{self.order_id}/edit").get_data(as_text=True)
-        self.assertIn('value="closed"', html)
-        self.assertIn('disabled title="该工单尚未开具发票，不能标记为已完成"', html)
-        self.assertIn(">已完成</option>", html)
+        self.assertIn('<option value="closed">已关闭</option>', html)
+        self.assertIn('name="close_reason"', html)
 
 
 if __name__ == "__main__":

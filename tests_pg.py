@@ -361,7 +361,7 @@ def ensure_schema():
                 "select version from invoice_schema_version where singleton=1"
             ).fetchone()
             if row and row[0]:
-                _apply_client_docs_schema(conn)
+                _apply_later_test_migrations(conn)
                 return  # schema 已就绪
             conn.execute(
                 "INSERT INTO invoice_schema_version "
@@ -370,7 +370,7 @@ def ensure_schema():
                 "DO UPDATE SET version = EXCLUDED.version",
                 (SCHEMA_VERSION, SCHEMA_MARKER_SHA256),
             )
-            _apply_client_docs_schema(conn)
+            _apply_later_test_migrations(conn)
             return
     finally:
         conn.close()
@@ -395,18 +395,19 @@ def ensure_schema():
             "DO UPDATE SET version = EXCLUDED.version",
             (SCHEMA_VERSION, SCHEMA_MARKER_SHA256),
         )
-        _apply_client_docs_schema(conn)
+        _apply_later_test_migrations(conn)
     finally:
         conn.close()
 
 
-def _apply_client_docs_schema(conn):
-    """Apply additive 0335 客户往来文档 tables and runtime-role grants."""
+def _apply_later_test_migrations(conn):
+    """Apply additive migrations newer than the test schema snapshot."""
     sql = (PROJECT_ROOT / "migrations" / "postgresql" / "0335-client-docs.sql").read_text(
         encoding="utf-8"
     )
     conn.execute(sql)
     conn.execute((PROJECT_ROOT / 'migrations/postgresql/0336-field-service-report.sql').read_text(encoding='utf-8'))
+    conn.execute((PROJECT_ROOT / 'migrations/postgresql/0338-service-order-financial-status.sql').read_text(encoding='utf-8'))
 
 
 def reset_for_class():

@@ -55,3 +55,36 @@ def service_order_delete_blockers(order_id, *, service_order_dependency_counts):
         "expenses": "员工报销",
     }
     return [labels[key] for key, count in counts.items() if count]
+
+def manual_order_status(connection, order_id, requested, reason):
+    """Validate a manual transition while holding the same row lock as financial updates."""
+    lock = " for update" if getattr(connection, "dialect", "sqlite") == "postgresql" else ""
+    current = connection.execute(
+        "select status, manual_close_reason, status_before_manual_close from service_orders where id = ?" + lock,
+        (order_id,),
+    ).fetchone()
+    status = current["status"]
+    prior = current["status_before_manual_close"]
+    saved_reason = current["manual_close_reason"]
+    if not requested or requested == status:
+        return status, saved_reason, prior
+    if requested == "reopen" and status == "closed" and prior in {"not_started", "open"}:
+        return prior, None, None
+    if status not in {"not_started", "open"} or requested not in {"not_started", "open", "closed"}:
+        raise ValueError("该状态由结算和发票核销自动更新，不能手动更改。")
+    if requested != "closed":
+        return requested, None, None
+    if not reason:
+        raise ValueError("请输入关闭原因。")
+    invoice_condition = _invoice_order_links.invoice_order_sql(connection, "invoices", "?")
+    has_invoice = connection.execute(
+        f"select 1 from invoices where ({invoice_condition}) and status <> 'void' limit 1",
+        _invoice_order_links.invoice_order_params(invoice_condition, order_id),
+    ).fetchone()
+    has_settlement = connection.execute(
+        "select 1 from customer_reimbursements where service_order_id = ? and status in ('submitted', 'approved') limit 1",
+        (order_id,),
+    ).fetchone()
+    if has_invoice or has_settlement:
+        raise ValueError("已有有效发票或已提交的结算，不能手动关闭工单。")
+    return "closed", reason, status
