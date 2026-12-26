@@ -347,6 +347,7 @@
   "用这张再识别": "Read this photo again",
   "相册": "Album",
   "拍铭牌并识别": "Scan nameplate",
+  "调整时间": "Adjust time",
   "相册识别": "Scan from album",
   "相册照片是否添加水印？": "Add a watermark to album photos?",
   "相册里的": "In the album",

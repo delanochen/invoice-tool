@@ -1,6 +1,6 @@
-const FIELD_CACHE = 'prasinos-field-178';
+const FIELD_CACHE = 'prasinos-field-179';
 const ASSETS = ['/field/', '/static/ui-i18n-supplement.js', '/static/field-i18n.js', '/static/field-watermark.js', '/static/field-work.js', '/static/field-work.css', '/static/erp-buttons.css', '/static/photo-ledger-scrollbar.js', '/static/photo-ledger-scrollbar.css', '/static/device-identifiers.js', '/static/ledger-download.js', '/static/logo.svg', '/static/field-icon-180.png', '/static/field-icon-192.png', '/static/field-icon-512.png', '/static/ios-pwa.js', '/static/ios-pwa.css'];
-ASSETS.push('/static/vendor/tabulator/tabulator.min.js', '/static/vendor/tabulator/tabulator.min.css', '/static/system-grid.js', '/static/system-grid.css');
+ASSETS.push('/static/design-tokens.css', '/static/vendor/tabulator/tabulator.min.js', '/static/vendor/tabulator/tabulator.min.css', '/static/system-grid.js', '/static/system-grid.css');
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(FIELD_CACHE).then(cache => cache.addAll(ASSETS)).then(() => self.skipWaiting()));
 });

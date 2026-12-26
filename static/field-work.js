@@ -1813,7 +1813,8 @@
       if (saved) {
         await completeBatch();
         const remaining = batch ? (await queued(batch.id)).length : 0;
-        if (wmItems.length) setWatermarkProgress(remaining ? `已上传 ${saved - remaining} 张，${remaining} 张待重试` : `已上传 ${saved} 张并生成水印`, saved - remaining, saved);
+        if (remaining) setWatermarkProgress(`已上传 ${saved - remaining} 张，${remaining} 张待重试`, saved - remaining, saved);
+        else $('wmProgress').hidden = true;
       }
     } finally {
       wmBusy = false;
@@ -2819,7 +2820,6 @@
     await applyGroupWatermark(photos, fields);
     await syncQueue(batch.id);
     if ((await queued(batch.id)).length) notice('部分旧草稿尚未上传，请检查网络后重试。', true);
-    else notice('旧草稿已归并并上传。');
     await renderQueue();
   }
   async function completeBatch() {
@@ -2856,7 +2856,7 @@
     captureTags = new Set();
     const tagInputRow = $('cameraTagInputRow'); if (tagInputRow) tagInputRow.hidden = true;
     setKindChoiceActive(null); $('photoNote').value=''; resizePhotoNote(); setUploadWatermark(false);
-    notice('本组照片已全部上传，可以继续拍照。'); await renderQueue();
+    await renderQueue();
   }
   async function loadLedger() {
     if (!identityReady) return;
@@ -3161,7 +3161,7 @@
       if (row.delete_token) {
         const del = document.createElement('button');
         del.type = 'button';
-        del.className = 'field-report-delete';
+        del.className = 'erp-btn danger field-report-delete';
         del.textContent = '删除';
         del.addEventListener('click', () => confirmDeleteRepairRecord(row.delete_token, row.label, date));
         item.append(del);
@@ -3182,7 +3182,7 @@
       });
       const button = document.createElement('button');
       button.type = 'button';
-      button.className = 'field-report-export';
+      button.className = 'erp-btn field-report-export';
       button.textContent = fieldText('生成并下载合并维修日报 Excel') + ' · ' + data.rows.length;
       button.addEventListener('click', async () => {
         if (button.disabled) return;
@@ -3218,7 +3218,7 @@
             if (state.status === 'failed') throw new Error(state.error || '维修日报生成失败。');
             if (state.status === 'completed') {
               const link = document.createElement('a');
-              link.className = 'field-report-export';
+              link.className = 'erp-btn field-report-export';
               link.href = task.download_url;
               link.textContent = fieldText('维修日报已生成，点击下载 Excel');
               button.replaceWith(link);
@@ -3617,8 +3617,7 @@
       if (left.length) {
         showActionGuide(guide, left.find(photo => photo.error)?.error || '照片仍保存在手机，请重试上传。', {error:true});
       } else {
-        showActionGuide(guide, '照片已上传。');
-        notice('照片已上传。');
+        showActionGuide(guide, '');
       }
     } catch (error) {
       showActionGuide(guide, '照片仍保存在手机。' + error.message, {error:true});
@@ -3888,7 +3887,6 @@
       if (response.status === 401 || response.status === 403) { notice('没有权限删除照片。', true); return; }
       if (!response.ok) { const data = await response.json().catch(() => ({})); throw new Error(data.error || '删除失败，请稍后重试。'); }
       ledgerPhotos.splice(ledgerPhotoIndex, 1);
-      notice('照片已删除。');
       if (!ledgerPhotos.length) { $('ledgerPhotoDialog').close(); }
       else { openLedgerPhoto(ledgerPhotoIndex); }
       loadLedger();
@@ -4044,7 +4042,6 @@
       });
       deleteDraftSnapshot = null; $('deleteAllDraftsDialog').close();
       if (draftSelection && snapshot.ids.has(draftSelection.client_id)) { draftSelection = null; $('draftDialog').close(); clearPreview(); }
-      notice('已删除当前账号的全部待上传草稿。');
     } catch(error) { notice('删除失败：'+error.message,true); $('confirmDeleteAllDrafts').disabled = false; }
     finally { deletingDrafts = false; await renderQueue(); }
   });
@@ -4054,6 +4051,7 @@
   $('equipmentKind').addEventListener('click',()=>chooseKind('equipment'));
   $('arrivalKind').addEventListener('click',()=>chooseKind('arrival')); $('departureKind').addEventListener('click',()=>chooseKind('departure')); $('safetyKind').addEventListener('click',()=>chooseKind('safety'));
   $('adjustWatermarkTime').addEventListener('click',openWatermarkDialog);
+  $('adjustDeviceWatermarkTime').addEventListener('click',openWatermarkDialog);
   $('verifyTimePassword').addEventListener('click',verifyTimePassword);
   $('confirmWatermarkTime').addEventListener('click',confirmWatermarkTime);
   $('watermarkPasswordForm').addEventListener('submit',event=>{event.preventDefault();verifyTimePassword();});
@@ -4088,7 +4086,6 @@
         draftSelection = null;
         if ($('draftDialog').open) $('draftDialog').close();
       }
-      notice('已删除本机草稿照片。');
     } catch (error) { notice('删除失败：'+error.message, true); }
     finally { deletingDrafts = false; await renderQueue(); }
   }

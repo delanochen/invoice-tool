@@ -83,10 +83,13 @@ test('device counts remain visible without job-mode controls or the photo-type p
 
 test('date and file controls share an aligned height and type buttons have visible gaps', () => {
   const css = fs.readFileSync(path.join(root, 'static/field-work.css'), 'utf8');
-  assert.match(css, /\.field-report-date[^\n]*height:40px; min-height:40px/);
-  assert.match(css, /#fieldReportList[^\n]*height:40px/);
+  const template = fs.readFileSync(path.join(root, 'templates/field_work.html'), 'utf8');
+  for (const id of ['fieldReportDateButton', 'fieldReportList', 'loadPendingRepairs', 'saveWorkLog', 'completeRepair', 'shutterButton', 'cameraAlbumButton', 'arrivalKind', 'safetyKind', 'equipmentKind', 'departureKind']) {
+    const button = template.match(new RegExp('<button[^>]*id="' + id + '"[^>]*>'))?.[0] || '';
+    assert.match(button, /class="[^"]*\berp-btn\b/);
+  }
   assert.match(css, /\.upload-type-seg\{[^\n]*gap:8px/);
-  assert.match(css, /\.upload-type-seg button\{[^\n]*background:#fff/);
+  assert.match(css, /#photoTypeSeg button\[aria-pressed=true\]\{[^\n]*background:#11634d/);
 });
 
 test('chiller report product model is a 15Kw or 25Kw selection with a 15Kw default', () => {
