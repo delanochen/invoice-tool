@@ -663,16 +663,6 @@ body[data-panel="ledger"] #ledgerList .photo-card{border:0;border-radius:0;backg
 .field-job-card textarea, .field-job-card input, .field-job-card select { width:100%; min-width:0; box-sizing:border-box; }
 .field-job-card [hidden], .field-job-card[hidden] { display:none; }
 #fieldBatchPlan:not([hidden]) { display:flex; align-items:end; gap:10px; flex-wrap:wrap; }
-.field-job-mode-row { display:flex; flex-wrap:wrap; align-items:center; gap:7px 10px; }
-.field-job-switch { display:inline-flex; flex-wrap:wrap; max-width:100%; gap:3px; padding:3px; border-radius:9px; background:#e4eeea; }
-.field-job-switch { background:transparent; padding:0; gap:12px; }
-.field-job-option { display:inline-flex; align-items:center; gap:6px; }
-.field-job-option > span { min-width:1ch; color:var(--muted); font-size:13px; font-variant-numeric:tabular-nums; white-space:nowrap; }
-.field-job-switch button { display:inline-flex; align-items:center; justify-content:center; gap:4px; margin:0; height:36px; min-height:36px; padding:0 8px; border:0; border-radius:7px; background:#e4eeea; color:#36564e; font-size:13px; font-weight:650; white-space:nowrap; }
-.field-job-switch button[aria-pressed=true] { background:#11634d; color:#fff; box-shadow:inset 0 0 0 2px #83d8ac; }
-.field-job-switch button[aria-pressed=true]::after { content:"✓"; font-size:.78em; flex:none; }
-html:not([lang^="zh"]) .field-job-switch button[aria-pressed=true]::after { display:none; }
-.field-job-switch button[aria-pressed=true]:disabled { opacity:1; }
 #fieldReportLinks:not([hidden]) { display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding-top:8px; border-top:1px solid #d8e5df; }
 .field-report-date-control { position:relative; display:inline-flex; align-items:center; }
 #fieldReportLinks .field-report-date { position:relative; box-sizing:border-box; display:inline-flex; align-items:center; align-self:center; gap:7px; height:40px; min-height:40px; margin:0; padding:0 10px; border:1px solid #b9d4c9; border-radius:8px; background:#fff; color:#105642; font-size:13px; font-weight:650; font-variant-numeric:tabular-nums; white-space:nowrap; cursor:pointer; }
@@ -688,7 +678,7 @@ html:not([lang^="zh"]) .field-job-switch button[aria-pressed=true]::after { disp
 
 /* 现场工作页操作按钮统一几何与色阶：分段切换(36px/7px/13px)、普通按钮(36px/8px/13px)。
    主操作深绿实心，次要操作白底描边，辅助文字操作保留透明但对齐高度与字号。 */
-body[data-panel="camera"]:not(.camera-active) .card :is(.upload-type-seg, .field-job-switch) button {
+body[data-panel="camera"]:not(.camera-active) .card .upload-type-seg button {
   height:36px;
   min-height:36px;
   padding:0 8px;
@@ -733,3 +723,32 @@ body[data-panel="camera"] .repair-watermark .repair-link {
 #fieldReportDownloads .field-report-delete { box-sizing:border-box; flex:none; height:36px; min-height:36px; margin:0; padding:0 10px; border:1px solid #e6c2b8; border-radius:8px; background:#fff; color:#a33624; font-size:13px; font-weight:650; white-space:nowrap; }
 .draft-item-actions { display:flex; flex-wrap:wrap; gap:6px; }
 .draft-item-actions .danger { color:#a33624; border-color:#efb4aa; background:#fff0ec; }
+
+.field-device-counts { display:flex; flex-wrap:wrap; gap:4px 12px; font-variant-numeric:tabular-nums; }
+.field-device-counts > span:not(:has(span:not(:empty))) { display:none; }
+.field-device-counts:not(:has(span > span:not(:empty))) { display:none; }
+
+body.device-entry-open:not(.camera-active) { overflow:hidden; }
+body.device-entry-open:not(.camera-active) :is(main > #workspace, .bottom-tabs, .fw-header) { visibility:hidden; }
+body.device-entry-open:not(.camera-active) #repairEquipment {
+  visibility:visible;
+  position:fixed;
+  inset:0;
+  z-index:35;
+  overflow:auto;
+  overscroll-behavior:contain;
+  padding:calc(12px + env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  background:#fff;
+}
+body.device-entry-open.camera-active #repairEquipment { display:none; }
+body.device-entry-open:not(.camera-active) #notice:not(:empty) { position:fixed; z-index:41; inset:auto 12px calc(16px + env(safe-area-inset-bottom)); }
+#repairEquipment .repair-device-grid > label:last-child { grid-template-rows:auto auto; }
+.device-entry-content { display:grid; gap:12px; max-width:680px; margin-inline:auto; }
+.device-entry-header { display:flex; align-items:center; gap:12px; }
+.device-entry-header h1 { margin:0; font-size:18px; }
+.device-entry-content .check-label { margin:0; }
+.device-entry-content .repair-photo-strip:not([hidden]) { display:flex; gap:8px; overflow-x:auto; }
+.device-entry-content .repair-photo-strip button { flex:0 0 76px; padding:0; overflow:hidden; }
+.device-entry-content .repair-photo-strip img { display:block; width:76px; height:62px; object-fit:cover; }
+.device-entry-footer { display:flex; justify-content:flex-end; }
+#repairEquipment label.device-field-missing { color:#a32121; }

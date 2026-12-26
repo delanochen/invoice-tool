@@ -346,6 +346,8 @@
   "照片；请先完成上传或删除当前组照片，再切换类型。": "photos; upload or delete the current batch before changing type.",
   "用这张再识别": "Read this photo again",
   "相册": "Album",
+  "拍铭牌并识别": "Scan nameplate",
+  "相册识别": "Scan from album",
   "相册照片是否添加水印？": "Add a watermark to album photos?",
   "相册里的": "In the album",
   "相机尚未准备好，请稍后再试。": "Camera is not ready. Please try again.",

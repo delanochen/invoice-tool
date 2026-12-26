@@ -12,6 +12,7 @@
   <link rel="apple-touch-icon" sizes="180x180" href="/static/field-icon-180.png">
   <link rel="stylesheet" href="/static/ios-pwa.css?v={{ app_version }}">
   <link rel="stylesheet" href="/static/field-work.css?v={{ app_version }}">
+  <link rel="stylesheet" href="/static/erp-buttons.css?v={{ app_version }}">
   <link rel="stylesheet" href="/static/photo-ledger-scrollbar.css?v={{ app_version }}">
   <link rel="stylesheet" href="/static/vendor/tabulator/tabulator.min.css">
   <link rel="stylesheet" href="/static/system-grid.css?v={{ app_version }}">
@@ -40,15 +41,9 @@
           </div>
         </div>
         <div id="captureDetails">
-        <fieldset id="captureKind" class="capture-kind photo-type-block"><legend>本组照片类型</legend><div id="photoTypeSeg" class="upload-type-seg" role="group" aria-label="照片类型"><button id="arrivalKind" type="button" data-kind="arrival" aria-pressed="false"><svg class="seg-icon" width="15" height="15" aria-hidden="true"><use href="#pt-arrival"/></svg>进场</button><button id="safetyKind" type="button" data-kind="safety" aria-pressed="false"><svg class="seg-icon" width="15" height="15" aria-hidden="true"><use href="#pt-safety"/></svg>自检</button><button id="equipmentKind" type="button" data-kind="equipment" aria-pressed="false"><svg class="seg-icon" width="15" height="15" aria-hidden="true"><use href="#pt-equipment"/></svg>设备</button><button id="departureKind" type="button" data-kind="departure" aria-pressed="false"><svg class="seg-icon" width="15" height="15" aria-hidden="true"><use href="#pt-departure"/></svg>离场</button></div><p id="kindStatus" class="muted upload-type-hint">先选类型再拍，也可以拍完在照片上选。</p></fieldset>
+        <fieldset id="captureKind" class="capture-kind photo-type-block"><legend>本组照片类型</legend><div id="photoTypeSeg" class="upload-type-seg" role="group" aria-label="照片类型"><button id="arrivalKind" type="button" data-kind="arrival" aria-pressed="false"><svg class="seg-icon" width="15" height="15" aria-hidden="true"><use href="#pt-arrival"/></svg>进场</button><button id="safetyKind" type="button" data-kind="safety" aria-pressed="false"><svg class="seg-icon" width="15" height="15" aria-hidden="true"><use href="#pt-safety"/></svg>自检</button><button id="equipmentKind" type="button" data-kind="equipment" aria-pressed="false"><svg class="seg-icon" width="15" height="15" aria-hidden="true"><use href="#pt-equipment"/></svg>设备</button><button id="departureKind" type="button" data-kind="departure" aria-pressed="false"><svg class="seg-icon" width="15" height="15" aria-hidden="true"><use href="#pt-departure"/></svg>离场</button></div></fieldset>
         <fieldset id="deviceSession" class="device-session repair-workspace" aria-label="设备维修">
           <section class="field-job-card" aria-label="现场作业">
-            <div class="field-job-mode-row">
-              <div id="fieldJobMode" class="field-job-switch" role="group" aria-label="作业方式">
-                <div class="field-job-option"><button type="button" data-job-mode="batch" aria-pressed="false">批改任务</button><span id="fieldBatchCount"></span></div>
-                <div class="field-job-option"><button type="button" data-job-mode="repair" aria-pressed="false">设备维修</button><span id="fieldRepairCount"></span></div>
-              </div>
-            </div>
             <p id="fieldJobGuide" class="field-action-guide" role="status" hidden></p>
             <div id="fieldBatchPlan" hidden><label>计划台数<input id="fieldBatchTotal" type="number" min="1" max="99999" inputmode="numeric"></label></div>
             <div id="fieldReportLinks" hidden>
@@ -64,6 +59,10 @@
             <div id="fieldReportDownloads" aria-live="polite" hidden></div>
           </section>
           <div id="repairPending" class="repair-list">
+            <div class="field-device-counts muted" role="status">
+              <span>已完成批改 <span id="fieldBatchCount"></span></span>
+              <span>报告设备数 <span id="fieldRepairCount"></span></span>
+            </div>
             <div class="repair-list-heading">
               <label for="pendingRepairs">维修中的设备</label>
               <button id="loadPendingRepairs" type="button" aria-label="刷新维修设备列表" title="刷新列表">刷新</button>
@@ -75,27 +74,30 @@
               <button id="nextDevice" class="primary" type="button">添加设备</button>
             </div>
           </div>
-          <div class="repair-card" id="repairEquipment" hidden>
-            <div class="repair-card-heading"><strong>新增维修设备</strong><div class="repair-heading-actions"><label class="check-label"><input id="noEquipmentNumber" type="checkbox">无编号</label></div></div>
-            <p id="fieldDeviceGuide" class="field-action-guide" role="status">填好位置号、集装箱号，再拍照识别铭牌。核对后保存设备。</p>
-            <div class="repair-device-grid">
-              <label class="repair-position">位置号<input id="positionNumber" maxlength="200" autocomplete="off" placeholder="例如 B6-1"></label>
-              <label>集装箱号<input id="containerNumber" maxlength="200" autocomplete="off"></label>
-              <div class="repair-number-field"><div class="repair-number-heading"><label for="equipmentNumber">铭牌号</label><button id="recognizeDevice" class="repair-scan" type="button" aria-label="拍照识别设备铭牌" title="识别铭牌">T</button></div><input id="equipmentNumber" required maxlength="200" autocomplete="off"></div>
-              <label>型号<input id="equipmentModel" maxlength="200" autocomplete="off"></label>
+          <section id="repairEquipment" class="device-entry-page" aria-labelledby="deviceEntryTitle" hidden>
+            <div class="device-entry-content">
+              <header class="device-entry-header">
+                <button id="cancelDevice" class="erp-btn" type="button">返回</button>
+                <h1 id="deviceEntryTitle">添加设备</h1>
+              </header>
+              <div class="repair-device-grid device-entry-location">
+                <label class="repair-position">位置号<input id="positionNumber" required maxlength="200" autocomplete="off" placeholder="例如 B6-1"></label>
+                <label>集装箱号<input id="containerNumber" required maxlength="200" autocomplete="off"></label>
+              </div>
+              <div class="repair-after-actions">
+                <button id="recognizeDevice" class="erp-btn" type="button">拍铭牌并识别</button>
+                <button id="deviceInfoAlbum" class="erp-btn" type="button">相册识别</button>
+              </div>
+              <div class="repair-device-grid">
+                <label>铭牌号<input id="equipmentNumber" required maxlength="200" autocomplete="off"></label>
+                <label>设备型号<input id="equipmentModel" required maxlength="200" autocomplete="off"></label>
+              </div>
+              <label class="check-label"><input id="noEquipmentNumber" type="checkbox">无编号</label>
+              <div id="deviceInfoPhotos" class="repair-photo-strip" aria-label="设备照片" hidden></div>
+              <p id="fieldDeviceGuide" class="field-action-guide" role="status" hidden></p>
+              <div class="device-entry-footer"><button id="saveDevice" class="erp-btn primary" type="button">保存设备</button></div>
             </div>
-            <div class="device-info-photos">
-              <div class="repair-card-heading"><strong>设备信息照片</strong><div class="repair-heading-actions">
-                <button id="deviceInfoCamera" type="button">拍照</button>
-                <button id="deviceInfoAlbum" type="button">相册</button>
-              </div></div>
-              <div id="deviceInfoPhotos" class="repair-photo-strip" hidden></div>
-            </div>
-            <div class="repair-after-actions">
-              <button id="cancelDevice" type="button">取消</button>
-              <button id="saveDevice" class="primary" type="button">保存设备</button>
-            </div>
-          </div>
+          </section>
           <div id="repairControls" class="repair-card" hidden>
             <div class="repair-card-heading"><div class="repair-number-heading"><strong>初始状态</strong><button id="scanRepairFault" class="repair-scan" type="button" aria-label="拍照识别手操器屏幕" title="识别手操器屏幕">T</button></div><button id="clearRepairFault" class="repair-link" type="button">清除内容</button></div>
             <p id="faultAlbumStatus" class="muted" role="status" hidden></p>
@@ -208,6 +210,14 @@
 <dialog id="watermarkTimeDialog"><form id="watermarkTimeForm"><h2>设定水印时间</h2><p class="muted">第二步：设置后本组照片的水印将使用您设置的时间（精确到分钟，系统会自动附加随机的秒数；上传完成后恢复系统时间）。</p><label>水印开始时间<input id="watermarkStart" type="datetime-local" step="60"></label><p id="timeStatus" class="muted"></p><div class="dialog-actions"><button id="cancelWatermarkTime" type="button">取消</button><button id="confirmWatermarkTime" class="primary" type="button">确认使用此时间</button></div></form></dialog>
 <dialog id="deleteAllDraftsDialog"><h2>确认删除全部待上传照片？</h2><p><span id="deleteAllDraftsCount"></span> <span>张照片将从当前账号的本机草稿中删除。</span></p><p>此操作无法撤销。不会删除手机相册或已上传到服务器的照片。</p><div class="dialog-actions"><button id="cancelDeleteAllDrafts" type="button">取消</button><button id="confirmDeleteAllDrafts" class="danger" type="button">确认全部删除</button></div></dialog>
 <dialog id="deleteRepairRecordDialog"><h2>确认删除这条维修报告？</h2><p>设备 <strong id="deleteRepairRecordLabel"></strong> 在 <span id="deleteRepairRecordDate"></span> 的维修报告将被删除，下载链接会立即消失。</p><p class="muted">仅撤销这条维修报告，已上传的照片和照片台账不受影响；操作会记入系统日志。</p><div class="dialog-actions"><button id="cancelDeleteRepairRecord" type="button">取消</button><button id="confirmDeleteRepairRecord" class="danger" type="button">确认删除</button></div></dialog>
+<dialog id="leaveDeviceDialog" aria-labelledby="leaveDeviceTitle">
+  <h2 id="leaveDeviceTitle">保存设备信息？</h2>
+  <p>不保存会丢弃这次填写的信息及设备照片草稿。</p>
+  <div class="dialog-actions">
+    <button id="discardDeviceChanges" class="erp-btn danger" type="button">不保存</button>
+    <button id="saveDeviceAndLeave" class="erp-btn primary" type="button" autofocus>保存设备</button>
+  </div>
+</dialog>
 <dialog id="deletePendingRepairDialog"><h2>确认删除这条维修记录？</h2><p>设备 <strong id="deletePendingRepairLabel"></strong> 的未结案维修记录将被删除，关联的维修照片和照片台账也会一起删除。</p><p class="muted">操作会记入系统日志。</p><div class="dialog-actions"><button id="cancelDeletePendingRepair" type="button">取消</button><button id="confirmDeletePendingRepair" class="danger" type="button">确认删除</button></div></dialog>
 <dialog id="albumWatermarkChoice" aria-labelledby="albumWatermarkTitle">
   <h2 id="albumWatermarkTitle">相册照片是否添加水印？</h2>

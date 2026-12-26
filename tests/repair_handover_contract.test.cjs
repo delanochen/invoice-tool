@@ -72,11 +72,13 @@ test('repair closeout button stays short on mobile', () => {
   assert.doesNotMatch(script, /结案并生成报告/);
 });
 
-test('job counts render after fixed-width mode buttons', () => {
+test('device counts remain visible without job-mode controls or the photo-type prompt', () => {
   const template = fs.readFileSync(path.join(root, 'templates/field_work.html'), 'utf8');
-  assert.match(template, /<div class="field-job-option"><button[^>]*>批改任务<\/button><span id="fieldBatchCount"><\/span><\/div>/);
-  assert.match(template, /<div class="field-job-option"><button[^>]*>设备维修<\/button><span id="fieldRepairCount"><\/span><\/div>/);
-  assert.match(fs.readFileSync(path.join(root, 'static/field-work.css'), 'utf8'), /\.field-job-option > span/);
+  assert.match(template, /class="field-device-counts muted"/);
+  assert.match(template, /id="fieldBatchCount"/);
+  assert.match(template, /id="fieldRepairCount"/);
+  assert.match(template, /id="photoTypeSeg"/);
+  assert.doesNotMatch(template + script, /fieldJobMode|data-job-mode|kindStatus|请选择照片类型/);
 });
 
 test('date and file controls share an aligned height and type buttons have visible gaps', () => {

@@ -1180,10 +1180,13 @@ def register_field_routes(app, api):
             select service_orders.id, service_orders.order_number, service_orders.client_name,
                    service_orders.site_address, buyers.latitude, buyers.longitude,
                    clients.name as customer_name, manufacturers.warranty_years as manufacturer_warranty_years,
-                   manufacturers.warranty_info as manufacturer_warranty_info
+                   manufacturers.warranty_info as manufacturer_warranty_info,
+                   work_order_types.code as order_type_code, work_order_types.name as order_type_name,
+                   work_order_types.name_en as order_type_name_en
             from service_orders left join buyers on buyers.id = service_orders.buyer_id
             left join clients on clients.id = service_orders.client_id
             left join manufacturers on manufacturers.id = service_orders.manufacturer_id
+            left join work_order_types on work_order_types.id = service_orders.work_order_type_id
             where ''' + ' and '.join(clauses) + ' order by service_orders.id desc', params).fetchall()
 
     def photo_clauses():
