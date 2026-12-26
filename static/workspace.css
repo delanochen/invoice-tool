@@ -91,7 +91,7 @@
    bar is a phone navigation control, not an ERP action button. */
 .workspace-mobile-nav,
 .workspace-mobile-drawer-tools { display: none; }
-@media (max-width: 760px) {
+@media (max-width: 760px), (max-height: 480px) and (pointer: coarse) {
   .workspace-shell > .topbar {
     position: fixed;
     top: var(--workspace-nav-bottom, calc(44px + env(safe-area-inset-top)));

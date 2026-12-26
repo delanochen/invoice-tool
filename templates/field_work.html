@@ -1,14 +1,14 @@
 <!doctype html>
-<html lang="{{ current_language }}">
+<html lang="{{ current_language }}" data-app-service-worker="{{ url_for('app_service_worker') }}">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
   <meta name="theme-color" content="#0f766e">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="现场工作">
+  <meta name="apple-mobile-web-app-title" content="Prasinos Power">
   <title>现场工作 · Prasinos Power</title>
-  <link rel="manifest" href="/field/manifest.webmanifest">
+  <link rel="manifest" href="{{ url_for('app_manifest') }}">
   <link rel="apple-touch-icon" sizes="180x180" href="/static/field-icon-180.png">
   <link rel="stylesheet" href="/static/ios-pwa.css?v={{ app_version }}">
   <link rel="stylesheet" href="/static/design-tokens.css?v={{ app_version }}">
@@ -192,7 +192,7 @@
       <div id="deviceNoteSlot" hidden><label id="captureNote"><textarea id="photoNote" aria-label="备注" rows="4" maxlength="1000" placeholder="例如：设备铭牌、参数界面、更换部件"></textarea></label></div>
       <button id="completeBatch" class="primary complete-batch" type="button" hidden disabled>请先拍照或选择照片</button>
     </section>
-    <section data-panel="orders" hidden><div class="section-heading"><h1>我的工单</h1><button id="reloadOrders" type="button">刷新</button></div><p class="muted">按距当前位置的远近排列。同一站点可有多个工单，请确认编号。</p><input id="orderSearch" type="search" placeholder="搜索工单、站点或客户" aria-label="搜索工单"><div id="orderList"></div><div class="card"><h2>没有对应工单？</h2><a id="createOrder" class="primary button" href="/service-orders/new" hidden>新建工单</a><button id="requestOrder" type="button">申请新建工单</button><p class="muted">联网后新建或申请；确认工单后再拍照归档。</p></div></section>
+    <section data-panel="orders" hidden><div class="section-heading"><h1>我的工单</h1><button id="reloadOrders" type="button">刷新</button></div><p class="muted">按距当前位置的远近排列。同一站点可有多个工单，请确认编号。</p><input id="orderSearch" type="search" placeholder="搜索工单、站点或客户" aria-label="搜索工单"><div id="orderList"></div><div class="card"><h2>没有对应工单？</h2><a id="createOrder" class="primary button" href="/workspace?source=field#%2Fservice-orders%2Fnew" data-pwa-top-navigation hidden>新建工单</a><button id="requestOrder" type="button">申请新建工单</button><p class="muted">联网后新建或申请；确认工单后再拍照归档。</p></div></section>
     <section data-panel="ledger" hidden><div class="section-heading"><h1>照片台账</h1></div>
       <form id="ledgerFilter" class="card">
         <input name="position_exact" type="hidden">
@@ -201,7 +201,7 @@
         <label>铭牌号<input name="equipment_number"></label><label>位置号<input name="position_number"></label><label>集装箱号<input name="container_number"></label>
         <div class="two-columns"><label>开始日期<input name="date_from" type="date"></label><label>结束日期<input name="date_to" type="date"></label></div>
         <div class="ledger-filter-actions">
-          <button class="erp-btn primary" type="submit">查询照片</button><a id="exportLedger" class="erp-btn" href="/api/field/photos.xlsx">导出照片台账</a><a id="repairReport" class="erp-btn" href="/reports/field-repairs">设备维修清单</a>
+          <button class="erp-btn primary" type="submit">查询照片</button><a id="exportLedger" class="erp-btn" href="/api/field/photos.xlsx">导出照片台账</a><a id="repairReport" class="erp-btn" href="/workspace?source=field#%2Freports%2Ffield-repairs" data-pwa-top-navigation>设备维修清单</a>
           <button class="erp-btn" type="button" id="ledgerGalleryToggle" aria-pressed="false">相册选择</button>
           <span id="photoBatchDownload" hidden data-photo-query=""><a class="erp-btn" data-photo-zip href="/api/field/photos.zip">下载查询结果 ZIP</a></span>
         </div>
@@ -231,14 +231,14 @@
         <li><button type="button" id="profileOrders"><svg aria-hidden="true"><use href="#tab-orders"/></svg><span>我的工单</span><span aria-hidden="true">›</span></button></li>
         <li>
           {% if g.user and can_view_labor_payroll_reports() %}
-          <a href="{{ url_for('labor_hours_report', worker_id=g.user['id']) }}"><svg aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"><use href="#alarm-clock-icon"/></svg><span>我的工时</span><span aria-hidden="true">›</span></a>
+          <a href="{{ url_for('workspace', source='field') }}#{{ url_for('labor_hours_report', worker_id=g.user['id'])|urlencode }}" data-pwa-top-navigation><svg aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"><use href="#alarm-clock-icon"/></svg><span>我的工时</span><span aria-hidden="true">›</span></a>
           {% else %}
           <button type="button" disabled><svg aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"><use href="#alarm-clock-icon"/></svg><span>我的工时</span><small>暂无查看权限</small></button>
           {% endif %}
         </li>
         <li>
           {% if g.user and has_action_permission('service_order_calendar', 'view') %}
-          <a href="{{ url_for('service_order_calendar', participant=g.user['id']) }}"><svg aria-hidden="true"><use href="#tab-ledger"/></svg><span>我的日历</span><span aria-hidden="true">›</span></a>
+          <a href="{{ url_for('workspace', source='field') }}#{{ url_for('service_order_calendar', participant=g.user['id'])|urlencode }}" data-pwa-top-navigation><svg aria-hidden="true"><use href="#tab-ledger"/></svg><span>我的日历</span><span aria-hidden="true">›</span></a>
           {% else %}
           <button type="button" disabled><svg aria-hidden="true"><use href="#tab-ledger"/></svg><span>我的日历</span><small>暂无查看权限</small></button>
           {% endif %}
@@ -265,7 +265,7 @@
     <button id="installApp" type="button" hidden>添加到主屏幕</button>
     <p>iPhone：在 Safari 分享菜单选择“添加到主屏幕”。</p>
     <p>后台定位和上传可能暂停，回到这里后会继续。</p>
-    <a class="button" href="{{ url_for('workspace', source='field') }}#%2Fservice-orders">进入管理系统</a>
+    <a class="button" href="{{ url_for('workspace', source='field') }}#%2Fservice-orders" data-pwa-top-navigation>进入管理系统</a>
     <a class="button" id="fieldLogout" href="/logout">退出登录</a>
   </div>
 </section>

@@ -337,7 +337,7 @@
 .main { margin-left: 0 !important; }
 
 /* ── 移动端（≤760px）：汉堡 + 纵向抽屉 ── */
-@media (max-width: 760px) {
+@media (max-width: 760px), (max-height: 480px) and (pointer: coarse) {
   .topbar-inner { padding: 0; flex-wrap: wrap; }
   /* 品牌区只剩汉堡按钮：占满第一行剩余宽度让按钮（margin-left:auto）与账号区同排靠右 */
   .topbar-brand { display: flex; flex: 1 1 auto; height: 44px; padding: 0 10px; justify-content: flex-start; }

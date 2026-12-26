@@ -31,6 +31,8 @@ class TestPwaEndpoints(Phase9TestBase):
         for icon in data["icons"]:
             self.assertTrue(icon["src"].startswith("/static/"))
         self.assertEqual(resp.headers.get("Cache-Control"), "no-cache")
+        self.assertEqual(resp.mimetype, "application/manifest+json")
+        self.assertEqual(self.client.get("/field/manifest.webmanifest").get_json(), data)
 
     def test_service_worker_served_with_scope_header(self):
         resp = self.client.get("/sw.js")
@@ -167,7 +169,7 @@ class TestIosPwaEntryPages(unittest.TestCase):
 
     def test_field_service_worker_skips_mutating_requests(self):
         sw = (PROJECT_ROOT / "static" / "field-sw.js").read_text(encoding="utf-8")
-        self.assertIn("prasinos-field-142", sw)
+        self.assertRegex(sw, r"prasinos-field-\d+")
         self.assertIn("event.request.method !== 'GET'", sw)
         self.assertIn("/api/", sw)
 

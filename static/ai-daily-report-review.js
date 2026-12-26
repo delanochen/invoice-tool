@@ -1240,7 +1240,7 @@
   // impossible to close (dialog.close() throws when [open] is missing).
   window.openImagePreview = function (src) {
     if (typeof window.openAttachmentImagePreview === "function" && window.openAttachmentImagePreview(src)) return;
-    window.open(src, "_blank");
+    if (!window.PrasinosIosPwa?.openInternalPreview(src)) window.open(src, "_blank");
   };
 
   // ─── Phase 8: Attachment Preparation ───────────────────────────────────

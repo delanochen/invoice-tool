@@ -4,6 +4,7 @@
 // API GETs, Range requests, and POST/multipart uploads stay on the native
 // network path. skipWaiting + clients.claim lets a new deploy take over
 // without leaving standalone iOS users on a stale worker.
+// Root scope serves all management routes; /field/ retains its separate offline worker.
 self.addEventListener("install", () => {
   self.skipWaiting();
 });

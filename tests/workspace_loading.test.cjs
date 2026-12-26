@@ -15,7 +15,7 @@ function setup() {
       querySelector(selector){return (this.queries ||= {})[selector] ||= node('control');},
     };
   }
-  const location = {origin:'https://example.test', pathname:'/workspace', hash:'#%2Fservice-orders'};
+  const location = {origin:'https://example.test', pathname:'/workspace', search:'?source=field', hash:'#%2Fservice-orders', assign(url){this.href=url;}};
   const document = {hidden:false, title:'Workspace',
     getElementById:id=>elements[id] ||= node(id),
     querySelectorAll:()=>[], addEventListener(){},
@@ -91,7 +91,7 @@ function setup() {
 }
 {
   const s=setup();s.frame.contentWindow.location.pathname='/login';s.load();
-  assert.equal(s.location.href,'/login','expired session returns to login');
+  assert.equal(s.location.href,'/login?next='+encodeURIComponent('/workspace?source=field#%2Fservice-orders'),'expired session returns to the same module after login');
 }
 {
   const s=setup();s.doc.documentElement.dataset.workspaceReady='1';s.fire(45000);

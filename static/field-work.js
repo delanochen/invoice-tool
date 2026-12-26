@@ -1238,7 +1238,7 @@
       ? technicianId : String(profile.user.id);
     if (!$('timezoneName').value) $('timezoneName').value = localStorage.getItem('field-timezone-' + profile.user.id) || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
     $('createOrder').hidden = !profile.create_order_url;
-    if (profile.create_order_url) $('createOrder').href = profile.create_order_url;
+    if (profile.create_order_url) $('createOrder').href = '/workspace?source=field#'+encodeURIComponent(profile.create_order_url);
     $('openCamera').disabled = !profile.can_capture;
     $('shutterButton').disabled = !profile.can_capture;
     $('fileCapture').classList.toggle('disabled', !profile.can_capture);
@@ -2998,7 +2998,7 @@
     $('photoBatchDownload').hidden = true;
     if (ledgerGalleryOpen) renderLedgerGallery();
     $('exportLedger').href = '/api/field/photos.xlsx?'+params;
-    $('repairReport').href = '/reports/field-repairs?'+params;
+    $('repairReport').href = '/workspace?source=field#'+encodeURIComponent('/reports/field-repairs?'+params);
     try {
       const response = await requestAPI('/api/field/photos?'+params,{cache:'no-store'});
       if (requestNumber !== ledgerRequestNumber) return;
@@ -4391,7 +4391,7 @@
   window.addEventListener('pageshow',() => { invalidateDB(); });
   window.addEventListener('beforeinstallprompt', event => { event.preventDefault(); installPrompt = event; $('installApp').hidden = false; });
   $('installApp').addEventListener('click', async () => { await installPrompt?.prompt(); installPrompt = null; $('installApp').hidden = true; });
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('/field/sw.js', {updateViaCache:'none'}).then(reg => reg.update().catch(() => {})).catch(() => notice('离线界面尚未准备好，请联网重新打开一次。',true));
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('/field/sw.js', {scope:'/field/', updateViaCache:'none'}).then(reg => reg.update().catch(() => {})).catch(() => notice('离线界面尚未准备好，请联网重新打开一次。',true));
   navigator.storage?.persist?.().catch(() => {});
   bootstrap().catch(error => notice('无法准备现场工作界面：'+error.message,true));
 })();

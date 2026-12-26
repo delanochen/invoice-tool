@@ -1,5 +1,20 @@
 """Business routes with explicit current-app resolvers; no reverse import."""
 
+def build_pwa_manifest(jsonify):
+    response = jsonify(
+        name="Prasinos Power", short_name="Prasinos", id="/",
+        start_url="/field/", scope="/", display="standalone",
+        background_color="#0f766e", theme_color="#0f766e",
+        icons=[
+            dict(src="/static/field-icon-192.png", sizes="192x192", type="image/png", purpose="any"),
+            dict(src="/static/field-icon-512.png", sizes="512x512", type="image/png", purpose="any"),
+            dict(src="/static/field-icon-512-maskable.png", sizes="512x512", type="image/png", purpose="maskable"),
+        ],
+    )
+    response.mimetype = "application/manifest+json"
+    response.headers["Cache-Control"] = "no-cache"
+    return response
+
 
 def register_pwa_manifest_routes(app, *,
     _cb_resolve_jsonify,
@@ -12,22 +27,7 @@ def register_pwa_manifest_routes(app, *,
     off, instead of stacking a new browser tab on every tap. A fresh launch
     starts in the field-work workspace, which is the mobile/PWA home screen.
     """
-        response = _cb_resolve_jsonify()(
-            name="Prasinos Power",
-            short_name="Prasinos",
-            id="/",
-            start_url="/field/",
-            scope="/",
-            display="standalone",
-            background_color="#0f766e",
-            theme_color="#0f766e",
-            icons=[
-                dict(src=f"/static/field-icon-{size}.png", sizes=f"{size}x{size}", type="image/png")
-                for size in (192, 512)
-            ],
-        )
-        response.headers["Cache-Control"] = "no-cache"
-        return response
+        return build_pwa_manifest(_cb_resolve_jsonify())
 
 
     app.add_url_rule('/manifest.webmanifest', endpoint='app_manifest', view_func=app_manifest, methods=['GET'])
