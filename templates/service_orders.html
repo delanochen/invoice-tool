@@ -77,8 +77,8 @@
     <label>关键词<input type="search" name="q" value="{{ q }}" placeholder="工单号 / 服务订单号 / 客户 / 业主 / 地址"></label>
     <label>状态<select name="status"><option value="">全部</option><option value="not_started" {% if status == "not_started" %}selected{% endif %}>未开始</option>
               <option value="open"{% if status == 'open' %} selected{% endif %}>进行中</option><option value="settling" {% if status == "settling" %}selected{% endif %}>结算中</option>
-              <option value="completed" {% if status == "completed" %}selected{% endif %}>已结算待收款</option>
-              <option value="closed"{% if status == 'closed' %} selected{% endif %}>已关闭</option></select></label>
+              <option value="completed" {% if status == "completed" %}selected{% endif %}>已完成</option>
+              <option value="closed"{% if status == 'closed' %} selected{% endif %}>异常关闭</option></select></label>
     {% if not is_external_manager() and not is_external_employee() %}
       <label>客户<select name="client_id"><option value="">全部</option>{% for item in filter_clients %}<option value="{{ item.id }}"{% if client_id == item.id|string %} selected{% endif %}>{{ item.name }}</option>{% endfor %}</select></label>
       <label>站点<select name="buyer_id"><option value="">全部</option>{% for item in filter_buyers %}<option value="{{ item.id }}"{% if buyer_id == item.id|string %} selected{% endif %}>{{ item.name or item.owner_name or ('#' ~ item.id) }}{% if item.name and item.owner_name %} · {{ item.owner_name }}{% endif %}</option>{% endfor %}</select></label>
@@ -110,7 +110,7 @@
           <tbody>
             {% for order in orders %}
               {% set is_paid = order.invoice_count and order.paid_invoice_count == order.invoice_count %}
-              <tr{% if order.status == "closed" and order.manual_close_reason %} class="closed-manual"{% elif order.status == "closed" and is_paid %} class="closed-paid"{% elif order.status == "closed" and order.invoice_count %} class="closed-invoiced"{% elif order.status != "closed" and order.invoice_count %} class="open-invoiced"{% endif %}>
+              <tr{% if order.status == "closed" %} class="closed-manual"{% elif order.status == "completed" %} class="closed-paid"{% elif order.status == "settling" and order.invoice_count %} class="closed-invoiced"{% elif order.invoice_count %} class="open-invoiced"{% endif %}>
                 {% if not is_external_manager() and not is_external_employee() %}<td class="erp-check-col"><input type="checkbox" name="order_ids" value="{{ order.id }}" form="batchExportForm" class="batch-order-checkbox erp-check" aria-label="选择工单 {{ order.order_number }}"></td>{% endif %}
                 <td><a href="{{ url_for('service_order_detail', order_id=order.id) }}">{{ order.order_number }}</a></td>
                 <td>{{ order.client_name }}</td>
@@ -169,7 +169,7 @@
                 </td>
                 <td>{{ order.work_order_type_name or "-" }}</td>
                 <td>{{ order.site_address }}</td>
-                <td>{% if order.status == "closed" and order.manual_close_reason %}<span class="status closed-manual" title="关闭原因：{{ order.manual_close_reason }}">异常关闭</span>{% else %}{{ {"closed": "已关闭", "completed": "已结算待收款", "settling": "结算中", "not_started": "未开始", "open": "进行中"}.get(order.status, order.status) }}{% endif %}</td>
+                <td>{% if order.status == "closed" %}<span class="status closed-manual" title="关闭原因：{{ order.manual_close_reason }}">异常关闭</span>{% else %}{{ {"closed": "异常关闭", "completed": "已完成", "settling": "结算中", "not_started": "未开始", "open": "进行中"}.get(order.status, order.status) }}{% endif %}</td>
               </tr>
             {% else %}
               <tr><td colspan="{{ grid_columns }}" class="empty">还没有工单。</td></tr>
@@ -188,7 +188,7 @@
               <span class="erp-card-customer">{{ order.client_name }}</span>
             </div>
             <div class="erp-card-sub">
-              <span>{{ '异常关闭' if order.status == 'closed' and order.manual_close_reason else ('已关闭' if order.status == 'closed' else ('已结算待收款' if order.status == 'completed' else ('结算中' if order.status == 'settling' else ('未开始' if order.status == 'not_started' else '进行中')))) }}</span>
+              <span>{{ '异常关闭' if order.status == 'closed' else ('已完成' if order.status == 'completed' else ('结算中' if order.status == 'settling' else ('未开始' if order.status == 'not_started' else '进行中'))) }}</span>
               <span>{{ order.start_date or '未排期' }}</span>
               <span>{{ order.work_order_type_name or '未分类' }}</span>
             </div>
@@ -224,7 +224,7 @@
   <footer class="erp-summary">
     {{ summary_item('工单数', orders|length, 'muted') }}
     {{ summary_item('进行中', ns.open, 'warn') }}
-    {{ summary_item('已关闭', ns.closed, 'pos') }}
+    {{ summary_item('异常关闭', ns.closed, 'pos') }}
     {{ summary_item('日报合计', ns.report, 'muted') }}
     {% if show_expenses %}{{ summary_item('报销明细合计', ns.expense_items, 'muted') }}{% endif %}
     {% if can_view_invoices() %}
@@ -238,7 +238,7 @@
   <footer class="erp-status">
     <span>记录 <b data-erp-count>{{ orders|length }}</b> 条</span>
     <span class="sep"></span>
-    <span>状态 <b>{{ '进行中' if status == 'open' else ('已关闭' if status == 'closed' else '全部') }}</b></span>
+    <span>状态 <b>{{ '进行中' if status == 'open' else ('异常关闭' if status == 'closed' else '全部') }}</b></span>
     {% if buyer_name %}<span class="sep"></span><span>站点 <b>{{ buyer_name }}</b></span>{% endif %}
     {% if q %}<span class="sep"></span><span>关键词 <b>{{ q }}</b></span>{% endif %}
   </footer>

@@ -160,7 +160,7 @@
           <label>工单状态
             <select data-order-status-filter="newUserOrders">
               <option value="open" selected>未关闭</option>
-              <option value="closed">已关闭</option>
+              <option value="closed">异常关闭</option>
               <option value="all">全部</option>
             </select>
           </label>
@@ -173,7 +173,7 @@
                     <td><input type="checkbox" name="service_order_id" value="{{ order.id }}" aria-label="选择工单 {{ order.order_number }}"></td>
                     <td>{{ order.order_number }}</td>
                     <td>{{ order.client_name }}</td>
-                    <td>{{ "已关闭" if order.status == "closed" else "未关闭" }}</td>
+                    <td>{{ "异常关闭" if order.status == "closed" else "未关闭" }}</td>
                   </tr>
                 {% else %}
                   <tr data-empty-row><td colspan="4" class="empty">没有可分配的工单。</td></tr>
@@ -276,7 +276,7 @@
             <label>工单状态
               <select data-order-status-filter="editUserOrders{{ user.id }}">
                 <option value="open" selected>未关闭</option>
-                <option value="closed">已关闭</option>
+                <option value="closed">异常关闭</option>
                 <option value="all">全部</option>
               </select>
             </label>
@@ -289,7 +289,7 @@
                       <td><input type="checkbox" name="service_order_id" value="{{ order.id }}" {% if order.id in user_order_ids[user.id] %}checked{% endif %} aria-label="选择工单 {{ order.order_number }}"></td>
                       <td>{{ order.order_number }}</td>
                       <td>{{ order.client_name }}</td>
-                      <td>{{ "已关闭" if order.status == "closed" else "未关闭" }}</td>
+                      <td>{{ "异常关闭" if order.status == "closed" else "未关闭" }}</td>
                     </tr>
                   {% else %}
                     <tr data-empty-row><td colspan="4" class="empty">没有可分配的工单。</td></tr>

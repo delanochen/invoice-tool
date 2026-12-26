@@ -137,7 +137,7 @@ def register_invoice_editor_routes(app, *,
         projects_rows = _cb_resolve_db()().execute(
             "select * from projects where project_type = 'invoice' and is_active = 1 order by name"
         ).fetchall()
-        service_orders_rows = _cb_resolve_db()().execute("select * from service_orders where status != 'closed' order by created_at desc, id desc").fetchall()
+        service_orders_rows = _cb_resolve_db()().execute("select * from service_orders where status not in ('closed', 'completed') order by created_at desc, id desc").fetchall()
         if not projects_rows:
             _cb_resolve_flash()("请先由经理或管理员维护项目。", "error")
             return _cb_resolve_redirect()(_cb_resolve_url_for()("projects") if _cb_resolve_is_manager()() else _cb_resolve_url_for()("dashboard"))

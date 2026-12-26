@@ -101,7 +101,8 @@ def register_report_queries_routes(app, *,
         "))"
         )
         if order_status == "open":
-            clauses.append("service_orders.status != 'closed'")
+            # 进行中 = 工单还没结束：异常关闭和款清完成（completed）都不算
+            clauses.append("service_orders.status not in ('closed', 'completed')")
         elif order_status == "closed":
             clauses.append("service_orders.status = 'closed'")
         if date_from:

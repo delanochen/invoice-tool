@@ -39,13 +39,13 @@ BEGIN
                 (SELECT 1 FROM public.invoice_orders l WHERE l.invoice_id = i.id))
         );
         next_status := CASE WHEN invoice_count > 0 AND unpaid_count = 0
-                            THEN 'closed' ELSE 'completed' END;
-    ELSIF current_status = 'closed' THEN
-        -- Keep historical closed orders whose settlement history cannot identify a financial closure.
+                            THEN 'completed' ELSE 'settling' END;
+    ELSIF current_status = 'completed' THEN
+        -- 款清完成是终态：没有结算记录和发票时也不回退。
         RETURN;
     ELSIF has_submitted THEN
         next_status := 'settling';
-    ELSIF current_status IN ('settling', 'completed') THEN
+    ELSIF current_status = 'settling' THEN
         next_status := 'open';
     ELSE
         RETURN;
@@ -121,10 +121,19 @@ AFTER UPDATE OF status_before_manual_close ON public.service_orders
 FOR EACH ROW WHEN (OLD.status_before_manual_close IS NOT NULL AND NEW.status_before_manual_close IS NULL)
 EXECUTE FUNCTION public.refresh_service_order_after_reopen();
 
+-- 按新口径回填：有结算记录或历史关闭的工单重新计算（款清 → completed，款未收齐 → settling）。
 SELECT public.refresh_service_order_financial_status(id)
 FROM public.service_orders
 WHERE EXISTS (SELECT 1 FROM public.customer_reimbursements r
               WHERE r.service_order_id = service_orders.id AND r.status IN ('approved', 'submitted'))
+   OR (service_orders.status = 'closed' AND service_orders.manual_close_reason IS NULL)
 ORDER BY id;
+
+-- 没留下结算证据的历史关闭单：既然 closed 现在的含义是「异常关闭」，
+-- 就把它们标记成异常关闭并保留可重新打开的状态，避免变成打不开的死数据。
+UPDATE public.service_orders
+SET manual_close_reason = '历史关闭（迁移前关闭，未记录原因）',
+    status_before_manual_close = coalesce(status_before_manual_close, 'open')
+WHERE status = 'closed' AND manual_close_reason IS NULL;
 
 COMMIT;

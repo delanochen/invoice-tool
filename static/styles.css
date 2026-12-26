@@ -957,7 +957,8 @@ body.service-order-calendar-page .service-order-calendar-panel {
 .calendar-dot.status-not_started { background: #98a2b3; }
 .calendar-dot.status-open { background: #0f766e; }
 .calendar-dot.status-settling { background: #d97706; }
-.calendar-dot.status-closed { background: #475467; }
+.calendar-dot.status-completed { background: #067647; }
+.calendar-dot.status-closed { background: #9a6700; }
 .calendar-dot-more {
   color: var(--muted);
   font-size: 11px;
@@ -1008,7 +1009,8 @@ body.service-order-calendar-page .service-order-calendar-panel {
 .calendar-day-item.status-not_started a { border-left-color: #98a2b3; }
 .calendar-day-item.status-open a { border-left-color: #0f766e; }
 .calendar-day-item.status-settling a { border-left-color: #d97706; }
-.calendar-day-item.status-closed a { border-left-color: #475467; }
+.calendar-day-item.status-completed a { border-left-color: #067647; }
+.calendar-day-item.status-closed a { border-left-color: #9a6700; }
 .calendar-day-item-site { font-weight: 700; }
 .calendar-day-item-number { color: var(--muted); font-size: 12px; }
 .calendar-day-item-status { margin-left: auto; color: var(--muted); font-size: 12px; }

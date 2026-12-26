@@ -59,8 +59,8 @@
           <option value="not_started" {% if work_order_status == "not_started" %}selected{% endif %}>未开始</option>
               <option value="open" {% if work_order_status == "open" %}selected{% endif %}>进行中</option>
           <option value="settling" {% if work_order_status == "settling" %}selected{% endif %}>结算中</option>
-          <option value="completed" {% if work_order_status == "completed" %}selected{% endif %}>已结算待收款</option>
-              <option value="closed" {% if work_order_status == "closed" %}selected{% endif %}>已关闭</option>
+          <option value="completed" {% if work_order_status == "completed" %}selected{% endif %}>已完成</option>
+              <option value="closed" {% if work_order_status == "closed" %}selected{% endif %}>异常关闭</option>
         </select>
       </label>
       <label class="erp-field">开始日期 <input type="date" name="date_from" value="{{ date_from }}"></label>
@@ -84,7 +84,7 @@
               <tr>
                 <td><a href="{{ url_for('invoice_detail', invoice_id=invoice.id) }}">{{ invoice.invoice_number }}</a></td>
                 <td>{% set linked = (invoice_linked_orders|default({})).get(invoice.id) %}{% if linked and linked|length > 1 %}{% for o in linked[:2] %}<a href="{{ url_for('service_order_detail', order_id=o.service_order_id) }}">{{ o.order_number }}</a>{% if not loop.last %}、{% endif %}{% endfor %} <span class="muted" title="{% for o in linked %}{{ o.order_number }}{% if not loop.last %}、{% endif %}{% endfor %}">等 {{ linked|length }} 个</span>{% elif linked %}<a href="{{ url_for('service_order_detail', order_id=linked[0].service_order_id) }}">{{ linked[0].order_number }}</a>{% elif invoice.service_order_number %}<a href="{{ url_for('service_order_detail', order_id=invoice.service_order_id) }}">{{ invoice.service_order_number }}</a>{% else %}-{% endif %}</td>
-                <td>{% if invoice.service_order_status == "closed" and invoice.service_order_manual_close_reason %}<span class="status closed-manual" title="关闭原因：{{ invoice.service_order_manual_close_reason }}">异常关闭</span>{% elif invoice.service_order_status == "closed" %}<span class="status completed">已关闭</span>{% elif invoice.service_order_status == "completed" %}<span class="status completed">已结算待收款</span>{% elif invoice.service_order_status == "not_started" %}<span class="status draft">未开始</span>{% elif invoice.service_order_status == "settling" %}<span class="status submitted">结算中</span>{% elif invoice.service_order_status %}<span class="status submitted">进行中</span>{% else %}-{% endif %}</td>
+                <td>{% if invoice.service_order_status == "closed" %}<span class="status closed-manual" title="关闭原因：{{ invoice.service_order_manual_close_reason }}">异常关闭</span>{% elif invoice.service_order_status == "completed" %}<span class="status completed">已完成</span>{% elif invoice.service_order_status == "not_started" %}<span class="status draft">未开始</span>{% elif invoice.service_order_status == "settling" %}<span class="status submitted">结算中</span>{% elif invoice.service_order_status %}<span class="status submitted">进行中</span>{% else %}-{% endif %}</td>
                 <td>{{ invoice.service_client_order_number or "-" }}</td>
                 <td>{{ invoice.issue_date }}</td>
                 <td>{{ invoice.due_date }}</td>
@@ -142,7 +142,7 @@
     <span class="sep"></span>
     <span>日期 <b>{{ date_from or '不限' }} ~ {{ date_to or '不限' }}</b></span>
     <span class="sep"></span>
-    <span>工单状态 <b>{{ '进行中' if work_order_status == 'open' else ('已关闭' if work_order_status == 'closed' else ('结算中' if work_order_status == 'settling' else ('未开始' if work_order_status == 'not_started' else '全部'))) }}</b></span>
+    <span>工单状态 <b>{{ '进行中' if work_order_status == 'open' else ('异常关闭' if work_order_status == 'closed' else ('结算中' if work_order_status == 'settling' else ('未开始' if work_order_status == 'not_started' else '全部'))) }}</b></span>
     <span class="sep"></span>
     <span>核销 <b>{{ '已核销' if paid_status == 'paid' else ('待核销' if paid_status == 'unpaid' else '全部') }}</b></span>
   </footer>

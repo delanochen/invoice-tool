@@ -135,7 +135,7 @@
             <label>工单状态
               <select data-order-status-filter="userFormOrders">
                 <option value="open" selected>未关闭</option>
-                <option value="closed">已关闭</option>
+                <option value="closed">异常关闭</option>
                 <option value="all">全部</option>
               </select>
             </label>
@@ -148,7 +148,7 @@
                       <td><input type="checkbox" name="service_order_id" value="{{ order.id }}" {% if order.id in selected_order_ids %}checked{% endif %}></td>
                       <td>{{ order.order_number }}</td>
                       <td>{{ order.client_name }}</td>
-                      <td>{{ "已关闭" if order.status == "closed" else "未关闭" }}</td>
+                      <td>{{ "异常关闭" if order.status == "closed" else "未关闭" }}</td>
                     </tr>
                   {% endfor %}
                   <tr data-filter-empty hidden><td colspan="4" class="empty">当前状态下没有工单。</td></tr>
@@ -162,7 +162,7 @@
             <label>工单状态
               <select data-order-status-filter="userFormExternalOrders">
                 <option value="open" selected>未关闭</option>
-                <option value="closed">已关闭</option>
+                <option value="closed">异常关闭</option>
                 <option value="all">全部</option>
               </select>
             </label>
@@ -175,7 +175,7 @@
                       <td><input type="checkbox" name="service_order_id" value="{{ order.id }}" {% if order.id in selected_order_ids %}checked{% endif %}></td>
                       <td>{{ order.order_number }}</td>
                       <td>{{ order.client_name }}</td>
-                      <td>{{ "已关闭" if order.status == "closed" else "未关闭" }}</td>
+                      <td>{{ "异常关闭" if order.status == "closed" else "未关闭" }}</td>
                     </tr>
                   {% endfor %}
                   <tr data-filter-empty hidden><td colspan="4" class="empty">当前状态下没有工单。</td></tr>

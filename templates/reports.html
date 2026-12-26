@@ -66,8 +66,8 @@
         <select name="work_order_status">
           <option value="">全部状态</option>
           <option value="open" {% if work_order_status == "open" %}selected{% endif %}>进行中</option>
-          <option value="completed" {% if work_order_status == "completed" %}selected{% endif %}>已结算待收款</option>
-          <option value="closed" {% if work_order_status == "closed" %}selected{% endif %}>已关闭</option>
+          <option value="completed" {% if work_order_status == "completed" %}selected{% endif %}>已完成</option>
+          <option value="closed" {% if work_order_status == "closed" %}selected{% endif %}>异常关闭</option>
         </select>
       </label>
       {{ multi_filter('发票状态', 'status', labels.items(), selected_statuses, 0, 1) }}
@@ -101,7 +101,7 @@
                 <td class="num" data-grid-currency="{{ row.currency }}">{{ item.tax|money(row.currency) }}</td>
                 <td class="num" data-grid-currency="{{ row.currency }}">{{ item.line_total|money(row.currency) }}</td>
                 <td><span class="status {{ row.status }}">{{ labels[row.status] }}</span></td>
-                <td>{% if row.service_order_status == "closed" and row.service_order_manual_close_reason %}<span class="status closed-manual" title="关闭原因：{{ row.service_order_manual_close_reason }}">异常关闭</span>{% elif row.service_order_status == "closed" %}已关闭{% elif row.service_order_status == "completed" %}已结算待收款{% elif row.service_order_status == "settling" %}结算中{% elif row.service_order_status == "not_started" %}未开始{% elif row.service_order_status %}进行中{% else %}-{% endif %}</td>
+                <td>{% if row.service_order_status == "closed" %}<span class="status closed-manual" title="关闭原因：{{ row.service_order_manual_close_reason }}">异常关闭</span>{% elif row.service_order_status == "completed" %}已完成{% elif row.service_order_status == "settling" %}结算中{% elif row.service_order_status == "not_started" %}未开始{% elif row.service_order_status %}进行中{% else %}-{% endif %}</td>
                 <td><span class="status {% if row.paid_at %}completed{% elif row.status == 'completed' %}returned{% else %}submitted{% endif %}">{{ row|payment_label }}</span></td>
               </tr>
             {% else %}

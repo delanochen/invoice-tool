@@ -325,10 +325,9 @@ def buyer_map_rows(where_clause="1 = 1", params=(), *, current_language, db):
         with order_stats as (
             select buyer_id,
                    count(*) as work_order_total,
-                   -- 只有款清才算完成：结算通过且发票全部收齐（closed）且不是手动关闭的工单。
-                   -- 结算通过但款未收齐（completed）和临时关闭（manual_close_reason 非空）都不计入。
-                   sum(case when status = 'closed' and manual_close_reason is null
-                            then 1 else 0 end) as work_order_completed
+                   -- completed = 结算通过且发票全部收齐（客户的钱已到账），只有它算完成；
+                   -- closed 只表示异常关闭，settling/open/not_started 都不算。
+                   sum(case when status = 'completed' then 1 else 0 end) as work_order_completed
             from service_orders
             where buyer_id is not null
             group by buyer_id

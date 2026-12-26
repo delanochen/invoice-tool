@@ -179,12 +179,13 @@ def _append_subsidy_lines(lines, report, worker, work_date, writing_fee, seen_me
 
 
 def _line_status(order_status, has_settlement, has_invoice):
-    """按工单维度判定利润行状态（业务规则，2026-09-17 用户确认）：
-    - 工单已完成（closed）→ 客户已确认（甲方确认金额后我们才把工单改为已完成）
-    - 工单进行中但已生成工单结算单或发票 → 结算中（金额尚未获甲方确认，可能删除重开）
+    """按工单维度判定利润行状态（业务规则，2026-12-25 用户确认）：
+    - 工单已完成（completed = 结算通过且发票全部收齐，客户的钱已到账）→ 客户已确认
+    - 工单进行中/结算中但已生成工单结算单或发票 → 结算中（金额尚未获甲方确认，可能删除重开）
     - 工单未生成工单结算单/发票 → 预计
+    - 异常关闭（closed）的工单不算完成，按有无结算单/发票落在后两档
     """
-    if order_status == "closed":
+    if order_status == "completed":
         return "client_confirmed"
     if has_settlement or has_invoice:
         return "settlement_in_progress"

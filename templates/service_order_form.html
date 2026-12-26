@@ -150,22 +150,22 @@
         <label>开始日期 <input type="date" name="start_date" value="{{ order.start_date if order and order.start_date else '' }}"></label>
         <label>预计结算日 <input type="date" name="expected_settlement_date" value="{{ order.expected_settlement_date if order and order.expected_settlement_date else '' }}"></label>
         {% if order %}
-          {% set status_labels = {"not_started": "未开始", "open": "进行中", "settling": "结算中", "completed": "已结算待收款", "closed": "已关闭"} %}
+          {% set status_labels = {"not_started": "未开始", "open": "进行中", "settling": "结算中", "completed": "已完成", "closed": "异常关闭"} %}
           <label>状态
             {% if order.status in ("not_started", "open") %}
               <select name="status">
                 <option value="not_started" {% if order.status == "not_started" %}selected{% endif %}>未开始</option>
                 <option value="open" {% if order.status == "open" %}selected{% endif %}>进行中</option>
-                <option value="closed">已关闭</option>
+                <option value="closed">异常关闭</option>
               </select>
             {% elif order.status == "closed" and order.status_before_manual_close %}
-              <select name="status"><option value="closed">已关闭</option><option value="reopen">重新打开</option></select>
+              <select name="status"><option value="closed">异常关闭</option><option value="reopen">重新打开</option></select>
             {% else %}
               <span>{{ status_labels.get(order.status, order.status) }}</span>
             {% endif %}
           </label>
           {% if order.status in ("not_started", "open") %}
-            <label>手动关闭原因 <input name="close_reason" maxlength="500" placeholder="选择已关闭时填写"></label>
+            <label>手动关闭原因 <input name="close_reason" maxlength="500" placeholder="选择异常关闭时填写"></label>
           {% elif order.manual_close_reason %}
             <p>关闭原因 {{ order.manual_close_reason }}</p>
           {% endif %}
@@ -179,7 +179,7 @@
   <footer class="erp-status">
     <span>工单 <b>{{ order.order_number if order else '新建' }}</b></span>
     <span class="sep"></span>
-    <span>状态 <b>{% if order %}{{ {'closed': '已关闭', 'completed': '已结算待收款', 'settling': '结算中', 'not_started': '未开始', 'open': '进行中'}.get(order.status, order.status) }}{% else %}未保存{% endif %}</b></span>
+    <span>状态 <b>{% if order %}{{ {'closed': '异常关闭', 'completed': '已完成', 'settling': '结算中', 'not_started': '未开始', 'open': '进行中'}.get(order.status, order.status) }}{% else %}未保存{% endif %}</b></span>
     {% if start_date_only %}<span class="sep"></span><span>仅可修改开始日期</span>{% endif %}
   </footer>
 </div>
