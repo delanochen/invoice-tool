@@ -1320,18 +1320,49 @@
     return 6371000 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(Math.max(0,1-a)));
   }
   function sortedOrders() { return [...(profile?.orders || [])].sort((a,b) => (distance(a) ?? Infinity) - (distance(b) ?? Infinity)); }
-  function orderButton(order, callback) {
+  function orderButton(order, callback, includeAddress = true) {
     const button = textNode('button', '', 'order-card'); button.type = 'button';
     button.append(textNode('strong', order.order_number + ' · ' + order.client_name));
     const d = distance(order);
-    button.append(textNode('span', [order.customer_name, d === null ? '站点坐标未设置' : (d/1000).toFixed(2)+' km', order.site_address].filter(Boolean).join(' · ')));
+    button.append(textNode('span', [order.customer_name, d === null ? '站点坐标未设置' : (d/1000).toFixed(2)+' km', includeAddress ? order.site_address : null].filter(Boolean).join(' · ')));
     button.addEventListener('click', () => callback(order)); return button;
   }
+  function orderAddressActions(address) {
+    const row = document.createElement('div');
+    row.className = 'field-order-address';
+    const map = document.createElement('a');
+    map.textContent = address;
+    map.href = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(address);
+    map.target = '_blank';
+    map.rel = 'noopener noreferrer';
+    const copy = document.createElement('button');
+    copy.type = 'button';
+    copy.className = 'field-touch-action field-address-copy';
+    copy.setAttribute('aria-label', fieldText('复制地址'));
+    copy.title = fieldText('复制地址');
+    copy.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>';
+    copy.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(address);
+        notice('地址已复制。');
+      } catch {
+        notice('无法复制地址，请长按地址手动复制。', true);
+      }
+    });
+    row.append(map, copy);
+    return row;
+  }
+
   function renderOrders() {
     const search = $('orderSearch').value.trim().toLowerCase();
     $('orderList').replaceChildren();
     sortedOrders().filter(order => [order.order_number,order.client_name,order.customer_name].join(' ').toLowerCase().includes(search)).forEach(order => {
-      $('orderList').append(orderButton(order, item => { chooseOrder(item.id); panel('camera'); }));
+      const card = document.createElement('article');
+      card.className = 'order-card field-order-card';
+      card.append(orderButton(order, item => { chooseOrder(item.id); panel('camera'); }, false));
+      const address = String(order.site_address || '').trim();
+      if (address) card.append(orderAddressActions(address));
+      $('orderList').append(card);
     });
     if (!$('orderList').children.length) $('orderList').append(textNode('p','没有符合条件的工单，请新建或申请。','muted'));
   }
@@ -2901,7 +2932,7 @@
     }
     for (const batchId of [...new Set(groupPhotos.map(photo => photo.batch_id))]) await syncQueue(batchId);
     if ((await queued()).filter(inSession).length) { notice('部分照片尚未上传，请检查网络后重试。',true); return; }
-    stopCamera(); batch=null; deviceSession=null; timeAuthorized=false; useSystemTime=true; $('timeSettings').hidden=false; $('deviceSession').hidden=false; $('watermarkModeText').textContent='使用当前系统时间'; $('watermarkStart').value=''; $('watermarkPassword').value=''; setFieldText('passwordStatus',''); if ($('watermarkTimeDialog').open) $('watermarkTimeDialog').close(); if ($('watermarkPasswordDialog').open) $('watermarkPasswordDialog').close();
+    stopCamera(); batch=null; deviceSession=null; timeAuthorized=false; useSystemTime=true; $('timeSettings').hidden=false; $('deviceSession').hidden=false; $('watermarkModeText').textContent=''; $('watermarkStart').value=''; $('watermarkPassword').value=''; setFieldText('passwordStatus',''); if ($('watermarkTimeDialog').open) $('watermarkTimeDialog').close(); if ($('watermarkPasswordDialog').open) $('watermarkPasswordDialog').close();
     clearDeviceInputs();  // 本组结束：清空设备输入框，下一组不得残留本组设备信息
     captureTags = new Set();
     const tagInputRow = $('cameraTagInputRow'); if (tagInputRow) tagInputRow.hidden = true;

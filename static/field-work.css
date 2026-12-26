@@ -1333,3 +1333,98 @@ body.field-pwa[data-panel="profileManagement"] > :is(.fw-header, .bottom-tabs) {
   inline-size: 100%;
   border: 0;
 }
+
+.field-pwa .field-touch-action,
+body.field-pwa[data-panel="camera"]:not(.camera-active) .card .field-touch-action {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: var(--ui-space-4);
+  min-block-size: var(--ui-target-touch);
+  padding: var(--ui-space-4) var(--ui-space-12);
+  border: 1px solid var(--line);
+  border-radius: var(--ui-radius-pill);
+  background: #fff;
+  color: var(--field-shell-primary);
+  font-size: var(--ui-text-compact);
+  line-height: var(--ui-leading-body);
+  text-decoration: none;
+}
+
+.field-pwa .field-touch-action.primary,
+body.field-pwa[data-panel="camera"]:not(.camera-active) .card .field-touch-action.primary {
+  border-color: var(--field-shell-primary);
+  background: var(--field-shell-primary);
+  color: #fff;
+}
+
+.field-pwa .field-touch-action.danger,
+body.field-pwa[data-panel="camera"]:not(.camera-active) .card .field-touch-action.danger {
+  color: #9b272c;
+}
+
+body.field-pwa[data-panel="camera"]:not(.camera-active) .card .field-touch-select {
+  min-block-size: var(--ui-target-touch);
+  border-radius: var(--ui-radius-pill);
+}
+
+.field-pwa .repair-list-actions {
+  flex-wrap: wrap;
+}
+
+.field-pwa .repair-list-actions > .field-touch-action {
+  flex: none;
+}
+
+.field-pwa #timeSettings:has(> #watermarkModeText:empty) {
+  display: none;
+}
+
+.field-order-card {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: var(--ui-radius-card);
+}
+
+.field-order-card > .order-card {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  overflow-wrap: anywhere;
+}
+
+.field-order-address {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ui-space-8);
+}
+
+.field-order-address a {
+  min-inline-size: 0;
+  color: var(--field-shell-primary);
+  overflow-wrap: anywhere;
+}
+
+.field-pwa .field-address-copy {
+  flex: none;
+  inline-size: var(--ui-target-touch);
+  padding: 0;
+}
+
+.field-address-copy svg {
+  inline-size: var(--ui-space-16);
+  block-size: var(--ui-space-16);
+}
+
+@media (max-width: 639px) {
+  body.field-pwa[data-panel="ledger"] #ledgerFilter .ledger-date-range {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .field-pwa .ledger-filter-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
