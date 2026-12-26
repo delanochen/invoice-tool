@@ -3108,7 +3108,7 @@
     const types = [order?.order_type_code, order?.order_type_name, order?.order_type_name_en]
       .map(value => String(value || '').trim().toLowerCase().replace(/[_-]+/g, ' '));
     if (types.some(type => ['batch', 'retrofit', '批改', '批改任务', '批量整改'].includes(type))) return 'batch';
-    if (types.some(type => ['repair', 'fault repair', 'corrective maintenance', '故障维修', '设备维修', '维修'].includes(type))) return 'repair';
+    if (types.some(type => ['repair', 'fault repair', 'accident repair', 'corrective maintenance', '事故维修', '故障维修', '设备维修', '维修'].includes(type))) return 'repair';
     return '';
   }
   function updateJobMode() {
@@ -3388,6 +3388,10 @@
     const typedWork = $('repairWork').value.trim();
     const typedResult = $('repairResult').value.trim();
     activeRepair = repair ? {...repair, repair_phase:phase} : null;
+    // Older repair sessions may have been saved before their order type was recognized.
+    if (activeRepair && !activeRepair.job_mode && orderJobMode() === 'repair') {
+      activeRepair.job_mode = 'repair';
+    }
     repairStartId = null;
     deviceSession = null;
     $('repairEquipment').hidden = true;
