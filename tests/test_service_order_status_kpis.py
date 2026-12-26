@@ -59,6 +59,21 @@ class ManualClosureVisualDistinctionTests(unittest.TestCase):
         dictionary = (ROOT / "static/ui-i18n.js").read_text(encoding="utf-8")
         self.assertEqual(dictionary.count('"异常关闭"'), 4, msg="四种界面语言都要有「异常关闭」")
 
+    def test_settled_but_unpaid_is_labelled_separately_from_completed(self):
+        # 完成=款清（closed）；结算通过但款未收齐（completed）叫「已结算待收款」，避免与完成混淆。
+        dictionary = (ROOT / "static/ui-i18n.js").read_text(encoding="utf-8")
+        self.assertEqual(dictionary.count('"已结算待收款"'), 4, msg="四种界面语言都要有「已结算待收款」")
+        for relative in (
+            "templates/service_order_detail.html",
+            "templates/service_orders.html",
+            "templates/service_order_query.html",
+            "templates/contract_detail.html",
+            "templates/invoices.html",
+            "templates/reports.html",
+        ):
+            html = (ROOT / relative).read_text(encoding="utf-8")
+            self.assertIn("已结算待收款", html, msg=relative)
+
     def test_invoice_queries_expose_the_close_reason(self):
         queries = (ROOT / "invoice_tool/query_pages/invoices.py").read_text(encoding="utf-8")
         self.assertEqual(

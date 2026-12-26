@@ -59,7 +59,7 @@
           <option value="not_started" {% if status == "not_started" %}selected{% endif %}>未开始</option>
               <option value="open" {% if status == "open" %}selected{% endif %}>进行中</option>
           <option value="settling" {% if status == "settling" %}selected{% endif %}>结算中</option>
-              <option value="completed" {% if status == "completed" %}selected{% endif %}>已完成</option>
+              <option value="completed" {% if status == "completed" %}selected{% endif %}>已结算待收款</option>
               <option value="closed" {% if status == "closed" %}selected{% endif %}>已关闭</option>
         </select>
       </label>
@@ -91,7 +91,7 @@
                 <td>{{ order.client_order_number }}</td>
                 <td class="num">{{ order.report_count }}</td>
                 {% if can_view_invoices() %}<td class="num">{{ order.invoice_count }}</td>{% endif %}
-                <td>{% if order.status == "closed" and order.manual_close_reason %}<span class="status closed-manual" title="关闭原因：{{ order.manual_close_reason }}">异常关闭</span>{% elif order.status == "closed" %}<span class="status completed">已关闭</span>{% elif order.status == "completed" %}<span class="status completed">已完成</span>{% elif order.status == "not_started" %}<span class="status draft">未开始</span>{% elif order.status == "settling" %}<span class="status submitted">结算中</span>{% else %}<span class="status submitted">进行中</span>{% endif %}</td>
+                <td>{% if order.status == "closed" and order.manual_close_reason %}<span class="status closed-manual" title="关闭原因：{{ order.manual_close_reason }}">异常关闭</span>{% elif order.status == "closed" %}<span class="status completed">已关闭</span>{% elif order.status == "completed" %}<span class="status completed">已结算待收款</span>{% elif order.status == "not_started" %}<span class="status draft">未开始</span>{% elif order.status == "settling" %}<span class="status submitted">结算中</span>{% else %}<span class="status submitted">进行中</span>{% endif %}</td>
               </tr>
             {% else %}
               <tr><td colspan="{% if can_view_invoices() %}13{% else %}12{% endif %}" class="empty">没有符合条件的工单。</td></tr>
@@ -109,7 +109,7 @@
               <span class="erp-card-customer">{{ order.client_name }}</span>
             </div>
             <div class="erp-card-sub">
-              <span>{{ '异常关闭' if order.status == 'closed' and order.manual_close_reason else ('已关闭' if order.status == 'closed' else ('已完成' if order.status == 'completed' else ('结算中' if order.status == 'settling' else ('未开始' if order.status == 'not_started' else '进行中')))) }}</span>
+              <span>{{ '异常关闭' if order.status == 'closed' and order.manual_close_reason else ('已关闭' if order.status == 'closed' else ('已结算待收款' if order.status == 'completed' else ('结算中' if order.status == 'settling' else ('未开始' if order.status == 'not_started' else '进行中')))) }}</span>
               <span>{{ order.country_name }}</span>
               <span>{{ order.work_order_type_name or '-' }}</span>
             </div>
@@ -137,7 +137,7 @@
     {{ summary_item('未开始', ns.not_started) }}
     {{ summary_item('进行中', ns.open, 'warn') }}
     {{ summary_item('结算中', ns.settling, 'warn') }}
-    {{ summary_item('已完成', ns.completed, 'pos') }}
+    {{ summary_item('已结算待收款', ns.completed, 'pos') }}
     {{ summary_item('已关闭', ns.closed, 'pos') }}
     {{ summary_item('日报合计', ns.report, 'muted') }}
     {{ summary_item('发票合计', ns.invoice, 'muted') }}

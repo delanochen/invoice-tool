@@ -3,7 +3,9 @@
 def ai_normalize_status(domain, value):
     raw = str(value or "").strip().lower()
     aliases = {
-        "service_orders": {"进行中": "open", "未关闭": "open", "open": "open", "已关闭": "closed", "closed": "closed"},
+        "service_orders": {"进行中": "open", "未关闭": "open", "open": "open", "已关闭": "closed", "closed": "closed",
+                           "未开始": "not_started", "not_started": "not_started", "结算中": "settling", "settling": "settling",
+                           "已结算待收款": "completed", "completed": "completed", "异常关闭": "closed"},
         "expenses": {
             "草稿": "draft", "保存未提交": "draft", "draft": "draft",
             "待审核": "submitted", "待经理审核": "submitted", "submitted": "submitted",
