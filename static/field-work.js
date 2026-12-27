@@ -3034,13 +3034,9 @@
   }
   const ledgerDateInputs = document.querySelectorAll('.field-ledger-dates .field-date-native');
   function updateLedgerDateLabel(input) {
-    const button = input.previousElementSibling;
-    button.lastElementChild.textContent = input.value || '—';
-    const label = input.labels[0]?.textContent.trim();
-    button.setAttribute('aria-label', [label, input.value].filter(Boolean).join(' '));
+    input.previousElementSibling.lastElementChild.textContent = input.value || '—';
   }
   for (const input of ledgerDateInputs) {
-    input.previousElementSibling.addEventListener('click', () => openFieldDatePicker(input));
     input.addEventListener('change', () => updateLedgerDateLabel(input));
   }
   async function loadLedger() {
@@ -3552,15 +3548,6 @@
     $('fieldReportList').setAttribute('aria-expanded', 'false');
     $('fieldReportList').textContent = '展开文件';
   }
-  function openFieldDatePicker(input) {
-    try {
-      if (typeof input.showPicker === 'function') { input.showPicker(); return; }
-    } catch (_) { /* Expose the native input on browsers without picker support. */ }
-    input.parentElement.classList.add('date-fallback');
-    input.tabIndex = 0;
-    input.focus();
-  }
-  $('fieldReportDateButton').addEventListener('click', () => openFieldDatePicker($('fieldReportDate')));
   function changeReportDate() {
     if (!$('fieldReportDate').value) return;
     $('fieldReportDateText').textContent = $('fieldReportDate').value;
