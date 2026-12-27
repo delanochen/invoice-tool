@@ -26,7 +26,7 @@ test('album inputs are tappable on iOS and accept HEIC', () => {
   assert.match(script, /chooseAlbumWatermark/);
   assert.match(script, /input\.value = ''/);
   assert.match(script, /imageOrientation:\s*'from-image'/);
-  assert.match(worker, /prasinos-field-187/);
+  assert.match(worker, /prasinos-field-188/);
   assert.match(worker, /field-native-bridge\.js/);
   const retry = html.match(/<input\b[^>]*\bid="retryRecognitionFile"[^>]*>/);
   assert.ok(retry);

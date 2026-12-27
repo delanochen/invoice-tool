@@ -74,5 +74,5 @@ test('tag management expands naturally without changing capture-tag picker', () 
   assert.match(manager, /overflow:visible/);
   assert.match(manager, /grid-template-columns:minmax\(0,1fr\)/);
   assert.match(picker, /max-height:40dvh;overflow:auto/);
-  assert.match(css, /#manageActiveTags \.tag-manage-row button\{[^}]*min-width:var\(--ui-target-touch\);min-height:var\(--ui-target-touch\)/);
+  assert.match(css, /#manageActiveTags \.tag-manage-row button\{[^}]*min-width:var\(--ui-target-large\);min-height:var\(--ui-target-large\)/);
 });

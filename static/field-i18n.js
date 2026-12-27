@@ -138,6 +138,95 @@
     "识别结果较长，已保留前 4000 字，请核对。":"El texto reconocido es largo; se conservaron los primeros 4000 caracteres. Revíselo."
   };
   const extraFieldEn = {
+    "水印：系统生成": "Watermark: system-generated",
+    "质保信息": "Warranty information",
+    "液冷机产品型号": "Chiller product model",
+    "历史照片上已打的标签不会因编辑或删除而改变。": "Editing or deleting a tag will not change tags on historical photos.",
+    "编辑": "Edit",
+    "确定删除这张照片吗？删除后不可恢复。": "Delete this photo? This cannot be undone.",
+    "上移": "Move up",
+    "水印时间：": "Watermark time: ",
+    "已选": "Selected",
+    "批量分享照片": "Share photos in batches",
+    "准备照片": "Prepare photos",
+    "准备下一批": "Prepare next batch",
+    "没有符合条件的照片。": "No matching photos.",
+    "照片读取失败，请重新登录后再试。": "Could not read photos. Sign in again and retry.",
+    "这张照片过大，请使用 ZIP 下载。": "This photo is too large. Download as ZIP.",
+    "系统不支持分享这批照片，请使用 ZIP 下载。": "This device cannot share this batch. Download as ZIP.",
+    "所有批次已交给系统分享菜单。": "All batches have been passed to the system share menu.",
+    "已取消，可再次分享本批照片。": "Cancelled. You can share this batch again.",
+    "系统未能分享本批照片，请重试或下载 ZIP。": "Could not share this batch. Retry or download as ZIP.",
+    "共 {count} 张。此浏览器不支持批量分享图片，请下载 ZIP 后解压保存。": "{count} photos. This browser cannot share photos in bulk. Download and extract the ZIP file.",
+    "共 {count} 张。每批最多 20 张，准备后可通过系统菜单分享给他人，也可选择保存到相册。": "{count} photos, up to 20 per batch. Prepare a batch, then use the system menu to share or save it to your album.",
+    "正在准备第 {index}/{count} 张…": "Preparing photo {index}/{count}…",
+    "第 {index} 张读取失败，未跳过，请重试或下载 ZIP。": "Could not read photo {index}. It was not skipped. Retry or download as ZIP.",
+    "已准备第 {start}–{end} 张，共 {count} 张。点击下方按钮，选择分享目标或保存图片。": "Photos {start}–{end} of {count} are ready. Tap below to share or save them.",
+    "本批已交给系统分享菜单，还有 {count} 张待准备。": "This batch was passed to the share menu; {count} photos remain to prepare.",
+    "站点坐标未设置": "Site coordinates not set",
+    "一次修改的记录过多。": "Too many records in one update.",
+    "上传数据未完整解析，照片仍保留在本机。请刷新页面后重试。": "Upload data was incomplete. Photos remain on this device. Refresh and try again.",
+    "仅可删除已结案的维修报告记录。": "Only closed repair reports can be deleted.",
+    "作业方式无效。": "Invalid work mode.",
+    "删除确认已失效，请刷新后重试。": "Deletion confirmation expired. Refresh and try again.",
+    "删除确认已失效，请刷新报告列表后重试。": "Deletion confirmation expired. Refresh the report list and try again.",
+    "删除确认已失效，请刷新清单后重试。": "Deletion confirmation expired. Refresh the list and try again.",
+    "只有选图上传可以跳过位置检查。": "Only photos selected from the album can skip location verification.",
+    "只能修改设备照片上的文字。": "Only text on equipment photos can be changed.",
+    "只能删除仍在维修中的设备记录，请刷新列表。": "Only open equipment repair records can be deleted. Refresh the list.",
+    "同一条维修记录不能在一次提交里修改两次。": "A repair record cannot be changed twice in one submission.",
+    "工单不存在或无权访问。": "The work order does not exist or you cannot access it.",
+    "工单已关闭或已开始结算。": "The work order is closed or settlement has started.",
+    "工单无效。": "Invalid work order.",
+    "已存在同名标签。": "A tag with this name already exists.",
+    "找不到照片，请刷新清单后重试。": "Photo not found. Refresh the list and retry.",
+    "找不到维修记录，请刷新清单后重试。": "Repair record not found. Refresh the list and retry.",
+    "找不到这组照片。": "Photo batch not found.",
+    "拍摄时间、时区或定位数据不正确。": "Capture time, time zone or location data is invalid.",
+    "提交格式无效。": "Invalid submission format.",
+    "无法读取照片，请重新拍摄。": "Could not read the photo. Retake it.",
+    "日期格式应为 YYYY-MM-DD。": "Date must use YYYY-MM-DD.",
+    "服务器暂时无法添加照片水印，草稿已保留，请重试。": "The server could not add the watermark. Drafts are retained. Retry.",
+    "服务器暂时无法识别铭牌，请手工输入。": "Nameplate recognition is unavailable. Enter details manually.",
+    "服务器未安装简体中文识别语言包，暂时无法识别手操器中文。": "The server lacks the Simplified Chinese recognition language pack and cannot read Chinese on the controller.",
+    "未能可靠识别故障码和故障说明。照片已保留，请换个角度重拍或手工填写。": "Could not reliably read the fault code and description. The photo is retained. Retake from another angle or enter manually.",
+    "标签名称不能为空。": "Tag name cannot be empty.",
+    "水印来源无效。": "Invalid watermark source.",
+    "没有要保存的文字。": "No text to save.",
+    "清单记录已变化，请刷新后重新确认。": "Records have changed. Refresh and confirm again.",
+    "照片不存在。": "Photo not found.",
+    "照片为空或超过 40MB。": "Photo is empty or exceeds 40 MB.",
+    "照片日期识别暂时失败，请重试。": "Photo date recognition failed. Retry.",
+    "照片来源无效。": "Invalid photo source.",
+    "照片类型无效。": "Invalid photo type.",
+    "照片类型无效，只能为 设备 / 进场 / 离场 / 自检。": "Invalid photo type. Select Equipment, Arrival, Departure or Safety check.",
+    "照片编号已用于不同的内容。": "The photo ID has already been used for different content.",
+    "现场拍摄的照片必须加水印。": "Photos captured on site must be watermarked.",
+    "登录状态已更新，请刷新登录状态后重试。": "Session state changed. Refresh and try again.",
+    "结果超过 2000 张，请缩小日期或工单范围后下载。": "More than 2,000 photos. Narrow the date or order range before downloading.",
+    "结果超过 2000 条，请缩小日期或工单范围后导出。": "More than 2,000 records. Narrow the date or order range before exporting.",
+    "维修拍摄阶段无效。": "Invalid repair capture phase.",
+    "维修记录不存在或已完成。": "Repair record does not exist or is already completed.",
+    "维修记录字段不完整。": "Repair record fields are incomplete.",
+    "维修记录格式无效。": "Invalid repair record format.",
+    "维修记录编号已使用。": "Repair record ID is already used.",
+    "维修记录编号无效。": "Invalid repair record ID.",
+    "缺少照片组。": "Photo batch is missing.",
+    "记录已变化，请刷新后重新确认。": "The record has changed. Refresh and confirm again.",
+    "该维修报告已删除。": "This repair report has been deleted.",
+    "请填写分析、步骤、复测结果和质保初判。": "Enter analysis, steps, retest results and preliminary warranty status.",
+    "请填写站点和工作说明。": "Enter the site and work description.",
+    "请联网登录员工账号后继续。": "Connect to the network and sign in with your employee account.",
+    "请输入设备编号或确认无编号。": "Enter an equipment number or confirm that there is no number.",
+    "请选择报告日期。": "Select a report date.",
+    "请选择有效的施工员。": "Select a valid technician.",
+    "请选择有效的照片，最多 2000 张。": "Select valid photos, up to 2,000.",
+    "部分所选照片已不存在或无权查看，请重新查询后选择。": "Some selected photos are missing or inaccessible. Search again and reselect.",
+    "设备完成进度": "Equipment completion progress",
+    "当日已出报告设备": "Equipment reported today",
+    "申请将通过站内消息发送给管理员和经理。": "Your request will be sent to administrators and managers via system messages.",
+    "附件预览": "Attachment preview",
+    '待上传照片': 'Foto\'s in afwachting van upload',
   "下载合并维修日报 Excel": "Download combined repair report Excel",
   "导出语言": "Export language",
   "原语言": "Original language",
@@ -556,6 +645,37 @@
   "分享或保存本批照片": "Share or save this batch of photos"
 };
   const extraFieldEs = {
+    "确定删除这张照片吗？删除后不可恢复。": "¿Estás seguro de que quieres eliminar esta foto? No se puede recuperar después de la eliminación.",
+    "上移": "Subir",
+    "水印时间：": "Tiempo de marca de agua:",
+    "已选": "Seleccionado",
+    "批量分享照片": "Compartir fotos en lotes",
+    "准备照片": "preparar fotos",
+    "准备下一批": "Preparándose para el próximo lote",
+    "没有符合条件的照片。": "No hay fotos que coincidan.",
+    "站点坐标未设置": "Coordenadas del sitio no establecidas",
+    "上传数据未完整解析，照片仍保留在本机。请刷新页面后重试。": "Upload data was not fully parsed; photos remain on this device. Please refresh and retry.",
+    "删除确认已失效，请刷新清单后重试。": "Delete confirmation expired; please refresh the list and retry.",
+    "工单不存在或无权访问。": "Work order does not exist or you lack access.",
+    "工单无效。": "Invalid work order.",
+    "拍摄时间、时区或定位数据不正确。": "Capture time, timezone, or location data is incorrect.",
+    "无法读取照片，请重新拍摄。": "Cannot read photo; please retake it.",
+    "日期格式应为 YYYY-MM-DD。": "Date format must be YYYY-MM-DD.",
+    "服务器暂时无法识别铭牌，请手工输入。": "Server temporarily cannot recognize the nameplate; please enter manually.",
+    "水印来源无效。": "Invalid watermark source.",
+    "清单记录已变化，请刷新后重新确认。": "List record has changed; please refresh and reconfirm.",
+    "照片不存在。": "Photo does not exist.",
+    "照片为空或超过 40MB。": "Photo is empty or exceeds 40MB.",
+    "照片日期识别暂时失败，请重试。": "Photo date recognition temporarily failed; please retry.",
+    "照片来源无效。": "Invalid photo source.",
+    "照片类型无效。": "Invalid photo type.",
+    "照片类型无效，只能为 设备 / 进场 / 离场 / 自检。": "Invalid photo type; must be Equipment / Arrival / Departure / Self-check.",
+    "照片编号已用于不同的内容。": "Photo number already used for different content.",
+    "结果超过 2000 张，请缩小日期或工单范围后下载。": "Results exceed 2000 photos; narrow the date or work order range before downloading.",
+    "结果超过 2000 条，请缩小日期或工单范围后导出。": "Results exceed 2000 entries; narrow the date or work order range before exporting.",
+    "请填写站点和工作说明。": "Please fill in the site and work description.",
+    "请联网登录员工账号后继续。": "Please connect to the network and log in as an employee to continue.",
+    "请选择有效的施工员。": "Please select a valid technician.",
     "下载合并维修日报 Excel": "Descargar Excel combinado del parte de reparación",
     "导出语言": "Idioma de exportación",
     "原语言": "Idioma original",
@@ -1060,8 +1180,12 @@
     return false;
   }
 
+  const TEXT_NODE = 3;
+  const ELEMENT_NODE = 1;
+
   function applyNode(node, lang) {
-    if (node.nodeType === Node.TEXT_NODE) {
+    const nodeType = node.nodeType ?? (node.nodeValue != null ? TEXT_NODE : ELEMENT_NODE);
+    if (nodeType === TEXT_NODE) {
       if (shouldSkip(node)) return;
       const current = node.nodeValue || "";
       if (!originals.has(node)) originals.set(node, current);
@@ -1070,7 +1194,7 @@
       if (next !== current) node.nodeValue = next;
       return;
     }
-    if (node.nodeType !== Node.ELEMENT_NODE) return;
+    if (nodeType !== ELEMENT_NODE) return;
     if (node.matches && node.matches("script,style,textarea,input")) return;
     ["placeholder", "aria-label", "alt", "title"].forEach(name => {
       if (!node.hasAttribute || !node.hasAttribute(name)) return;
@@ -1089,7 +1213,10 @@
     applyNode(root, lang);
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
     while (walker.nextNode()) applyNode(walker.currentNode, lang);
-    if (root === document.body || root === document.documentElement) document.title = translateValue(document.title, lang);
+    if (root === document.body || root === document.documentElement) {
+      document.querySelectorAll("[placeholder],[aria-label],[alt],[title]").forEach(element => applyNode(element, lang));
+      document.title = translateValue(document.title, lang);
+    }
   }
 
   let applying = false;
@@ -1108,7 +1235,7 @@
 
   const start = () => {
     applyLanguage(currentLang());
-    if (window.__ppFieldI18nObserver) return;
+    if (window.__ppFieldI18nObserver || typeof MutationObserver !== "function") return;
     window.__ppFieldI18nObserver = new MutationObserver(mutations => {
       if (applying) return;
       const lang = currentLang();
