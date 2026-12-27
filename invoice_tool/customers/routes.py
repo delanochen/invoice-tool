@@ -3,6 +3,7 @@
 from flask import abort, flash, g, redirect, render_template, request, session, url_for
 
 from database import IntegrityError
+from invoice_tool.service_reports.manufacturer_templates import MAX_TEMPLATE_BYTES, prepare_report_template
 from invoice_tool.presentation.delete_response import delete_response
 from invoice_tool.customers.services import (
     localized_state_name,
@@ -308,7 +309,8 @@ def register_customer_routes(
             where = "where manufacturer_number like ? or name like ?"
             params = [f"%{q}%", f"%{q}%"]
         rows = db().execute(
-            f"select * from manufacturers {where} order by manufacturer_number asc",
+            f"""select id, manufacturer_number, name, name_en, warranty_years, warranty_info, notes,
+                       report_template_name from manufacturers {where} order by manufacturer_number asc""",
             params,
         ).fetchall()
         return render_template("manufacturers.html", manufacturers=rows, q=q)
@@ -335,6 +337,14 @@ def register_customer_routes(
         ).fetchone():
             flash("厂家名称已存在。", "error")
             return redirect(url_for("manufacturers"))
+        uploaded = request.files.get("report_template")
+        template_content = None
+        if uploaded and uploaded.filename:
+            try:
+                template_content = prepare_report_template(uploaded.stream.read(MAX_TEMPLATE_BYTES + 1))
+            except ValueError as error:
+                flash(str(error), "error")
+                return redirect(url_for("manufacturers"))
         try:
             db().execute(
                 """update manufacturers set manufacturer_number = ?, name = ?, name_en = ?, warranty_years = ?,
@@ -344,6 +354,11 @@ def register_customer_routes(
                  request.form.get("warranty_info", "").strip()[:1000],
                  request.form.get("notes", "").strip()[:2000], manufacturer_id),
             )
+            if template_content is not None:
+                db().execute(
+                    "update manufacturers set report_template_name = ?, report_template_content = ? where id = ?",
+                    (uploaded.filename.replace("\\", "/").rsplit("/", 1)[-1][:255], template_content, manufacturer_id),
+                )
             db().execute(
                 "update buyers set equipment_manufacturer = ? where manufacturer_id = ?",
                 (name, manufacturer_id),
