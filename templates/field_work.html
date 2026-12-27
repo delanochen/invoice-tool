@@ -228,14 +228,14 @@
         <li><button type="button" id="profileOrders"><svg aria-hidden="true"><use href="#tab-orders"/></svg><span>我的工单</span><span aria-hidden="true">›</span></button></li>
         <li>
           {% if g.user and can_view_labor_payroll_reports() %}
-          <a href="{{ url_for('labor_hours_report', worker_id=g.user['id']) }}"><svg aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"><use href="#alarm-clock-icon"/></svg><span>我的工时</span><span aria-hidden="true">›</span></a>
+          <button type="button" data-profile-page="profileHours" data-workspace-route="{{ url_for('labor_hours_report', worker_id=g.user['id']) }}"><svg aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"><use href="#alarm-clock-icon"/></svg><span>我的工时</span><span aria-hidden="true">›</span></button>
           {% else %}
           <button type="button" disabled><svg aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"><use href="#alarm-clock-icon"/></svg><span>我的工时</span><small>暂无查看权限</small></button>
           {% endif %}
         </li>
         <li>
           {% if g.user and has_action_permission('service_order_calendar', 'view') %}
-          <a href="{{ url_for('service_order_calendar', participant=g.user['id']) }}"><svg aria-hidden="true"><use href="#tab-ledger"/></svg><span>我的日历</span><span aria-hidden="true">›</span></a>
+          <button type="button" data-profile-page="profileCalendar" data-workspace-route="{{ url_for('service_order_calendar', participant=g.user['id']) }}"><svg aria-hidden="true"><use href="#tab-ledger"/></svg><span>我的日历</span><span aria-hidden="true">›</span></button>
           {% else %}
           <button type="button" disabled><svg aria-hidden="true"><use href="#tab-ledger"/></svg><span>我的日历</span><small>暂无查看权限</small></button>
           {% endif %}
