@@ -1135,6 +1135,9 @@
     ['#profile/management', 'profileManagement'],
     ['#profile/hours', 'profileHours'],
     ['#profile/calendar', 'profileCalendar'],
+    ['#profile/expenses', 'profileExpenses'],
+    ['#profile/pay', 'profilePay'],
+    ['#profile/info', 'profileInfo'],
   ]);
 
   function updateProfileAddress(hash, push = false) {
@@ -1158,7 +1161,7 @@
   }
 
   function panel(name) {
-    const managementShortcut = ['profileHours', 'profileCalendar'].includes(name);
+    const managementShortcut = ['profileHours', 'profileCalendar', 'profileExpenses', 'profilePay', 'profileInfo'].includes(name);
     const shortcut = managementShortcut
       ? document.querySelector('[data-profile-page="' + name + '"][data-workspace-route]')
       : null;

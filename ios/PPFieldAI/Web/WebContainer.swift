@@ -25,6 +25,7 @@ struct WebContainer: UIViewRepresentable {
         }
         configuration.userContentController.addUserScript(WKUserScript(source: Self.nativeLogoScript, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
         configuration.userContentController.addUserScript(WKUserScript(source: Self.languageBridgeScript, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
+        configuration.userContentController.addUserScript(WKUserScript(source: Self.profileMenuScript, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
         let webView = WKWebView(frame: .zero, configuration: configuration)
         webView.navigationDelegate = context.coordinator
         webView.uiDelegate = context.coordinator
@@ -154,6 +155,93 @@ struct WebContainer: UIViewRepresentable {
     })();
     """
 
+    static let profileMenuScript = """
+    (function () {
+      var labels = {
+        expenses: { 'zh-CN': '我的报销', en: 'My Expenses', es: 'Mis gastos' },
+        pay: { 'zh-CN': '我的工资', en: 'My Pay', es: 'Mi nómina' },
+        info: { 'zh-CN': '我的信息', en: 'My Profile', es: 'Mi perfil' }
+      };
+      function currentLang() {
+        var lang = String(window.PPFieldLanguage || document.documentElement.lang || 'zh-CN').toLowerCase();
+        if (lang.indexOf('es') === 0) return 'es';
+        if (lang.indexOf('en') === 0) return 'en';
+        return 'zh-CN';
+      }
+      function labelFor(key) {
+        return labels[key][currentLang()] || labels[key]['zh-CN'];
+      }
+      function menu() {
+        return document.querySelector('[data-panel="profile"] .field-profile-menu');
+      }
+      function iconHref(kind) {
+        if (kind === 'pay') return '#tab-ledger';
+        if (kind === 'info') return '#tab-profile';
+        return '#pt-other';
+      }
+      function openWorkspace(route) {
+        var frame = document.getElementById('fieldManagementFrame');
+        if (!frame) return;
+        document.querySelectorAll('[data-panel]').forEach(function (panel) {
+          panel.hidden = panel.dataset.panel !== 'profileManagement';
+        });
+        document.body.dataset.panel = 'profileManagement';
+        var base = frame.dataset.src || '/workspace?source=field';
+        var url = new URL(base, window.location.origin);
+        url.hash = encodeURIComponent(route);
+        frame.src = url.href;
+        window.scrollTo(0, 0);
+      }
+      function ensureRows(userId) {
+        var list = menu();
+        if (!list || list.querySelector('[data-pp-profile-entry], [data-profile-page="profileExpenses"]')) {
+          refreshLabels();
+          return;
+        }
+        var settings = list.querySelector('[data-profile-page="profileSettings"]');
+        var anchor = settings ? settings.closest('li') : null;
+        var entries = [
+          { key: 'expenses', route: '/reports/expenses' },
+          { key: 'pay', route: userId ? '/reports/payroll?worker_id=' + encodeURIComponent(userId) : '/reports/payroll' },
+          { key: 'info', route: '/users' }
+        ];
+        entries.forEach(function (entry) {
+          var item = document.createElement('li');
+          var button = document.createElement('button');
+          button.type = 'button';
+          button.dataset.ppProfileEntry = entry.key;
+          button.dataset.workspaceRoute = entry.route;
+          button.innerHTML = '<svg aria-hidden="true"><use href="' + iconHref(entry.key) + '"/></svg><span></span><span aria-hidden="true">›</span>';
+          button.querySelector('span').textContent = labelFor(entry.key);
+          button.addEventListener('click', function () { openWorkspace(button.dataset.workspaceRoute); });
+          item.appendChild(button);
+          if (anchor) list.insertBefore(item, anchor);
+          else list.appendChild(item);
+        });
+      }
+      function refreshLabels() {
+        document.querySelectorAll('[data-pp-profile-entry]').forEach(function (button) {
+          var span = button.querySelector('span');
+          if (span) span.textContent = labelFor(button.dataset.ppProfileEntry);
+        });
+      }
+      function start() {
+        fetch('/api/field/session', { cache: 'no-store', credentials: 'same-origin' })
+          .then(function (response) { return response.ok ? response.json() : null; })
+          .then(function (session) { ensureRows(session && session.user && session.user.id); })
+          .catch(function () { ensureRows(null); });
+      }
+      if (!window.__ppProfileMenuObserver) {
+        window.__ppProfileMenuObserver = new MutationObserver(function () {
+          if (menu() && !menu().querySelector('[data-pp-profile-entry]')) start();
+          else refreshLabels();
+        });
+        window.__ppProfileMenuObserver.observe(document.documentElement, { childList: true, subtree: true });
+      }
+      start();
+    })();
+    """
+
     final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler, WKScriptMessageHandlerWithReply {
         let model: AppModel
         var tabIndex: Int
@@ -193,6 +281,7 @@ struct WebContainer: UIViewRepresentable {
             }
             webView.evaluateJavaScript(WebContainer.nativeLogoScript, completionHandler: nil)
             webView.evaluateJavaScript(WebContainer.languageBridgeScript, completionHandler: nil)
+            webView.evaluateJavaScript(WebContainer.profileMenuScript, completionHandler: nil)
             webView.evaluateJavaScript("""
             (function () {
               var select = document.querySelector('form[action="/language"] select[name="language"]') || document.querySelector('select[name="language"]');
