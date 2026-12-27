@@ -11,6 +11,7 @@
 		1280B9877D5AD910BBF3BC7C /* NavigationPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = E372C4BBFC55680276EB77DB /* NavigationPolicy.swift */; };
 		23C3080E799961D4513B0304 /* EquipmentRecognizer.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1F2993B4576838EB41C1B77 /* EquipmentRecognizer.swift */; };
 		27D3D93901884A93DAFFF31A /* logo.svg in Resources */ = {isa = PBXBuildFile; fileRef = BF90827D4003BD415942EE06 /* logo.svg */; };
+		3BE6203519F13C98D6B70251 /* native-enhance.js in Resources */ = {isa = PBXBuildFile; fileRef = A693DE9A4E41018081AF68F5 /* native-enhance.js */; };
 		3F622A33F0D058A578B00BFF /* PPFieldAIApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4BD55518267BFA06C0F2062C /* PPFieldAIApp.swift */; };
 		3FCCF9C190A4D7CD0F6B15BB /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 6C66A9237FD834B6A5064EC9 /* PrivacyInfo.xcprivacy */; };
 		471AC619A99D7099D362D883 /* WebContainer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3DC44CF6AD8B8CAB6A82E066 /* WebContainer.swift */; };
@@ -56,6 +57,7 @@
 		8245C4034A5E75D3465CB355 /* CameraSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraSession.swift; sourceTree = "<group>"; };
 		9AAF557DC6F284249665C0E3 /* WatermarkRenderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatermarkRenderer.swift; sourceTree = "<group>"; };
 		9B62224A30396F39B8E1E0F1 /* field-i18n.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "field-i18n.js"; sourceTree = "<group>"; };
+		A693DE9A4E41018081AF68F5 /* native-enhance.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "native-enhance.js"; sourceTree = "<group>"; };
 		B7F7C83E67456495766539EB /* AppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModel.swift; sourceTree = "<group>"; };
 		B9A4800DE4ACA6734D992491 /* PPFieldAI.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = PPFieldAI.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		BAB4CD9D888A3FD922429C5E /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
@@ -187,6 +189,7 @@
 				9B62224A30396F39B8E1E0F1 /* field-i18n.js */,
 				4842E77E210A398721E5DD7D /* field-logo-128.png */,
 				BF90827D4003BD415942EE06 /* logo.svg */,
+				A693DE9A4E41018081AF68F5 /* native-enhance.js */,
 				5A6DC39028A9CBD0FD277285 /* InfoPlist.strings */,
 				C532EDF705FC24A34EA8C681 /* Localizable.strings */,
 			);
@@ -298,6 +301,7 @@
 				D4242365E59A72D2B67E6A41 /* field-i18n.js in Resources */,
 				D3293BBD4D07D11198FA2C59 /* field-logo-128.png in Resources */,
 				27D3D93901884A93DAFFF31A /* logo.svg in Resources */,
+				3BE6203519F13C98D6B70251 /* native-enhance.js in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -395,7 +399,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 6;
+				CURRENT_PROJECT_VERSION = 7;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				DEVELOPMENT_TEAM = GSG66467ML;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -434,7 +438,7 @@
 				CODE_SIGN_ENTITLEMENTS = PPFieldAI/PPFieldAI.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 6;
+				CURRENT_PROJECT_VERSION = 7;
 				DEVELOPMENT_TEAM = GSG66467ML;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = PPFieldAI/Info.plist;
@@ -486,7 +490,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 6;
+				CURRENT_PROJECT_VERSION = 7;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				DEVELOPMENT_TEAM = GSG66467ML;
 				ENABLE_NS_ASSERTIONS = NO;
@@ -518,7 +522,7 @@
 				CODE_SIGN_ENTITLEMENTS = PPFieldAI/PPFieldAI.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 6;
+				CURRENT_PROJECT_VERSION = 7;
 				DEVELOPMENT_TEAM = GSG66467ML;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = PPFieldAI/Info.plist;

@@ -66,7 +66,13 @@ enum L10n {
     static var locale: Locale { Locale(identifier: resolvedCode) }
 
     static func t(_ key: String) -> String {
-        String(localized: String.LocalizationValue(key), locale: locale)
+        let language = resolvedCode
+        if let path = Bundle.main.path(forResource: language, ofType: "lproj"),
+           let bundle = Bundle(path: path) {
+            let value = bundle.localizedString(forKey: key, value: key, table: nil)
+            if value != key { return value }
+        }
+        return String(localized: String.LocalizationValue(key), locale: locale)
     }
 
     static func mapLanguage(_ raw: String) -> String? {

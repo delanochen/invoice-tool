@@ -19,6 +19,7 @@ final class AppModel: ObservableObject {
     @Published var cameraTags: [CameraTag] = []
     @Published var webLanguage = Locale.preferredLanguages.first ?? "en"
     @Published var languageRevision = 0
+    @Published var loadingTabs: Set<Int> = []
 
     weak var webView: WKWebView?
     private var cameraContinuation: CheckedContinuation<[CameraCaptureResult], Never>?
@@ -35,7 +36,7 @@ final class AppModel: ObservableObject {
         let previous = L10n.resolvedCode
         L10n.storedWebLanguage = trimmed
         webLanguage = trimmed
-        if L10n.resolvedCode != previous {
+        if L10n.resolvedCode != previous || languageRevision == 0 {
             languageRevision += 1
         }
     }
