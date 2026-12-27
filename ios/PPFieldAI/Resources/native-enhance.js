@@ -111,9 +111,9 @@
     function copy() {
       var lang = languageCode(window.PPFieldLanguage || detectLanguage()) || 'zh-CN';
       var table = {
-        'zh-CN': { back: '返回', expenses: '我的报销', pay: '我的工资', info: '我的信息', emptyExpenses: '暂无报销记录', emptyPay: '暂无工资记录', emptyInfo: '暂无个人信息', closed: '暂未开放', ownOnly: '仅限本人查看', loading: '正在加载', failed: '无法打开本人页面', name: '姓名', email: '邮箱', phone: '电话', address: '地址', certificates: '个人证书管理', password: '密码修改', newPassword: '新密码', confirmPassword: '确认新密码', save: '保存', upload: '上传证书', remove: '删除', view: '查看', emptyCerts: '暂无证书', saved: '已保存', saveFailed: '保存失败', passwordShort: '密码至少 8 位', passwordMismatch: '两次密码不一致', missing: '未填写', finance: '员工财务与资产', whatsapp: 'WhatsApp - PP Field AI', generateCode: '生成绑定码', unbind: '解除绑定', expiry: '到期日', category: '类别' },
-        en: { back: 'Back', expenses: 'My Expenses', pay: 'My Pay', info: 'My Profile', emptyExpenses: 'No expenses yet', emptyPay: 'No pay records yet', emptyInfo: 'No profile details yet', closed: 'Not available yet', ownOnly: 'Only your own records', loading: 'Loading', failed: 'Could not open your page', name: 'Name', email: 'Email', phone: 'Phone', address: 'Address', certificates: 'Personal certificates', password: 'Change password', newPassword: 'New password', confirmPassword: 'Confirm password', save: 'Save', upload: 'Upload certificate', remove: 'Delete', view: 'View', emptyCerts: 'No certificates yet', saved: 'Saved', saveFailed: 'Could not save', passwordShort: 'Password must be at least 8 characters', passwordMismatch: 'Passwords do not match', missing: 'Not filled in', finance: 'Employee finance and assets', whatsapp: 'WhatsApp - PP Field AI', generateCode: 'Generate binding code', unbind: 'Unbind WhatsApp', expiry: 'Expiry', category: 'Category' },
-        es: { back: 'Volver', expenses: 'Mis gastos', pay: 'Mi nómina', info: 'Mi perfil', emptyExpenses: 'Aún no hay gastos', emptyPay: 'Aún no hay nómina', emptyInfo: 'Aún no hay datos personales', closed: 'Aún no disponible', ownOnly: 'Solo sus propios registros', loading: 'Cargando', failed: 'No se pudo abrir su página', name: 'Nombre', email: 'Correo', phone: 'Teléfono', address: 'Dirección', certificates: 'Certificados personales', password: 'Cambiar contraseña', newPassword: 'Nueva contraseña', confirmPassword: 'Confirmar contraseña', save: 'Guardar', upload: 'Subir certificado', remove: 'Eliminar', view: 'Ver', emptyCerts: 'Aún no hay certificados', saved: 'Guardado', saveFailed: 'No se pudo guardar', passwordShort: 'La contraseña debe tener al menos 8 caracteres', passwordMismatch: 'Las contraseñas no coinciden', missing: 'Sin completar', finance: 'Finanzas y activos', whatsapp: 'WhatsApp - PP Field AI', generateCode: 'Generar código', unbind: 'Desvincular WhatsApp', expiry: 'Vencimiento', category: 'Categoría' }
+        'zh-CN': { back: '返回', expenses: '我的报销', pay: '我的工资', info: '我的信息', emptyExpenses: '暂无报销记录', emptyPay: '暂无工资记录', emptyInfo: '暂无个人信息', emptyPayments: '暂无付款记录', currentPay: '本期工资', historyPay: '历史工资', payDetails: '工资明细', payments: '付款记录', closed: '暂未开放', ownOnly: '仅限本人查看', loading: '正在加载', failed: '无法打开本人页面', name: '姓名', email: '邮箱', phone: '电话', address: '地址', certificates: '个人证书管理', password: '密码修改', newPassword: '新密码', confirmPassword: '确认新密码', save: '保存', upload: '上传证书', remove: '删除', view: '查看', emptyCerts: '暂无证书', saved: '已保存', saveFailed: '保存失败', passwordShort: '密码至少 8 位', passwordMismatch: '两次密码不一致', missing: '未填写', finance: '员工财务与资产', whatsapp: 'WhatsApp - PP Field AI', generateCode: '生成绑定码', unbind: '解除绑定', expiry: '到期日', category: '类别' },
+        en: { back: 'Back', expenses: 'My Expenses', pay: 'My Pay', info: 'My Profile', emptyExpenses: 'No expenses yet', emptyPay: 'No pay records yet', emptyInfo: 'No profile details yet', emptyPayments: 'No payment records yet', currentPay: 'Current period', historyPay: 'Pay history', payDetails: 'Pay details', payments: 'Payment history', closed: 'Not available yet', ownOnly: 'Only your own records', loading: 'Loading', failed: 'Could not open your page', name: 'Name', email: 'Email', phone: 'Phone', address: 'Address', certificates: 'Personal certificates', password: 'Change password', newPassword: 'New password', confirmPassword: 'Confirm password', save: 'Save', upload: 'Upload certificate', remove: 'Delete', view: 'View', emptyCerts: 'No certificates yet', saved: 'Saved', saveFailed: 'Could not save', passwordShort: 'Password must be at least 8 characters', passwordMismatch: 'Passwords do not match', missing: 'Not filled in', finance: 'Employee finance and assets', whatsapp: 'WhatsApp - PP Field AI', generateCode: 'Generate binding code', unbind: 'Unbind WhatsApp', expiry: 'Expiry', category: 'Category' },
+        es: { back: 'Volver', expenses: 'Mis gastos', pay: 'Mi nómina', info: 'Mi perfil', emptyExpenses: 'Aún no hay gastos', emptyPay: 'Aún no hay nómina', emptyInfo: 'Aún no hay datos personales', emptyPayments: 'Aún no hay pagos', currentPay: 'Periodo actual', historyPay: 'Historial de nómina', payDetails: 'Detalle de nómina', payments: 'Historial de pagos', closed: 'Aún no disponible', ownOnly: 'Solo sus propios registros', loading: 'Cargando', failed: 'No se pudo abrir su página', name: 'Nombre', email: 'Correo', phone: 'Teléfono', address: 'Dirección', certificates: 'Certificados personales', password: 'Cambiar contraseña', newPassword: 'Nueva contraseña', confirmPassword: 'Confirmar contraseña', save: 'Guardar', upload: 'Subir certificado', remove: 'Eliminar', view: 'Ver', emptyCerts: 'Aún no hay certificados', saved: 'Guardado', saveFailed: 'No se pudo guardar', passwordShort: 'La contraseña debe tener al menos 8 caracteres', passwordMismatch: 'Las contraseñas no coinciden', missing: 'Sin completar', finance: 'Finanzas y activos', whatsapp: 'WhatsApp - PP Field AI', generateCode: 'Generar código', unbind: 'Desvincular WhatsApp', expiry: 'Vencimiento', category: 'Categoría' }
       };
       return table[lang] || table['zh-CN'];
     }
@@ -236,32 +236,225 @@
       return cards;
     }
 
-    function renderPay(doc, ownerName) {
-      var cards = [];
-      tableRows(doc).forEach(function (row) {
-        if (row.querySelector('[colspan]')) return;
-        var cells = cellTexts(row);
-        if (!cells.length) return;
-        if (ownerName && cells[0] && cells[0] !== ownerName) return;
-        var total = cells[18] || cells[cells.length - 1] || '';
-        cards.push(card([
-          cells[0] || '',
-          cells[1] || '',
-          cells[2] ? ('基本工资: ' + cells[2]) : '',
-          cells[3] ? ('出勤天数: ' + cells[3]) : '',
-          total ? ('合计工资: ' + total) : ''
-        ].filter(Boolean)));
-      });
-      if (!cards.length) {
-        Array.prototype.slice.call(doc.querySelectorAll('.erp-cards .erp-card')).forEach(function (article) {
-          var name = textOf(article.querySelector('.erp-card-code'));
-          if (ownerName && name && name !== ownerName) return;
-          var text = textOf(article);
-          if (!text || text.indexOf('没有薪酬记录') >= 0) return;
-          cards.push(card([text]));
+    function addDays(iso, days) {
+      var parts = String(iso || '').split('-');
+      if (parts.length !== 3) return '';
+      var date = new Date(Date.UTC(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2])));
+      if (isNaN(date.getTime())) return '';
+      date.setUTCDate(date.getUTCDate() + days);
+      return date.toISOString().slice(0, 10);
+    }
+
+    function fetchPage(url) {
+      return fetch(url, { cache: 'no-store', credentials: 'same-origin' }).then(function (response) {
+        return response.text().then(function (html) {
+          return {
+            response: response,
+            html: html,
+            doc: new DOMParser().parseFromString(html, 'text/html')
+          };
         });
+      });
+    }
+
+    function headerLabels(table) {
+      return Array.prototype.slice.call((table && table.querySelectorAll('thead th')) || []).map(textOf);
+    }
+
+    function tableWithHeader(doc, label) {
+      var tables = Array.prototype.slice.call(doc.querySelectorAll('table'));
+      for (var i = 0; i < tables.length; i += 1) {
+        if (headerLabels(tables[i]).indexOf(label) >= 0) return tables[i];
       }
-      return cards;
+      return null;
+    }
+
+    function columnIndex(headers, label) {
+      return headers.indexOf(label);
+    }
+
+    function ownNamedRows(doc, ownerName, headerLabel) {
+      var table = tableWithHeader(doc, headerLabel);
+      if (!table) return [];
+      var headers = headerLabels(table);
+      var nameIndex = columnIndex(headers, headerLabel);
+      var rows = Array.prototype.slice.call(table.querySelectorAll('tbody tr')).filter(function (row) {
+        return !row.querySelector('[colspan]') && textOf(row);
+      });
+      var names = rows.map(function (row) { return cellTexts(row)[nameIndex] || ''; }).filter(Boolean);
+      var unique = names.filter(function (name, index) { return names.indexOf(name) === index; });
+      return rows.filter(function (row) {
+        var name = cellTexts(row)[nameIndex] || '';
+        if (ownerName && name === ownerName) return true;
+        return unique.length === 1 && name === unique[0];
+      }).map(function (row) {
+        return { headers: headers, cells: cellTexts(row) };
+      });
+    }
+
+    function cellByHeader(row, label) {
+      var index = columnIndex(row.headers, label);
+      return index >= 0 ? (row.cells[index] || '') : '';
+    }
+
+    function payrollPeriod(doc) {
+      var start = doc.querySelector('input[name="period_start"]');
+      var end = doc.querySelector('input[name="period_end"]');
+      return {
+        start: start ? start.value : '',
+        end: end ? end.value : ''
+      };
+    }
+
+    function summaryLines(doc) {
+      var summary = doc.querySelector('.erp-summary');
+      if (!summary) return [];
+      var items = Array.prototype.slice.call(summary.querySelectorAll('.erp-summary-item'));
+      if (items.length) {
+        return items.map(function (item) {
+          var label = textOf(item.querySelector('span'));
+          var value = textOf(item.querySelector('strong'));
+          return (label && value) ? (label + ' ' + value) : textOf(item);
+        }).filter(Boolean);
+      }
+      return [textOf(summary)].filter(Boolean);
+    }
+
+    function renderPaySummary(doc, ownerName, heading) {
+      var words = copy();
+      var period = payrollPeriod(doc);
+      var rows = ownNamedRows(doc, ownerName, '员工');
+      var html = '<section style="background:#fff;border:1px solid #dce6e2;border-radius:12px;padding:12px;margin:8px 0;">';
+      html += '<h2 style="font-size:18px;margin:0 0 8px;">' + escapeHtml(heading) + '</h2>';
+      if (period.start || period.end) html += '<div>' + escapeHtml((period.start || '') + ' ~ ' + (period.end || '')) + '</div>';
+      summaryLines(doc).forEach(function (line) {
+        html += '<div>' + escapeHtml(line) + '</div>';
+      });
+      if (!rows.length) {
+        html += '<p>' + escapeHtml(words.emptyPay) + '</p></section>';
+        return { html: html, count: 0 };
+      }
+      rows.forEach(function (row) {
+        html += '<div style="margin-top:8px;">' + escapeHtml([
+          cellByHeader(row, '员工'),
+          cellByHeader(row, '员工等级'),
+          cellByHeader(row, '基本工资') ? ('基本工资: ' + cellByHeader(row, '基本工资')) : '',
+          cellByHeader(row, '出勤天数') ? ('出勤天数: ' + cellByHeader(row, '出勤天数')) : '',
+          cellByHeader(row, '合计工资') ? ('合计工资: ' + cellByHeader(row, '合计工资')) : ''
+        ].filter(Boolean).join(' · ')) + '</div>';
+      });
+      html += '</section>';
+      return { html: html, count: rows.length };
+    }
+
+    function renderPayDetails(doc, ownerName) {
+      var words = copy();
+      var rows = ownNamedRows(doc, ownerName, '员工');
+      var html = '<section style="background:#fff;border:1px solid #dce6e2;border-radius:12px;padding:12px;margin:8px 0;">';
+      html += '<h2 style="font-size:18px;margin:0 0 8px;">' + escapeHtml(words.payDetails) + '</h2>';
+      if (!rows.length) {
+        html += '<p>' + escapeHtml(words.emptyPay) + '</p></section>';
+        return { html: html, count: 0 };
+      }
+      rows.forEach(function (row) {
+        html += card([
+          cellByHeader(row, '日期'),
+          cellByHeader(row, '工单'),
+          cellByHeader(row, '站点'),
+          cellByHeader(row, '基本工资') ? ('基本工资: ' + cellByHeader(row, '基本工资')) : '',
+          cellByHeader(row, '合计工资') ? ('合计工资: ' + cellByHeader(row, '合计工资')) : ''
+        ].filter(Boolean));
+      });
+      html += '</section>';
+      return { html: html, count: rows.length };
+    }
+
+    function renderPayments(doc, ownerName) {
+      var words = copy();
+      var rows = ownNamedRows(doc, ownerName, '员工');
+      var html = '<section style="background:#fff;border:1px solid #dce6e2;border-radius:12px;padding:12px;margin:8px 0;">';
+      html += '<h2 style="font-size:18px;margin:0 0 8px;">' + escapeHtml(words.payments) + '</h2>';
+      if (!rows.length) {
+        html += '<p>' + escapeHtml(words.emptyPayments) + '</p></section>';
+        return { html: html, count: 0 };
+      }
+      rows.forEach(function (row) {
+        html += card([
+          cellByHeader(row, '付款单'),
+          cellByHeader(row, '类型'),
+          cellByHeader(row, '实付') ? ('实付: ' + cellByHeader(row, '实付')) : '',
+          cellByHeader(row, '状态'),
+          cellByHeader(row, '创建时间')
+        ].filter(Boolean));
+      });
+      html += '</section>';
+      return { html: html, count: rows.length };
+    }
+
+    function renderPayFinance(doc) {
+      var words = copy();
+      var finance = doc.querySelector('.user-fact-grid');
+      if (!finance) return '';
+      var html = '<section style="background:#fff;border:1px solid #dce6e2;border-radius:12px;padding:12px;margin:8px 0;">';
+      html += '<h2 style="font-size:18px;margin:0 0 8px;">' + escapeHtml(words.finance) + '</h2>';
+      Array.prototype.slice.call(finance.querySelectorAll('p')).forEach(function (row) {
+        html += '<div>' + escapeHtml(textOf(row)) + '</div>';
+      });
+      html += '</section>';
+      return html;
+    }
+
+    function renderPay(doc, ownerName) {
+      return renderPaySummary(doc, ownerName, copy().currentPay);
+    }
+
+    function loadOwnPay(id, ownerName) {
+      var words = copy();
+      var currentUrl = '/reports/payroll?worker_id=' + encodeURIComponent(id);
+      return fetchPage(currentUrl).then(function (current) {
+        if (!current.response.ok) throw new Error('HTTP ' + current.response.status);
+        if (!landedOnOwnPage('pay', id, current.response.url, current.html) || overviewPage(current.doc, current.response.url)) {
+          throw new Error('HTTP ' + current.response.status + ' ' + responsePath(current.response.url));
+        }
+        var period = payrollPeriod(current.doc);
+        var historyStart = addDays(period.end || period.start, -370) || period.start;
+        var historyEnd = period.end || period.start;
+        var historyUrl = '/reports/payroll?worker_id=' + encodeURIComponent(id)
+          + (historyStart ? '&period_start=' + encodeURIComponent(historyStart) : '')
+          + (historyEnd ? '&period_end=' + encodeURIComponent(historyEnd) : '');
+        var detailUrl = '/reports/payroll-details?worker_id=' + encodeURIComponent(id)
+          + (historyStart ? '&date_from=' + encodeURIComponent(historyStart) : '')
+          + (historyEnd ? '&date_to=' + encodeURIComponent(historyEnd) : '');
+        var paymentUrl = '/employee-payments?employee_id=' + encodeURIComponent(id);
+        var profileUrl = '/users/' + encodeURIComponent(id) + '/edit';
+        return Promise.all([
+          fetchPage(historyUrl).catch(function () { return null; }),
+          fetchPage(detailUrl).catch(function () { return null; }),
+          fetchPage(paymentUrl).catch(function () { return null; }),
+          fetchPage(profileUrl).catch(function () { return null; })
+        ]).then(function (pages) {
+          var history = pages[0];
+          var details = pages[1];
+          var payments = pages[2];
+          var profile = pages[3];
+          var currentBlock = renderPaySummary(current.doc, ownerName, words.currentPay);
+          var historyBlock = history && history.response.ok && !overviewPage(history.doc, history.response.url)
+            ? renderPaySummary(history.doc, ownerName, words.historyPay)
+            : { html: '', count: 0 };
+          var detailBlock = details && details.response.ok && !overviewPage(details.doc, details.response.url)
+            ? renderPayDetails(details.doc, ownerName)
+            : { html: '', count: 0 };
+          var paymentBlock = payments && payments.response.ok && !overviewPage(payments.doc, payments.response.url)
+            ? renderPayments(payments.doc, ownerName)
+            : { html: '<section style="background:#fff;border:1px solid #dce6e2;border-radius:12px;padding:12px;margin:8px 0;"><h2 style="font-size:18px;margin:0 0 8px;">' + escapeHtml(words.payments) + '</h2><p>' + escapeHtml(words.emptyPayments) + '</p></section>', count: 0 };
+          var finance = profile && profile.response.ok ? renderPayFinance(profile.doc) : '';
+          var html = currentBlock.html + historyBlock.html + detailBlock.html + paymentBlock.html + finance;
+          if (!currentBlock.count && !historyBlock.count && !detailBlock.count && !paymentBlock.count) {
+            html = '<p>' + escapeHtml(words.emptyPay) + '</p>' + paymentBlock.html + finance;
+          }
+          return html;
+        });
+      });
     }
 
     function ownContent(doc) {
@@ -630,11 +823,15 @@
           var id = session && session.user && session.user.id;
           var ownerName = session && session.user && session.user.name;
           if (!id) throw new Error('session missing user.id');
+          if (kind === 'pay') {
+            return loadOwnPay(id, ownerName).then(function (html) {
+              showPanel(title, words.ownOnly, html);
+              return null;
+            });
+          }
           var route = kind === 'expenses'
             ? '/reports/expenses?person_id=' + encodeURIComponent(id)
-            : kind === 'pay'
-              ? '/reports/payroll?worker_id=' + encodeURIComponent(id)
-              : '/users/' + encodeURIComponent(id) + '/edit';
+            : '/users/' + encodeURIComponent(id) + '/edit';
           return fetch(route, { cache: 'no-store', credentials: 'same-origin' }).then(function (response) {
             return response.text().then(function (html) {
               return { response: response, html: html, route: route, id: id, ownerName: ownerName };
@@ -642,6 +839,7 @@
           });
         })
         .then(function (result) {
+          if (!result) return;
           if (!result.response.ok) {
             showError(title, 'HTTP ' + result.response.status, kind);
             return;
@@ -651,9 +849,9 @@
             showError(title, 'HTTP ' + result.response.status + ' ' + responsePath(result.response.url), kind);
             return;
           }
-          var cards = kind === 'expenses' ? renderExpenses(doc, result.ownerName) : kind === 'pay' ? renderPay(doc, result.ownerName) : renderInfo(doc);
-          var empty = kind === 'expenses' ? words.emptyExpenses : kind === 'pay' ? words.emptyPay : words.emptyInfo;
-          var emptyMarker = kind === 'expenses' ? '没有符合条件' : kind === 'pay' ? '没有薪酬记录' : '';
+          var cards = kind === 'expenses' ? renderExpenses(doc, result.ownerName) : renderInfo(doc);
+          var empty = kind === 'expenses' ? words.emptyExpenses : words.emptyInfo;
+          var emptyMarker = kind === 'expenses' ? '没有符合条件' : '';
           var html = '';
           if (cards && cards.length) html = cards.join('');
           else if (kind !== 'info' && emptyMarker && result.html.indexOf(emptyMarker) >= 0) html = '<p>' + empty + '</p>';
