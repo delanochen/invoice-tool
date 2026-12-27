@@ -1,0 +1,330 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+		38A007151ABE87CC01A5B6E9 /* PPFieldAI.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = PPFieldAI.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		D2380CE12915F49162D15AFD /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PPFieldAI/App/AppDelegate.swift; sourceTree = SOURCE_ROOT; };
+		5FD1AA8020E06E2A53EED0C3 /* AppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PPFieldAI/App/AppModel.swift; sourceTree = SOURCE_ROOT; };
+		7E0F58D460952EA3825F9392 /* PPFieldAIApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PPFieldAI/App/PPFieldAIApp.swift; sourceTree = SOURCE_ROOT; };
+		41F44B932E5E7CCDB9D1525C /* BiometricLock.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PPFieldAI/Auth/BiometricLock.swift; sourceTree = SOURCE_ROOT; };
+		5AC235E101284024F5669ED5 /* KeychainStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PPFieldAI/Auth/KeychainStore.swift; sourceTree = SOURCE_ROOT; };
+		852E46ABD9216B7601E81A2C /* LoginView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PPFieldAI/Auth/LoginView.swift; sourceTree = SOURCE_ROOT; };
+		214E1634AD604F9AE458A8B1 /* SessionClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PPFieldAI/Auth/SessionClient.swift; sourceTree = SOURCE_ROOT; };
+		2E54D398ECC34D15E3057EA5 /* NativeBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PPFieldAI/Bridge/NativeBridge.swift; sourceTree = SOURCE_ROOT; };
+		E0EC9EECCF1343917C98150D /* CameraPreview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PPFieldAI/Camera/CameraPreview.swift; sourceTree = SOURCE_ROOT; };
+		E19E92D8573B0408D1C13AAA /* CameraSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PPFieldAI/Camera/CameraSession.swift; sourceTree = SOURCE_ROOT; };
+		7640F655A28E8467C1D04409 /* CameraView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PPFieldAI/Camera/CameraView.swift; sourceTree = SOURCE_ROOT; };
+		DC1800725CE9758EA186904F /* LocationService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PPFieldAI/Location/LocationService.swift; sourceTree = SOURCE_ROOT; };
+		8D4D3D94D83BE43E5FA2EA26 /* PhotoFileStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PPFieldAI/Offline/PhotoFileStore.swift; sourceTree = SOURCE_ROOT; };
+		DADC27D64B4CE73AEBB59CB6 /* SQLiteStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PPFieldAI/Offline/SQLiteStore.swift; sourceTree = SOURCE_ROOT; };
+		97EE6AA16193D5D7936A53D1 /* AlbumView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PPFieldAI/Photos/AlbumView.swift; sourceTree = SOURCE_ROOT; };
+		8AE0EF4EAC06AE4CC4AECE4C /* WatermarkRenderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PPFieldAI/Photos/WatermarkRenderer.swift; sourceTree = SOURCE_ROOT; };
+		9CB6A434CCE077C9DD91613F /* MainTabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PPFieldAI/UI/MainTabView.swift; sourceTree = SOURCE_ROOT; };
+		B4C10D5114A2FB319CE6BD8C /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PPFieldAI/UI/Theme.swift; sourceTree = SOURCE_ROOT; };
+		99E41B21C85E74E2F94F2B39 /* BackgroundUploader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PPFieldAI/Upload/BackgroundUploader.swift; sourceTree = SOURCE_ROOT; };
+		724C748B55AF8B14B3527642 /* EquipmentRecognizer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PPFieldAI/Vision/EquipmentRecognizer.swift; sourceTree = SOURCE_ROOT; };
+		C025B964EDD7EEB8CCD1CA5D /* NavigationPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PPFieldAI/Web/NavigationPolicy.swift; sourceTree = SOURCE_ROOT; };
+		D60878DAC6B3D809AFDECD54 /* WebContainer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PPFieldAI/Web/WebContainer.swift; sourceTree = SOURCE_ROOT; };
+		70E74A5E2E440443C153DCAE /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = PPFieldAI/Assets.xcassets; sourceTree = SOURCE_ROOT; };
+		F47C63B6E6DE7E0D4699F590 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PPFieldAI/PrivacyInfo.xcprivacy; sourceTree = SOURCE_ROOT; };
+		1B98624B75268797B85ADC30 /* logo.svg */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PPFieldAI/Resources/logo.svg; sourceTree = SOURCE_ROOT; };
+		DD10BD676962C5856AA6B0CD /* Localizable.strings */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; path = PPFieldAI/Resources/zh-Hans.lproj/Localizable.strings; sourceTree = SOURCE_ROOT; };
+		CDBD3BEE9ABE78FBE6A08AF3 /* Localizable.strings */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; path = PPFieldAI/Resources/en.lproj/Localizable.strings; sourceTree = SOURCE_ROOT; };
+		4E482E0ADF7CCEE713BC0313 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = PPFieldAI/Info.plist; sourceTree = SOURCE_ROOT; };
+		F7C8675D7987CFE93C0E0939 /* PPFieldAI.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = PPFieldAI/PPFieldAI.entitlements; sourceTree = SOURCE_ROOT; };
+		E765954997111ECA884112DC /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = D2380CE12915F49162D15AFD /* AppDelegate.swift */; };
+		A1A8228C91E4C3ABE6CC819E /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FD1AA8020E06E2A53EED0C3 /* AppModel.swift */; };
+		904E55EA2B86FE5F8F423BD3 /* PPFieldAIApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E0F58D460952EA3825F9392 /* PPFieldAIApp.swift */; };
+		33A95FD04101F353B806A6A8 /* BiometricLock.swift in Sources */ = {isa = PBXBuildFile; fileRef = 41F44B932E5E7CCDB9D1525C /* BiometricLock.swift */; };
+		B04074B4AA18EF931CF61703 /* KeychainStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5AC235E101284024F5669ED5 /* KeychainStore.swift */; };
+		715D74E445E277C1F94AAFA7 /* LoginView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 852E46ABD9216B7601E81A2C /* LoginView.swift */; };
+		FCDE01B3AC4DA5E1483F134A /* SessionClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 214E1634AD604F9AE458A8B1 /* SessionClient.swift */; };
+		0A159F8C13EFF8C530A66C22 /* NativeBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E54D398ECC34D15E3057EA5 /* NativeBridge.swift */; };
+		F118D7198A7A9F30EB16C2F4 /* CameraPreview.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0EC9EECCF1343917C98150D /* CameraPreview.swift */; };
+		7B8FA1FA4674EEB1D2E04816 /* CameraSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = E19E92D8573B0408D1C13AAA /* CameraSession.swift */; };
+		466EAFF004F71BC1DB260D93 /* CameraView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7640F655A28E8467C1D04409 /* CameraView.swift */; };
+		BE495CAB3039F7F65E0D34B3 /* LocationService.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC1800725CE9758EA186904F /* LocationService.swift */; };
+		48241C0DAF249B2B76E6A432 /* PhotoFileStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8D4D3D94D83BE43E5FA2EA26 /* PhotoFileStore.swift */; };
+		F367EFAEC25EC5972FE49BA1 /* SQLiteStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = DADC27D64B4CE73AEBB59CB6 /* SQLiteStore.swift */; };
+		EBFD8177EB2114EE94280D46 /* AlbumView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 97EE6AA16193D5D7936A53D1 /* AlbumView.swift */; };
+		AD50181C04D455D2AF11704D /* WatermarkRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8AE0EF4EAC06AE4CC4AECE4C /* WatermarkRenderer.swift */; };
+		32DC628774F6856A4CC78C29 /* MainTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9CB6A434CCE077C9DD91613F /* MainTabView.swift */; };
+		095C36BC1461A2A2A6B9C595 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = B4C10D5114A2FB319CE6BD8C /* Theme.swift */; };
+		C7F2ED33E2635AD646048818 /* BackgroundUploader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 99E41B21C85E74E2F94F2B39 /* BackgroundUploader.swift */; };
+		EA03C3EDC7D6AC12B278CAE7 /* EquipmentRecognizer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 724C748B55AF8B14B3527642 /* EquipmentRecognizer.swift */; };
+		25CE5A854D895233674D397F /* NavigationPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = C025B964EDD7EEB8CCD1CA5D /* NavigationPolicy.swift */; };
+		C9980599F121BC7EED162E1D /* WebContainer.swift in Sources */ = {isa = PBXBuildFile; fileRef = D60878DAC6B3D809AFDECD54 /* WebContainer.swift */; };
+		515B535E6B07FD6AB5E77BD4 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 70E74A5E2E440443C153DCAE /* Assets.xcassets */; };
+		FD5BAF9A871CBD08CAF158F1 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = F47C63B6E6DE7E0D4699F590 /* PrivacyInfo.xcprivacy */; };
+		A05A415743B753E61E4380AB /* logo.svg in Resources */ = {isa = PBXBuildFile; fileRef = 1B98624B75268797B85ADC30 /* logo.svg */; };
+		9F140B800D580BBFDFFE85FE /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = DD10BD676962C5856AA6B0CD /* Localizable.strings */; };
+		627867E5EFCF6F504EAC3362 /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = CDBD3BEE9ABE78FBE6A08AF3 /* Localizable.strings */; };
+
+		BCE16DD0260827ECF338C787 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				E765954997111ECA884112DC /* AppDelegate.swift in Sources */,
+				A1A8228C91E4C3ABE6CC819E /* AppModel.swift in Sources */,
+				904E55EA2B86FE5F8F423BD3 /* PPFieldAIApp.swift in Sources */,
+				33A95FD04101F353B806A6A8 /* BiometricLock.swift in Sources */,
+				B04074B4AA18EF931CF61703 /* KeychainStore.swift in Sources */,
+				715D74E445E277C1F94AAFA7 /* LoginView.swift in Sources */,
+				FCDE01B3AC4DA5E1483F134A /* SessionClient.swift in Sources */,
+				0A159F8C13EFF8C530A66C22 /* NativeBridge.swift in Sources */,
+				F118D7198A7A9F30EB16C2F4 /* CameraPreview.swift in Sources */,
+				7B8FA1FA4674EEB1D2E04816 /* CameraSession.swift in Sources */,
+				466EAFF004F71BC1DB260D93 /* CameraView.swift in Sources */,
+				BE495CAB3039F7F65E0D34B3 /* LocationService.swift in Sources */,
+				48241C0DAF249B2B76E6A432 /* PhotoFileStore.swift in Sources */,
+				F367EFAEC25EC5972FE49BA1 /* SQLiteStore.swift in Sources */,
+				EBFD8177EB2114EE94280D46 /* AlbumView.swift in Sources */,
+				AD50181C04D455D2AF11704D /* WatermarkRenderer.swift in Sources */,
+				32DC628774F6856A4CC78C29 /* MainTabView.swift in Sources */,
+				095C36BC1461A2A2A6B9C595 /* Theme.swift in Sources */,
+				C7F2ED33E2635AD646048818 /* BackgroundUploader.swift in Sources */,
+				EA03C3EDC7D6AC12B278CAE7 /* EquipmentRecognizer.swift in Sources */,
+				25CE5A854D895233674D397F /* NavigationPolicy.swift in Sources */,
+				C9980599F121BC7EED162E1D /* WebContainer.swift in Sources */
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+
+		0189424A5A60FED329FA868E /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				515B535E6B07FD6AB5E77BD4 /* Assets.xcassets in Resources */,
+				FD5BAF9A871CBD08CAF158F1 /* PrivacyInfo.xcprivacy in Resources */,
+				A05A415743B753E61E4380AB /* logo.svg in Resources */,
+				9F140B800D580BBFDFFE85FE /* Localizable.strings in Resources */,
+				627867E5EFCF6F504EAC3362 /* Localizable.strings in Resources */
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		86AD4F3D39DDE2DBFEDEB126 /* libsqlite3.tbd */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.text-based-dylib-definition"; name = libsqlite3.tbd; path = usr/lib/libsqlite3.tbd; sourceTree = SDKROOT; };
+		4246B9F341C5074FD4B865C4 /* libsqlite3.tbd in Frameworks */ = {isa = PBXBuildFile; fileRef = 86AD4F3D39DDE2DBFEDEB126 /* libsqlite3.tbd */; };
+
+		7561BFB015D8F536760CB671 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				4246B9F341C5074FD4B865C4 /* libsqlite3.tbd in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+
+		B7D6513B1BF1E9F334D6E120 /* PPFieldAI */ = {
+			isa = PBXGroup;
+			children = (
+				D2380CE12915F49162D15AFD /* AppDelegate.swift */,
+				5FD1AA8020E06E2A53EED0C3 /* AppModel.swift */,
+				7E0F58D460952EA3825F9392 /* PPFieldAIApp.swift */,
+				41F44B932E5E7CCDB9D1525C /* BiometricLock.swift */,
+				5AC235E101284024F5669ED5 /* KeychainStore.swift */,
+				852E46ABD9216B7601E81A2C /* LoginView.swift */,
+				214E1634AD604F9AE458A8B1 /* SessionClient.swift */,
+				2E54D398ECC34D15E3057EA5 /* NativeBridge.swift */,
+				E0EC9EECCF1343917C98150D /* CameraPreview.swift */,
+				E19E92D8573B0408D1C13AAA /* CameraSession.swift */,
+				7640F655A28E8467C1D04409 /* CameraView.swift */,
+				DC1800725CE9758EA186904F /* LocationService.swift */,
+				8D4D3D94D83BE43E5FA2EA26 /* PhotoFileStore.swift */,
+				DADC27D64B4CE73AEBB59CB6 /* SQLiteStore.swift */,
+				97EE6AA16193D5D7936A53D1 /* AlbumView.swift */,
+				8AE0EF4EAC06AE4CC4AECE4C /* WatermarkRenderer.swift */,
+				9CB6A434CCE077C9DD91613F /* MainTabView.swift */,
+				B4C10D5114A2FB319CE6BD8C /* Theme.swift */,
+				99E41B21C85E74E2F94F2B39 /* BackgroundUploader.swift */,
+				724C748B55AF8B14B3527642 /* EquipmentRecognizer.swift */,
+				C025B964EDD7EEB8CCD1CA5D /* NavigationPolicy.swift */,
+				D60878DAC6B3D809AFDECD54 /* WebContainer.swift */,
+				70E74A5E2E440443C153DCAE /* Assets.xcassets */,
+				F47C63B6E6DE7E0D4699F590 /* PrivacyInfo.xcprivacy */,
+				1B98624B75268797B85ADC30 /* logo.svg */,
+				DD10BD676962C5856AA6B0CD /* Localizable.strings */,
+				CDBD3BEE9ABE78FBE6A08AF3 /* Localizable.strings */,
+				4E482E0ADF7CCEE713BC0313 /* Info.plist */,
+				F7C8675D7987CFE93C0E0939 /* PPFieldAI.entitlements */
+			);
+			name = PPFieldAI;
+			sourceTree = "<group>";
+		};
+
+		FBDC4F23F93125BBEEAE800C /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				38A007151ABE87CC01A5B6E9 /* PPFieldAI.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+
+		870B3294C0CBD48AF6BBCC1B = {
+			isa = PBXGroup;
+			children = (
+				B7D6513B1BF1E9F334D6E120 /* PPFieldAI */,
+				FBDC4F23F93125BBEEAE800C /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+
+		0E8A3AD980EC179856012B7E /* PPFieldAI */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 976B52545947CA66FD9EF2A4 /* Build configuration list for PBXNativeTarget "PPFieldAI" */;
+			buildPhases = (
+				BCE16DD0260827ECF338C787 /* Sources */,
+				7561BFB015D8F536760CB671 /* Frameworks */,
+				0189424A5A60FED329FA868E /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = PPFieldAI;
+			productName = PPFieldAI;
+			productReference = 38A007151ABE87CC01A5B6E9 /* PPFieldAI.app */;
+			productType = "com.apple.product-type.application";
+		};
+
+		98F54143AB4E86B28C3AFEE0 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 1500;
+				LastUpgradeCheck = 1500;
+				TargetAttributes = {
+					0E8A3AD980EC179856012B7E = {
+						CreatedOnToolsVersion = 15.0;
+					};
+				};
+			};
+			buildConfigurationList = 640DC9EFD529235A8D9E2727 /* Build configuration list for PBXProject "PPFieldAI" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = "zh-Hans";
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				"zh-Hans",
+				Base,
+			);
+			mainGroup = 870B3294C0CBD48AF6BBCC1B;
+			productRefGroup = FBDC4F23F93125BBEEAE800C /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				0E8A3AD980EC179856012B7E /* PPFieldAI */,
+			);
+		};
+
+		E1698793B8B09B32821D3120 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = PPFieldAI/PPFieldAI.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = PPFieldAI/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.prasinospower.fieldai;
+				PRODUCT_NAME = "PP Field AI";
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.9;
+				TARGETED_DEVICE_FAMILY = "1,2";
+
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+
+		FFACE85B9B63AB569355131D /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = PPFieldAI/PPFieldAI.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = PPFieldAI/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.prasinospower.fieldai;
+				PRODUCT_NAME = "PP Field AI";
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.9;
+				TARGETED_DEVICE_FAMILY = "1,2";
+
+				SWIFT_COMPILATION_MODE = wholemodule;
+			};
+			name = Release;
+		};
+
+		D12546C7310DEE778E55E187 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_TESTABILITY = YES;
+				GCC_DYNAMIC_NO_PIC = NO;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+
+		AA23A758EC6A71B7321371F8 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+
+		640DC9EFD529235A8D9E2727 /* Build configuration list for PBXProject "PPFieldAI" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				D12546C7310DEE778E55E187 /* Debug */,
+				AA23A758EC6A71B7321371F8 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+
+		976B52545947CA66FD9EF2A4 /* Build configuration list for PBXNativeTarget "PPFieldAI" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				E1698793B8B09B32821D3120 /* Debug */,
+				FFACE85B9B63AB569355131D /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+	};
+	rootObject = 98F54143AB4E86B28C3AFEE0 /* Project object */;
+}
