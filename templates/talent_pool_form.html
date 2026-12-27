@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}{{ "编辑人才" if person and person.id else "新增人才" }} - 发票工具{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='erp-ui.css', v=app_version) }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='talent-pool.css', v=app_version) }}">
+{% endblock %}
+{% block content %}
+{% set editing = person and person.id %}
+<div class="erp-app erp-compact talent-pool-app">
+  <header class="erp-toolbar no-print">
+    <div class="erp-toolbar-title">{{ "编辑人才" if editing else "新增人才" }}<small>人才储备库</small></div>
+    <span class="erp-toolbar-spacer"></span>
+    <div class="erp-toolbar-group">
+      <a class="erp-btn" href="{{ url_for('talent_pool_detail', person_id=person.id) if editing else url_for('talent_pool') }}">返回</a>
+    </div>
+  </header>
+  <div class="erp-body">
+    <form method="post" enctype="multipart/form-data" class="talent-form">
+      <label>姓名 <input name="full_name" required value="{{ person.full_name if person else '' }}"></label>
+      <label>电话 <input name="phone" value="{{ person.phone if person else '' }}"></label>
+      <label>邮箱 <input name="email" type="email" value="{{ person.email if person else '' }}"></label>
+      <label>地点 <input name="location" value="{{ person.location if person else '' }}" placeholder="Houston, TX 77015"></label>
+      <label>城市 <input name="city" value="{{ person.city if person else '' }}"></label>
+      <label>州 <input name="state" value="{{ person.state if person else '' }}"></label>
+      <label>邮编 <input name="zip" value="{{ person.zip if person else '' }}"></label>
+      <label>社交主页 <input name="social_profile_url" value="{{ person.social_profile_url if person else '' }}" placeholder="LinkedIn / Facebook / TikTok"></label>
+      <label>来源渠道
+        <input name="source_channel" value="{{ person.source_channel if person else '' }}" list="talentSources">
+      </label>
+      <datalist id="talentSources">
+        {% for source in ["Nextdoor", "Website Form", "LinkedIn", "Facebook", "TikTok", "Reddit", "PostJobFree", "ChineseInHouston", "Email"] %}
+          <option value="{{ source }}"></option>
+        {% endfor %}
+      </datalist>
+      <label>岗位类别
+        <select name="role_category">
+          {% for key, label in role_labels.items() %}
+            <option value="{{ key }}" {% if person and person.role_category == key %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>状态
+        <select name="status">
+          {% for key, label in status_labels.items() %}
+            <option value="{{ key }}" {% if person and person.status == key %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>语言 <input name="languages" value="{{ person.languages if person else '' }}" placeholder="English, Spanish"></label>
+      <label class="talent-check"><input type="checkbox" name="bilingual" value="1" {% if person and person.bilingual %}checked{% endif %}> 双语</label>
+      <label>出生年 <input name="birth_year" type="number" min="1920" max="2012" value="{{ person.birth_year if person and person.birth_year else '' }}"></label>
+      <label>年龄 <input name="age" type="number" min="14" max="90" value="{{ person.age if person and person.age else '' }}"></label>
+      <label class="talent-span">执照与证书 <textarea name="licenses" rows="3">{{ person.licenses if person else '' }}</textarea></label>
+      <label class="talent-span">经验摘要 <textarea name="experience_summary" rows="4">{{ person.experience_summary if person else '' }}</textarea></label>
+      <label>期望薪酬 <input name="expected_compensation" value="{{ person.expected_compensation if person else '' }}"></label>
+      <label>到岗时间 <input name="availability" value="{{ person.availability if person else '' }}"></label>
+      <label class="talent-span">内部备注 <textarea name="notes" rows="3">{{ person.notes if person else '' }}</textarea></label>
+      <fieldset class="talent-span talent-tag-picks">
+        <legend>标签</legend>
+        {% set selected_ids = person.tags|map(attribute='id')|list if person and person.tags else [] %}
+        {% for tag in tags %}
+          <label class="talent-check"><input type="checkbox" name="tag_ids" value="{{ tag.id }}" {% if tag.id in selected_ids %}checked{% endif %}> {{ tag.name }}</label>
+        {% endfor %}
+      </fieldset>
+      <label class="talent-span">简历附件
+        <input type="file" name="resume" accept=".pdf,.doc,.docx,application/pdf">
+        {% if person and person.resume_original_filename %}
+          <span class="muted-line">当前文件：{{ person.resume_original_filename }}</span>
+        {% endif %}
+      </label>
+      <div class="talent-span form-actions">
+        <button class="erp-btn primary" type="submit">保存</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

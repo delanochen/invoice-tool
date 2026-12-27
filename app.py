@@ -239,6 +239,7 @@ from invoice_tool.client_docs import (
 from invoice_tool.wechat_intelligence import WeChatIntelligenceService, register_wechat_intelligence_routes
 from invoice_tool.field_ai.routes import register_field_ai_routes
 from invoice_tool.whatsapp import WhatsAppService, register_whatsapp_routes
+from invoice_tool.talent_pool import TalentPoolService, register_talent_pool_routes
 from invoice_tool.catalog import (
     MRO_CANONICAL_PROJECT_NAME,
     build_catalog_services,
@@ -392,6 +393,7 @@ COMPANY_ATTACHMENT_DIR = os.path.join(DATA_DIR, "company-attachments")
 USER_ATTACHMENT_DIR = os.path.join(DATA_DIR, "user-attachments")
 KNOWLEDGE_BASE_DIR = os.path.join(DATA_DIR, "knowledge-base")
 CLIENT_DOCS_DIR = os.path.join(DATA_DIR, "client-docs")
+TALENT_POOL_DIR = os.path.join(DATA_DIR, "talent-pool")
 MOBILE_APP_DIR = os.path.join(DATA_DIR, "mobile-app")
 IOS_IPA_PATH = os.path.join(MOBILE_APP_DIR, "PrasinosPower.ipa")
 IOS_BUNDLE_ID = os.environ.get("IOS_BUNDLE_ID", "com.prasinospower.internal").strip()
@@ -4656,6 +4658,22 @@ _client_docs_exports = register_client_docs_routes(
     safe_attachment_response=safe_attachment_response,
 )
 client_docs = _client_docs_exports["client_docs"]
+
+_talent_pool_service = TalentPoolService(
+    db=db,
+    now=now,
+    storage_dir=TALENT_POOL_DIR,
+    send_email=send_email,
+)
+_talent_pool_exports = register_talent_pool_routes(
+    app,
+    service=_talent_pool_service,
+    login_required=login_required,
+    log_action=log_action,
+    is_internal_user=is_internal_user,
+    has_action_permission=has_action_permission,
+)
+talent_pool = _talent_pool_exports["talent_pool"]
 
 _wechat_intelligence_service = WeChatIntelligenceService(db=db)
 _wechat_intelligence_exports = register_wechat_intelligence_routes(

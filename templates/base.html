@@ -110,7 +110,8 @@
         {% set payroll_parameter_endpoints = ["employee_grades", "payroll_subsidies"] %}
         {% set finance_endpoints = ["finance_overview", "bank_accounts", "bank_transactions", "employee_advances", "employee_ledger", "corporate_cards", "payment_batches", "payment_batch_detail", "bank_reconciliation", "accounting_vouchers", "accounting_voucher_detail", "accounting_receipts", "accounting_prepayment_apply", "accounting_periods", "accounting_opening_balances", "accounting_accounts", "accounting_trial_balance", "accounting_income_statement", "accounting_balance_sheet", "accounting_receivable_aging", "accounting_customer_statement", "accounting_sales_tax_liability", "accounting_account_ledger", "tax_review", "tax_review_component", "save_tax_review", "annual_tax_summary", "annual_tax_summary_components", "annual_tax_summary_export", "cpa_workpaper", "cpa_workpaper_export", "policy_decisions", "policy_decisions_export"] %}
         {% set asset_endpoints = ["assets", "asset_detail"] %}
-        {% set basic_data_endpoints = ["clients", "owners", "manufacturers", "buyers", "work_order_types", "projects", "countries", "company_info", "users", "new_user", "edit_user"] %}
+        {% set talent_pool_endpoints = ["talent_pool", "talent_pool_create", "talent_pool_detail", "talent_pool_edit", "talent_pool_tags", "talent_pool_outreach"] %}
+        {% set basic_data_endpoints = ["clients", "owners", "manufacturers", "buyers", "work_order_types", "projects", "countries", "company_info", "users", "new_user", "edit_user", "talent_pool", "talent_pool_create", "talent_pool_detail", "talent_pool_edit", "talent_pool_tags", "talent_pool_outreach"] %}
         {% set system_config_endpoints = ["payment_terms", "edit_payment_term", "toggle_payment_term", "recalculate_payment_term_invoices", "system_settings", "menu_permissions", "release_notes"] %}
         {% macro nav_icon(name) -%}
           {%- if name -%}<svg class="nav-item-icon" aria-hidden="true" focusable="false"><use href="#ni-{{ name }}"></use></svg>{%- endif -%}
@@ -351,6 +352,7 @@
               or (has_menu_permission("countries") and has_action_permission("countries", "view"))
               or (has_menu_permission("company_info") and has_action_permission("company_info", "view"))
               or (has_menu_permission("users") and has_action_permission("users", "view"))
+              or (has_menu_permission("talent_pool") and has_action_permission("talent_pool", "view"))
             %}
             {% if show_basic_data %}
             <details class="nav-group {{ 'active' if active_endpoint in basic_data_endpoints else '' }}" {% if active_endpoint in basic_data_endpoints %}open{% endif %}>
@@ -379,6 +381,9 @@
                 {% endif %}
                 {% if has_menu_permission("company_info") and has_action_permission("company_info", "view") %}
                   {{ nav_link("company_info", "公司信息", icon="company") }}
+                {% endif %}
+                {% if has_menu_permission("talent_pool") and has_action_permission("talent_pool", "view") %}
+                  {{ nav_link("talent_pool", "人才储备库", talent_pool_endpoints, icon="user") }}
                 {% endif %}
                 {% if has_menu_permission("users") and has_action_permission("users", "view") %}
                   <hr>

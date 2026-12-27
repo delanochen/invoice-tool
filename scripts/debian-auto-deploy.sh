@@ -194,6 +194,7 @@ upgrade_postgresql_schema() {
   python3 "$APP_DIR/scripts/upgrade_postgresql_0337.py" --database "$PG_DATABASE" || return 1
   python3 "$APP_DIR/scripts/upgrade_postgresql_0338.py" --database "$PG_DATABASE" || return 1
   python3 "$APP_DIR/scripts/upgrade_postgresql_0339.py" --database "$PG_DATABASE" || return 1
+  python3 "$APP_DIR/scripts/upgrade_postgresql_0340.py" --database "$PG_DATABASE" || return 1
   template="$(effective_data_dir)/report-templates/chiller_service_report.xlsx"
   if [ ! -r "$template" ] || ! python3 -m zipfile -t "$template" >/dev/null; then
     log "private chiller report template is missing, unreadable or invalid"
