@@ -87,7 +87,7 @@ class IOSAppContractTests(unittest.TestCase):
         plist = (IOS / "PPFieldAI" / "Info.plist").read_text(encoding="utf-8")
         self.assertIn("<string>es</string>", plist)
         project = (IOS / "project.yml").read_text(encoding="utf-8")
-        self.assertIn("CURRENT_PROJECT_VERSION: 13", project)
+        self.assertIn("CURRENT_PROJECT_VERSION: 14", project)
         html = (ROOT / "templates" / "field_work.html").read_text(encoding="utf-8")
         self.assertIn("我的报销", html)
         self.assertIn("我的工资", html)
@@ -152,6 +152,9 @@ class IOSAppContractTests(unittest.TestCase):
         self.assertIn("baseURL?.host", policy)
         container = (IOS / "PPFieldAI" / "Web" / "WebContainer.swift").read_text(encoding="utf-8")
         self.assertIn("NavigationPolicy.isInternal", container)
+        self.assertIn("staysInFieldApp", container)
+        self.assertIn("isCompanyOverview", container)
+        self.assertIn("/field/#ledger", (IOS / "PPFieldAI" / "App" / "AppModel.swift").read_text(encoding="utf-8"))
         self.assertIn("targetFrame == nil", container)
 
 

@@ -103,7 +103,17 @@ final class AppModel: ObservableObject {
 
     func openInternal(_ path: String) {
         selectedTab = path.contains("ledger") || path.contains("photos") ? 2 : (path.contains("profile") ? 3 : (path.contains("order") ? 1 : 0))
-        if let webView { Task { await load(path: path.hasPrefix("/") ? path : tabPath, in: webView) } }
+        let fieldPath = path.hasPrefix("/field") ? path : tabPath
+        if let webView { Task { await load(path: fieldPath, in: webView) } }
+    }
+
+    func tabPath(for tabIndex: Int) -> String {
+        switch tabIndex {
+        case 1: return "/field/#orders"
+        case 2: return "/field/#ledger"
+        case 3: return "/field/#profile"
+        default: return "/field/#camera"
+        }
     }
 
     func presentCamera(title: String, tags: [CameraTag]) async -> [CameraCaptureResult] {
