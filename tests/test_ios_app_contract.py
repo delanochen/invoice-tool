@@ -83,7 +83,7 @@ class IOSAppContractTests(unittest.TestCase):
         plist = (IOS / "PPFieldAI" / "Info.plist").read_text(encoding="utf-8")
         self.assertIn("<string>es</string>", plist)
         project = (IOS / "project.yml").read_text(encoding="utf-8")
-        self.assertIn("CURRENT_PROJECT_VERSION: 7", project)
+        self.assertIn("CURRENT_PROJECT_VERSION: 8", project)
         html = (ROOT / "templates" / "field_work.html").read_text(encoding="utf-8")
         self.assertIn("我的报销", html)
         self.assertIn("我的工资", html)
@@ -104,6 +104,8 @@ class IOSAppContractTests(unittest.TestCase):
         enhance = (IOS / "PPFieldAI" / "Resources" / "native-enhance.js").read_text(encoding="utf-8")
         self.assertIn("/reports/expenses", enhance)
         self.assertIn("/reports/payroll", enhance)
+        self.assertIn("/workspace?source=field", enhance)
+        self.assertIn("nav.back", (IOS / "PPFieldAI" / "UI" / "MainTabView.swift").read_text(encoding="utf-8") + (IOS / "PPFieldAI" / "Web" / "WebContainer.swift").read_text(encoding="utf-8"))
         self.assertIn("ppLanguage", enhance)
         self.assertIn("data-pp-official-logo", enhance)
 

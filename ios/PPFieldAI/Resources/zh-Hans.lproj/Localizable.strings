@@ -48,6 +48,7 @@
 "error.recognize.unreadable" = "无法读取识别照片。";
 "settings.server" = "服务器";
 "settings.logout" = "退出登录";
+"nav.back" = "返回";
 "settings.language" = "语言跟随账号设置";
 "settings.language.title" = "语言";
 "language.auto" = "自动";

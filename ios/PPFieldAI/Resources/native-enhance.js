@@ -109,17 +109,9 @@
     }
 
     function openWorkspace(route) {
-      var frame = document.getElementById('fieldManagementFrame');
-      if (!frame || !route) return;
-      document.querySelectorAll('[data-panel]').forEach(function (panel) {
-        panel.hidden = panel.getAttribute('data-panel') !== 'profileManagement';
-      });
-      if (document.body) document.body.dataset.panel = 'profileManagement';
-      var base = frame.getAttribute('data-src') || '/workspace?source=field';
-      var url = new URL(base, window.location.origin);
-      url.hash = encodeURIComponent(route);
-      frame.src = url.href;
-      window.scrollTo(0, 0);
+      if (!route) return;
+      if (document.body) document.body.hidden = false;
+      window.location.assign('/workspace?source=field#' + encodeURIComponent(route));
     }
 
     function refreshLabels() {

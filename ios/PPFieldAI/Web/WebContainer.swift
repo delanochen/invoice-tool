@@ -8,14 +8,27 @@ struct WebContainer: View {
     var tabIndex: Int = 0
 
     var body: some View {
-        ZStack {
-            FieldWebView(model: model, path: path, tabIndex: tabIndex)
-            if model.loadingTabs.contains(tabIndex) {
-                ProgressView()
-                    .controlSize(.large)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(Color.white.opacity(0.94))
-                    .accessibilityLabel(model.localized("app.name"))
+        VStack(spacing: 0) {
+            if model.webDetailOpen && tabIndex == 3 {
+                HStack {
+                    Button(model.localized("nav.back")) { model.returnToProfile() }
+                        .buttonStyle(PPSecondaryButtonStyle())
+                    Spacer()
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 8)
+                .background(Color.white)
+            }
+            ZStack {
+                FieldWebView(model: model, path: path, tabIndex: tabIndex)
+                    .id(tabIndex)
+                if model.loadingTabs.contains(tabIndex) {
+                    ProgressView()
+                        .controlSize(.large)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .background(Color.white.opacity(0.94))
+                        .accessibilityLabel(model.localized("app.name"))
+                }
             }
         }
     }
@@ -187,10 +200,12 @@ extension WebContainer {
                     self?.model.applyWebLanguage(language)
                 }
             }
-            syncPanel(in: webView)
+            let currentPath = webView.url?.path ?? ""
             Task { @MainActor in
+                model.webDetailOpen = tabIndex == 3 && !currentPath.hasPrefix("/field")
                 model.loadingTabs.remove(tabIndex)
             }
+            syncPanel(in: webView)
         }
 
         func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
@@ -206,6 +221,8 @@ extension WebContainer {
         }
 
         func syncPanel(in webView: WKWebView) {
+            let currentPath = webView.url?.path ?? ""
+            guard currentPath.hasPrefix("/field") else { return }
             let hash: String
             switch tabIndex {
             case 1: hash = "#orders"

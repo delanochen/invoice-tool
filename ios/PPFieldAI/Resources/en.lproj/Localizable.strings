@@ -48,6 +48,7 @@
 "error.recognize.unreadable" = "Could not read the photo for recognition.";
 "settings.server" = "Server";
 "settings.logout" = "Sign out";
+"nav.back" = "Back";
 "settings.language" = "Language follows the account setting";
 "settings.language.title" = "Language";
 "language.auto" = "Auto";

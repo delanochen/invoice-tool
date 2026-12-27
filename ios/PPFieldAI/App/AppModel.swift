@@ -20,6 +20,7 @@ final class AppModel: ObservableObject {
     @Published var webLanguage = Locale.preferredLanguages.first ?? "en"
     @Published var languageRevision = 0
     @Published var loadingTabs: Set<Int> = []
+    @Published var webDetailOpen = false
 
     weak var webView: WKWebView?
     private var cameraContinuation: CheckedContinuation<[CameraCaptureResult], Never>?
@@ -92,6 +93,12 @@ final class AppModel: ObservableObject {
         var request = URLRequest(url: url)
         request.setValue(L10n.acceptLanguage, forHTTPHeaderField: "Accept-Language")
         webView.load(request)
+    }
+
+    func returnToProfile() {
+        selectedTab = 3
+        guard let webView else { return }
+        Task { await load(path: "/field/#profile", in: webView) }
     }
 
     func openInternal(_ path: String) {
