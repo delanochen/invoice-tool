@@ -111,9 +111,9 @@
     function copy() {
       var lang = languageCode(window.PPFieldLanguage || detectLanguage()) || 'zh-CN';
       var table = {
-        'zh-CN': { back: '返回', expenses: '我的报销', pay: '我的工资', info: '我的信息', emptyExpenses: '暂无报销记录', emptyPay: '暂无工资记录', emptyInfo: '暂无个人信息', closed: '暂未开放', ownOnly: '仅限本人查看', loading: '正在加载', failed: '无法打开本人页面', name: '姓名', email: '邮箱', phone: '手机号', address: '地址', certificates: '证书附件' },
-        en: { back: 'Back', expenses: 'My Expenses', pay: 'My Pay', info: 'My Profile', emptyExpenses: 'No expenses yet', emptyPay: 'No pay records yet', emptyInfo: 'No profile details yet', closed: 'Not available yet', ownOnly: 'Only your own records', loading: 'Loading', failed: 'Could not open your page', name: 'Name', email: 'Email', phone: 'Phone', address: 'Address', certificates: 'Certificates' },
-        es: { back: 'Volver', expenses: 'Mis gastos', pay: 'Mi nómina', info: 'Mi perfil', emptyExpenses: 'Aún no hay gastos', emptyPay: 'Aún no hay nómina', emptyInfo: 'Aún no hay datos personales', closed: 'Aún no disponible', ownOnly: 'Solo sus propios registros', loading: 'Cargando', failed: 'No se pudo abrir su página', name: 'Nombre', email: 'Correo', phone: 'Teléfono', address: 'Dirección', certificates: 'Certificados' }
+        'zh-CN': { back: '返回', expenses: '我的报销', pay: '我的工资', info: '我的信息', emptyExpenses: '暂无报销记录', emptyPay: '暂无工资记录', emptyInfo: '暂无个人信息', closed: '暂未开放', ownOnly: '仅限本人查看', loading: '正在加载', failed: '无法打开本人页面', name: '姓名', email: '邮箱', phone: '电话', address: '地址', certificates: '个人证书管理', password: '密码修改', newPassword: '新密码', confirmPassword: '确认新密码', save: '保存', upload: '上传证书', remove: '删除', view: '查看', emptyCerts: '暂无证书', saved: '已保存', saveFailed: '保存失败', passwordShort: '密码至少 8 位', passwordMismatch: '两次密码不一致', missing: '未填写' },
+        en: { back: 'Back', expenses: 'My Expenses', pay: 'My Pay', info: 'My Profile', emptyExpenses: 'No expenses yet', emptyPay: 'No pay records yet', emptyInfo: 'No profile details yet', closed: 'Not available yet', ownOnly: 'Only your own records', loading: 'Loading', failed: 'Could not open your page', name: 'Name', email: 'Email', phone: 'Phone', address: 'Address', certificates: 'Personal certificates', password: 'Change password', newPassword: 'New password', confirmPassword: 'Confirm password', save: 'Save', upload: 'Upload certificate', remove: 'Delete', view: 'View', emptyCerts: 'No certificates yet', saved: 'Saved', saveFailed: 'Could not save', passwordShort: 'Password must be at least 8 characters', passwordMismatch: 'Passwords do not match', missing: 'Not filled in' },
+        es: { back: 'Volver', expenses: 'Mis gastos', pay: 'Mi nómina', info: 'Mi perfil', emptyExpenses: 'Aún no hay gastos', emptyPay: 'Aún no hay nómina', emptyInfo: 'Aún no hay datos personales', closed: 'Aún no disponible', ownOnly: 'Solo sus propios registros', loading: 'Cargando', failed: 'No se pudo abrir su página', name: 'Nombre', email: 'Correo', phone: 'Teléfono', address: 'Dirección', certificates: 'Certificados personales', password: 'Cambiar contraseña', newPassword: 'Nueva contraseña', confirmPassword: 'Confirmar contraseña', save: 'Guardar', upload: 'Subir certificado', remove: 'Eliminar', view: 'Ver', emptyCerts: 'Aún no hay certificados', saved: 'Guardado', saveFailed: 'No se pudo guardar', passwordShort: 'La contraseña debe tener al menos 8 caracteres', passwordMismatch: 'Las contraseñas no coinciden', missing: 'Sin completar' }
       };
       return table[lang] || table['zh-CN'];
     }
@@ -149,7 +149,7 @@
       panel.id = 'pp-self-service';
       panel.setAttribute('hidden', '');
       panel.style.cssText = 'position:fixed;inset:0;z-index:80;background:#f3f7f6;overflow:auto;padding:16px;';
-      panel.innerHTML = '<button type="button" id="pp-self-back" style="min-height:44px;padding:8px 14px;border-radius:12px;border:1px solid #dce6e2;background:#fff;"></button><h1 id="pp-self-title" style="font-size:22px;margin:16px 0 8px;"></h1><p id="pp-self-note" style="color:#60736e;"></p><div id="pp-self-body"></div>';
+      panel.innerHTML = '<button type="button" id="pp-self-back" style="position:sticky;top:0;z-index:2;min-height:44px;padding:8px 14px;border-radius:12px;border:1px solid #dce6e2;background:#fff;"></button><h1 id="pp-self-title" style="font-size:22px;margin:16px 0 8px;"></h1><p id="pp-self-note" style="color:#60736e;"></p><div id="pp-self-body"></div>';
       panel.querySelector('#pp-self-back').addEventListener('click', function () {
         panel.setAttribute('hidden', '');
       });
@@ -234,19 +234,160 @@
       return cards;
     }
 
+    function fieldValue(doc, name) {
+      var nodes = Array.prototype.slice.call(doc.querySelectorAll('[name="' + name + '"]'));
+      for (var i = 0; i < nodes.length; i += 1) {
+        var el = nodes[i];
+        var value = '';
+        if (el.tagName === 'TEXTAREA') value = el.value || el.textContent || el.getAttribute('value') || '';
+        else value = el.value || el.getAttribute('value') || '';
+        value = String(value).trim();
+        if (value) return value;
+      }
+      return '';
+    }
+
+    function profileCertificates(doc) {
+      var rows = Array.prototype.slice.call(doc.querySelectorAll('[data-attachment-row]'));
+      if (!rows.length) {
+        rows = Array.prototype.slice.call(doc.querySelectorAll('a[href*="attachment"]')).map(function (link) {
+          return link.closest('[data-attachment-row], .attachment-row, li, div') || link;
+        });
+      }
+      var deletes = Array.prototype.slice.call(doc.querySelectorAll('[data-delete-user-attachment]'));
+      return rows.map(function (row, index) {
+        var link = row.matches && row.matches('a[href*="attachment"]') ? row : (row.querySelector && row.querySelector('a[href*="attachment"]'));
+        var del = (row.querySelector && row.querySelector('[data-delete-user-attachment]')) || deletes[index];
+        var name = textOf(link) || textOf(row);
+        var preview = link ? link.getAttribute('href') : '';
+        var remove = del ? del.getAttribute('data-delete-user-attachment') : '';
+        var attachmentId = String(preview || '').match(/user-attachments\/(\d+)/);
+        if (!remove && attachmentId) remove = '/user-attachments/' + attachmentId[1] + '/delete';
+        name = name.replace(/^证书附件[:：]\s*/, '');
+        return {
+          name: name,
+          preview: preview,
+          remove: remove
+        };
+      }).filter(function (item) { return item.name; });
+    }
+
     function renderInfo(doc) {
       var words = copy();
-      var lines = [];
-      ['name', 'email', 'phone', 'address'].forEach(function (field) {
-        var input = doc.querySelector('form [name="' + field + '"]') || doc.querySelector('[name="' + field + '"]');
-        var value = input && (input.value || input.getAttribute('value') || input.textContent);
-        if (value) lines.push((words[field] || field) + ': ' + String(value).trim());
+      var inputStyle = 'display:block;width:100%;min-height:44px;margin-top:6px;padding:8px 10px;border:1px solid #dce6e2;border-radius:12px;background:#fff;box-sizing:border-box;';
+      var html = '<form id="pp-profile-form" style="display:grid;gap:12px;">';
+      html += '<label style="display:block;background:#fff;border:1px solid #dce6e2;border-radius:12px;padding:12px;">' + escapeHtml(words.name) + '<input name="name" value="' + escapeHtml(fieldValue(doc, 'name')) + '" style="' + inputStyle + '"></label>';
+      html += '<label style="display:block;background:#fff;border:1px solid #dce6e2;border-radius:12px;padding:12px;">' + escapeHtml(words.address) + '<textarea name="address" rows="3" style="' + inputStyle + '">' + escapeHtml(fieldValue(doc, 'address')) + '</textarea></label>';
+      html += '<label style="display:block;background:#fff;border:1px solid #dce6e2;border-radius:12px;padding:12px;">' + escapeHtml(words.phone) + '<input name="phone" value="' + escapeHtml(fieldValue(doc, 'phone')) + '" style="' + inputStyle + '"></label>';
+      html += '<label style="display:block;background:#fff;border:1px solid #dce6e2;border-radius:12px;padding:12px;">' + escapeHtml(words.email) + '<input name="email" value="' + escapeHtml(fieldValue(doc, 'email')) + '" style="' + inputStyle + '"></label>';
+      html += '<section style="background:#fff;border:1px solid #dce6e2;border-radius:12px;padding:12px;"><h2 style="font-size:18px;margin:0 0 8px;">' + escapeHtml(words.certificates) + '</h2>';
+      var certs = profileCertificates(doc);
+      if (!certs.length) html += '<p>' + escapeHtml(words.emptyCerts) + '</p>';
+      certs.forEach(function (cert) {
+        html += '<div style="display:flex;gap:8px;align-items:center;margin:8px 0;"><span style="flex:1;">' + escapeHtml(cert.name) + '</span>';
+        if (cert.preview) html += '<button type="button" data-pp-cert-view="' + escapeHtml(cert.preview) + '" style="min-height:44px;padding:8px 12px;border-radius:12px;border:1px solid #dce6e2;background:#fff;">' + escapeHtml(words.view) + '</button>';
+        if (cert.remove) html += '<button type="button" data-pp-cert-delete="' + escapeHtml(cert.remove) + '" style="min-height:44px;padding:8px 12px;border-radius:12px;border:1px solid #dce6e2;background:#fff;">' + escapeHtml(words.remove) + '</button>';
+        html += '</div>';
       });
-      Array.prototype.slice.call(doc.querySelectorAll('[data-attachment-row] a, a[href*="attachment"]')).forEach(function (node) {
-        var text = textOf(node);
-        if (text && text.length < 120) lines.push(text.indexOf(words.certificates) >= 0 ? text : ((words.certificates || '') + ': ' + text));
+      html += '<label style="display:block;margin-top:8px;">' + escapeHtml(words.upload) + '<input type="file" name="attachments" multiple style="' + inputStyle + '"></label></section>';
+      html += '<section style="background:#fff;border:1px solid #dce6e2;border-radius:12px;padding:12px;"><h2 style="font-size:18px;margin:0 0 8px;">' + escapeHtml(words.password) + '</h2>';
+      html += '<label style="display:block;">' + escapeHtml(words.newPassword) + '<input type="password" name="password" minlength="8" autocomplete="new-password" style="' + inputStyle + '"></label>';
+      html += '<label style="display:block;margin-top:8px;">' + escapeHtml(words.confirmPassword) + '<input type="password" name="password_confirm" minlength="8" autocomplete="new-password" style="' + inputStyle + '"></label></section>';
+      html += '<p id="pp-profile-status" style="color:#60736e;"></p>';
+      html += '<button type="submit" style="min-height:48px;border:0;border-radius:12px;background:#0f766e;color:#fff;">' + escapeHtml(words.save) + '</button></form>';
+      html += '<div id="pp-cert-preview" hidden style="margin-top:12px;"><button type="button" id="pp-cert-preview-close" style="min-height:44px;padding:8px 12px;border-radius:12px;border:1px solid #dce6e2;background:#fff;">' + escapeHtml(words.back) + '</button><iframe id="pp-cert-preview-frame" title="" style="width:100%;min-height:360px;border:1px solid #dce6e2;border-radius:12px;background:#fff;margin-top:8px;"></iframe></div>';
+      return [html];
+    }
+
+    function preservedProfileFields(doc) {
+      var names = ['english_name', 'default_language', 'country_code', 'role', 'client_id', 'employee_grade_id'];
+      var values = {};
+      names.forEach(function (name) {
+        var value = fieldValue(doc, name);
+        if (value) values[name] = value;
       });
-      return lines.length ? [card(lines)] : [];
+      return values;
+    }
+
+    function bindProfile(userId, sourceDoc) {
+      var words = copy();
+      var form = document.getElementById('pp-profile-form');
+      var status = document.getElementById('pp-profile-status');
+      if (!form) return;
+      ['name', 'address', 'phone', 'email'].forEach(function (field) {
+        if (!form[field]) return;
+        form[field].value = fieldValue(sourceDoc, field);
+        if (!form[field].value) form[field].placeholder = words.missing;
+      });
+      form.addEventListener('submit', function (event) {
+        event.preventDefault();
+        var password = form.password.value || '';
+        var confirm = form.password_confirm.value || '';
+        if (password || confirm) {
+          if (password.length < 8) {
+            status.textContent = words.passwordShort;
+            return;
+          }
+          if (password !== confirm) {
+            status.textContent = words.passwordMismatch;
+            return;
+          }
+        }
+        var data = new FormData();
+        var preserved = preservedProfileFields(sourceDoc);
+        Object.keys(preserved).forEach(function (key) { data.append(key, preserved[key]); });
+        data.append('name', form.name.value || '');
+        data.append('email', form.email.value || '');
+        data.append('phone', form.phone.value || '');
+        data.append('address', form.address.value || '');
+        if (password) data.append('password', password);
+        Array.prototype.slice.call(form.attachments.files || []).forEach(function (file) {
+          data.append('attachments', file);
+        });
+        status.textContent = words.loading;
+        fetch('/users/' + encodeURIComponent(userId) + '/edit', { method: 'POST', body: data, credentials: 'same-origin' })
+          .then(function (response) {
+            if (!response.ok && response.status !== 302) throw new Error('save-failed');
+            openSelfService('info');
+            window.setTimeout(function () {
+              var note = document.getElementById('pp-profile-status');
+              if (note) note.textContent = words.saved;
+            }, 600);
+          })
+          .catch(function () {
+            status.textContent = words.saveFailed;
+          });
+      });
+      form.querySelectorAll('[data-pp-cert-delete]').forEach(function (button) {
+        button.addEventListener('click', function () {
+          fetch(button.getAttribute('data-pp-cert-delete'), {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'X-Requested-With': 'XMLHttpRequest' }
+          }).then(function (response) {
+            if (!response.ok) throw new Error('delete-failed');
+            openSelfService('info');
+          }).catch(function () {
+            status.textContent = words.saveFailed;
+          });
+        });
+      });
+      form.querySelectorAll('[data-pp-cert-view]').forEach(function (button) {
+        button.addEventListener('click', function () {
+          var preview = document.getElementById('pp-cert-preview');
+          var frame = document.getElementById('pp-cert-preview-frame');
+          if (!preview || !frame) return;
+          frame.src = button.getAttribute('data-pp-cert-view');
+          preview.removeAttribute('hidden');
+        });
+      });
+      var closePreview = document.getElementById('pp-cert-preview-close');
+      if (closePreview) closePreview.addEventListener('click', function () {
+        var preview = document.getElementById('pp-cert-preview');
+        var frame = document.getElementById('pp-cert-preview-frame');
+        if (frame) frame.src = 'about:blank';
+        if (preview) preview.setAttribute('hidden', '');
+      });
     }
 
     function openSelfService(kind) {
@@ -288,6 +429,7 @@
           }
           var empty = kind === 'expenses' ? words.emptyExpenses : kind === 'pay' ? words.emptyPay : words.emptyInfo;
           showPanel(title, words.ownOnly, cards.length ? cards.join('') : '<p>' + empty + '</p>');
+          if (kind === 'info') bindProfile(result.id, doc);
         })
         .catch(function () {
           showPanel(title, words.failed, '');
