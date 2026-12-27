@@ -13,3 +13,5 @@ description: Apply invoice-tool design tokens and verify rendered screenshots wh
 
 6. 现场 PWA 普通操作成功且结果可见时，仅更新界面，不显示顶部常驻成功提示；保留确认、异常、必要引导及处理中/待同步反馈。验收时检查成功后提示区域无占位、失败仍可见。
 7. 独立标签管理页的长列表随页面滚动，不套用拍照标签选择弹窗的限高及内部滚动。
+8. 修改 iOS 原生界面时同时阅读 `DESIGN.md` 的 iOS 章节。原生触控目标不小于 44×44 pt，主要按钮不小于 48 pt，不把桌面 `erp-btn` 用到相机、登录和相册。内部业务页继续复用现场 PWA，不在原生层重做桌面 ERP 紧凑布局。
+

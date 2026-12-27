@@ -51,3 +51,11 @@ sheets/
 
 # Customer workbook stays in private runtime storage.
 /invoice_tool/service_reports/chiller_service_report.xlsx
+
+# Xcode / iOS local build products
+ios/**/xcuserdata/
+ios/**/DerivedData/
+ios/**/*.xcuserstate
+ios/Config/Signing.xcconfig
+*.ipa
+*.dSYM.zip
