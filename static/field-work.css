@@ -186,7 +186,7 @@ body[data-panel="camera"] { --green:#17634a; --ink:#15372b; --line:#c8d9d0; back
 .repair-button-row > button, .repair-button-row .album-launch > button { width:100%; white-space:nowrap; }
 /* One height for every repair action button, so adjacent buttons line up exactly. */
 .repair-card > button.repair-outline,
-.repair-card > button.primary:not(.erp-btn),
+.repair-card > button.primary:not(.field-touch-action),
 .repair-card .album-launch > button.repair-outline,
 .repair-card .repair-button-row > button.repair-outline,
 .repair-device-actions button.repair-outline,
@@ -452,8 +452,8 @@ body.camera-active .capture-actions{display:none!important}
 .camera-repair-phase button { border-radius:4px; background:#142724; color:white; border-color:#465c56; }
 .camera-repair-phase #repairBefore[aria-pressed="true"] { background:#0f766e; }
 .camera-repair-phase #repairAfter[aria-pressed="true"] { background:#235994; }
-.camera-active:not(.recognition-mode) #cameraTagBar { grid-row:4; }
-.camera-active:not(.recognition-mode) #cameraStage { grid-row:5; width:100%; height:100%; min-width:0; }
+.camera-active:not(.recognition-mode) #cameraTagBar { grid-row:5; grid-column:1; align-self:start; z-index:2; min-width:0; }
+.camera-active:not(.recognition-mode) #cameraStage { grid-row:5; grid-column:1; width:100%; height:100%; min-width:0; }
 .camera-active:not(.recognition-mode) #viewfinder { object-fit:cover; }
 .camera-active:not(.recognition-mode) #cameraBar {
   grid-row:7; position:relative; inset:auto; width:100%; margin:0; padding:2px 8px; min-height:0;
@@ -514,7 +514,7 @@ body[data-panel="camera"]:not(.camera-active) #deviceSession.repair-workspace {
 body[data-panel="camera"] .repair-list-heading label { margin:0; }
 .repair-workspace #pendingRepairs,.repair-workspace #emptyRepairList { flex:1; min-width:0; }
 .repair-list-actions:has(#emptyRepairList:not([hidden])) #pendingRepairs { display:none; }
-.repair-list-actions > .erp-btn { flex:none; }
+.repair-list-actions > .field-touch-action { flex:none; }
 .field-report-fault-row { display:flex; align-items:center; justify-content:space-between; gap:8px; }
 .field-report-fault-row label { display:inline-flex; align-items:center; margin:0; }
 .field-report-alarm-scan { width:42px; height:38px; flex:none; border:2px solid var(--green); border-radius:10px; background:#e5f5ef; color:var(--green); font-size:1.2rem; font-weight:800; box-shadow:0 2px 5px #12463826; }
@@ -588,7 +588,7 @@ body[data-panel="camera"]:not(.camera-active) .capture-card #timeSettings {
 .tag-input-row input{flex:1}
 .tag-input-row button{flex-shrink:0}
 .camera-tag-bar{flex-shrink:0;display:flex;flex-direction:column;gap:4px;padding:2px 12px 4px;background:transparent}
-.camera-active .camera-tag-bar{position:relative;max-height:32vh;max-height:32dvh;overflow-y:auto;padding:6px 10px;background:#142724}
+.camera-active .camera-tag-bar{position:relative;max-height:32dvh;overflow-y:auto;padding:var(--ui-space-6) var(--ui-space-10);background:transparent}
 .camera-active.recognition-mode .camera-tag-bar{display:none}
 .camera-active #notice:not(:empty) {
   position:relative; inset:auto; grid-row:3; z-index:auto;
@@ -598,10 +598,10 @@ body[data-panel="camera"]:not(.camera-active) .capture-card #timeSettings {
 .camera-active #notice:empty { display:none; }
 .camera-active.recognition-mode #notice:not(:empty) { inset:auto; }
 .camera-tag-head{display:flex;align-items:center;justify-content:space-between}
-.camera-tag-head .muted{color:#cfe0db;font-size:12px}
-.camera-tag-chips{max-height:150px;gap:6px}
-.camera-active .camera-tag-chips .tag-chip{min-height:32px;padding:5px 10px;font-size:12px;background:rgba(8,20,17,.32);color:#fff;border-color:rgba(255,255,255,.32);backdrop-filter:blur(4px)}
-.camera-active .camera-tag-chips .tag-chip.selected{background:rgba(141,198,63,.30);border-color:#8dc63f;color:#fff}
+.camera-tag-head .muted{color:#fff;font-size:var(--ui-text-caption);text-shadow:0 1px 3px #000}
+.camera-tag-chips{max-height:24dvh;gap:var(--ui-space-6)}
+.camera-active .camera-tag-chips .tag-chip{min-height:var(--ui-target-touch);padding:var(--ui-space-4) var(--ui-space-10);font-size:var(--ui-text-compact);background:rgba(8,20,17,.48);color:#fff;border-color:rgba(255,255,255,.6)}
+.camera-active .camera-tag-chips .tag-chip.selected{background:rgba(20,92,63,.75);border-color:#b9edaf;color:#fff}
 .camera-active .tag-new-btn{background:rgba(8,20,17,.32);color:#fff;border-color:rgba(255,255,255,.32);backdrop-filter:blur(4px)}
 .camera-tag-input-row input{min-height:34px;background:rgba(8,20,17,.5);color:#fff}
 .camera-tag-input-row button{min-height:34px}
@@ -613,12 +613,12 @@ body[data-panel="camera"]:not(.camera-active) .capture-card #timeSettings {
 .tag-manage h2{font-size:16px;margin:0 0 4px}
 .tag-manage>p.muted{margin:0 0 10px;font-size:12px;line-height:1.45}
 .tag-add-row{margin:0 0 10px;gap:8px}
-.tag-add-row input{min-height:38px;padding:8px 10px}
-.tag-add-row button{min-height:38px;padding:8px 14px}
+.tag-add-row input{min-height:var(--ui-target-large);padding:var(--ui-space-8) var(--ui-space-10);min-width:0}
+.tag-add-row button{min-height:var(--ui-target-large);padding:var(--ui-space-8) var(--ui-space-16);border-radius:var(--ui-radius-pill);background:var(--field-shell-primary);color:white}
 #manageActiveTags{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--ui-space-4);max-height:none;overflow:visible}
 #manageActiveTags .tag-manage-row{display:flex;min-width:0;gap:var(--ui-space-4);padding:0 var(--ui-space-4) 0 var(--ui-space-12);border-radius:var(--ui-radius-large)}
 #manageActiveTags .tag-manage-row span,#manageActiveTags .tag-rename-input{flex:1;min-width:0;width:auto;font-size:var(--ui-text-body)}
-#manageActiveTags .tag-manage-row button{flex:none;min-width:var(--ui-target-touch);min-height:var(--ui-target-touch);padding:0;font-size:var(--ui-text-section);border-radius:var(--ui-radius-large)}
+#manageActiveTags .tag-manage-row button{flex:none;min-width:var(--ui-target-large);min-height:var(--ui-target-large);padding:0;font-size:var(--ui-text-title);border-radius:var(--ui-radius-pill)}
 .tag-manage-row{display:inline-flex;align-items:center;gap:2px;padding:3px 4px 3px 12px;background:#fff;border:1px solid var(--line);border-radius:8px;margin:0;max-width:100%}
 .tag-manage-row span{overflow-wrap:anywhere;min-width:0;font-size:13px}
 .tag-manage-row button{min-height:28px;min-width:28px;padding:0 6px;border:0;background:transparent;border-radius:9px;font-weight:700;font-size:15px;line-height:1}
@@ -1439,4 +1439,34 @@ body.field-pwa[data-panel="camera"]:not(.camera-active) .card .field-touch-selec
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+}
+
+/* Field-only controls: no compact ERP geometry leaks into this application. */
+.field-pwa dialog:not(.field-full-page) .dialog-actions {
+  justify-content:flex-end; gap:var(--ui-space-8); margin-block-start:var(--ui-space-16);
+}
+.field-pwa dialog:not(.field-full-page) :is(.field-touch-action, .dialog-actions button) {
+  min-height:var(--ui-target-large); min-width:var(--ui-target-touch);
+  padding:var(--ui-space-8) var(--ui-space-16);
+  border-radius:var(--ui-radius-pill); font-size:var(--ui-text-body);
+  line-height:var(--ui-leading-body); white-space:normal;
+}
+.field-pwa dialog:not(.field-full-page) .field-touch-action.danger {
+  border-color:#a33624; background:#a33624; color:#fff;
+}
+.field-pwa dialog :is(button, a):focus-visible {
+  outline:2px solid var(--field-shell-primary); outline-offset:var(--ui-space-2);
+}
+#manageActiveTags .tag-manage-row {padding-block:var(--ui-space-2)}
+#manageActiveTags .tag-manage-row button svg {
+  width:var(--ui-text-title);height:var(--ui-text-title); flex:none;
+}
+#manageActiveTags .tag-manage-row .tag-edit {background:var(--field-shell-container);color:var(--field-shell-primary)}
+#manageActiveTags .tag-manage-row .tag-delete {background:#fff0ec;color:#a33624}
+#manageActiveTags .tag-rename-input {min-height:var(--ui-target-touch)}
+.field-pwa .tag-dialog .tag-chip,.field-pwa .camera-tag-input-row :is(input,button) {min-height:var(--ui-target-touch)}
+.field-pwa .field-step-actions button,.field-pwa .draft-item-actions button {min-height:var(--ui-target-touch);border-radius:var(--ui-radius-pill)}
+/* Keep the status-bar safe area painted when the page is scrolled. */
+.field-pwa:not(.camera-active):not(.device-entry-open):not([data-panel="profileManagement"]) .fw-header {
+  position:sticky;top:0;z-index:10;background:var(--field-shell-surface);
 }

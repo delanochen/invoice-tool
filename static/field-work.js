@@ -453,7 +453,7 @@
     batch.watermark_anchor_ms = anchor.getTime();
     batch.first_adjusted_shot_at = null;
     const display = start.replace('T',' ');
-    $('watermarkModeText').textContent = '水印时间：' + display;
+    $('watermarkModeText').textContent = fieldText('水印时间：' + display);
     setFieldText('timeStatus','水印时间已设置为 ' + display + '（秒数已随机），本组照片使用该时间；上传完成后恢复系统时间。');
     $('watermarkTimeDialog').close();
   }
@@ -579,7 +579,7 @@
     const action = document.createElement('button');
     action.type = 'button';
     action.className = 'recognize-dialog-action';
-    action.textContent = '取消';
+    action.textContent = fieldText('取消');
     action.addEventListener('click', () => {
       if (bar.dataset.state === 'busy') { recognizeCancelled = true; recognizeAbort?.abort(); hideRecognizeProgress(); }
       else { bar.remove(); }
@@ -596,7 +596,7 @@
     const message = progressText[kind] || '正在识别铭牌，请稍候…';
     const started = Date.now();
     const tick = () => {
-      const elapsedText = '已等待 ' + Math.floor((Date.now() - started) / 1000) + ' 秒';
+      const elapsedText = fieldText('已等待') + Math.floor((Date.now() - started) / 1000) + fieldText('秒');
       if (!$('recognizeOverlay').hidden) $('recognizeOverlayElapsed').textContent = elapsedText;
       const bar = dialogRecognizeBar();
       if (bar) bar.querySelector('.recognize-dialog-elapsed').textContent = elapsedText;
@@ -611,23 +611,23 @@
       const bar = buildDialogRecognizeBar(host);
       bar.dataset.state = 'busy';
       bar.querySelector('.recognize-spinner').hidden = false;
-      bar.querySelector('.recognize-dialog-text').textContent = message;
+      bar.querySelector('.recognize-dialog-text').textContent = fieldText(message);
       bar.querySelector('.recognize-dialog-elapsed').hidden = false;
-      bar.querySelector('.recognize-dialog-action').textContent = '取消';
+      bar.querySelector('.recognize-dialog-action').textContent = fieldText('取消');
       bar.hidden = false;
       tick();
       return;
     }
     $('recognizeOverlayThumb').src = previewUrl || '';
-    $('recognizeOverlayText').textContent = message;
+    $('recognizeOverlayText').textContent = fieldText(message);
     $('recognizeOverlayError').hidden = true;
     $('recognizeSpinner').hidden = false;
     $('recognizeOverlayElapsed').hidden = false;
     $('overlayRetry').hidden = true;
     $('overlayManual').hidden = true;
     $('cancelRecognize').hidden = false;
-    $('cancelRecognize').textContent = '取消';
-    $('recognizeOverlayElapsed').textContent = '已等待 0 秒';
+    $('cancelRecognize').textContent = fieldText('取消');
+    $('recognizeOverlayElapsed').textContent = fieldText('已等待 0 秒');
     $('recognizeOverlay').hidden = false;
   }
   function showRecognizeFailure(message) {
@@ -638,19 +638,19 @@
       bar.dataset.state = 'error';
       bar.querySelector('.recognize-spinner').hidden = true;
       bar.querySelector('.recognize-dialog-elapsed').hidden = true;
-      bar.querySelector('.recognize-dialog-text').textContent = (recognizeKind === 'fault' ? '手操器屏幕没有识别出来：' : '铭牌没有识别出来：') + message;
-      bar.querySelector('.recognize-dialog-action').textContent = '关闭';
+      bar.querySelector('.recognize-dialog-text').textContent = fieldText((recognizeKind === 'fault' ? '手操器屏幕没有识别出来：' : '铭牌没有识别出来：') + message);
+      bar.querySelector('.recognize-dialog-action').textContent = fieldText('关闭');
       bar.hidden = false;
       return;
     }
     $('recognizeSpinner').hidden = true;
     $('recognizeOverlayElapsed').hidden = true;
-    $('recognizeOverlayText').textContent = recognizeKind === 'fault' ? '故障屏幕没有识别出来' : '铭牌没有识别出来';
+    $('recognizeOverlayText').textContent = fieldText(recognizeKind === 'fault' ? '故障屏幕没有识别出来' : '铭牌没有识别出来');
     $('recognizeOverlayError').hidden = false;
-    $('recognizeOverlayError').textContent = message;
+    $('recognizeOverlayError').textContent = fieldText(message);
     $('overlayRetry').hidden = false;
     $('overlayManual').hidden = false;
-    $('cancelRecognize').textContent = '关闭';
+    $('cancelRecognize').textContent = fieldText('关闭');
     $('recognizeOverlay').hidden = false;
   }
   function hideRecognizeProgress() {
@@ -734,7 +734,7 @@
     nameplatePreview = URL.createObjectURL(file);
     $('nameplateThumb').src = nameplatePreview;
     $('nameplatePending').hidden = false;
-    $('nameplateStatus').textContent = '正在识别铭牌，请稍候…';
+    $('nameplateStatus').textContent = fieldText('正在识别铭牌，请稍候…');
   }
   function nameplateFailureText(error, saved) {
     const explanation = error?.name === 'AbortError' ? '铭牌识别超时。'
@@ -743,7 +743,7 @@
     return explanation + (saved ? '照片已暂存，可点缩略图预览或重新识别。' : '可点缩略图预览或重新识别。');
   }
   function showPendingNameplateFailure(error, saved) {
-    $('nameplateStatus').textContent = nameplateFailureText(error, saved);
+    $('nameplateStatus').textContent = fieldText(nameplateFailureText(error, saved));
     $('nameplatePendingConfirm').hidden = true;
     $('retryPendingNameplate').hidden = false;
   }
@@ -787,7 +787,7 @@
       $('recognizedNumber').textContent = result.candidates?.[0] || '';
       $('recognizedModel').textContent = result.equipment_model || '';
       applyRecognizedDevice(result.candidates?.[0], result.equipment_model);
-      $('nameplateStatus').textContent = '识别完成，请核对。';
+      $('nameplateStatus').textContent = fieldText('识别完成，请核对。');
       $('nameplatePendingConfirm').hidden = false;
       hideRecognizeProgress();
       openRecognitionPage();
@@ -800,7 +800,7 @@
   }
   function showFaultAlbumStatus(message) {
     const status = $('faultAlbumStatus');
-    status.textContent = message;
+    status.textContent = fieldText(message);
     status.hidden = !message;
   }
   function readyForController() {
@@ -1036,7 +1036,7 @@
       $('recognizedNumber').textContent = result.candidates?.[0] || '';
       $('recognizedModel').textContent = result.equipment_model || '';
       applyRecognizedDevice(result.candidates?.[0], result.equipment_model);
-      $('nameplateStatus').textContent = '识别完成，请核对。';
+      $('nameplateStatus').textContent = fieldText('识别完成，请核对。');
       $('nameplatePendingConfirm').hidden = false;
       openRecognitionPage();
     } catch(error) {
@@ -1333,9 +1333,9 @@
   function sortedOrders() { return [...(profile?.orders || [])].sort((a,b) => (distance(a) ?? Infinity) - (distance(b) ?? Infinity)); }
   function orderButton(order, callback, includeAddress = true) {
     const button = textNode('button', '', 'order-card'); button.type = 'button';
-    button.append(textNode('strong', order.order_number + ' · ' + order.client_name));
+    button.append(rawNode('strong', order.order_number + ' · ' + order.client_name));
     const d = distance(order);
-    button.append(textNode('span', [order.customer_name, d === null ? '站点坐标未设置' : (d/1000).toFixed(2)+' km', includeAddress ? order.site_address : null].filter(Boolean).join(' · ')));
+    button.append(rawNode('span', [order.customer_name, d === null ? fieldText('站点坐标未设置') : (d/1000).toFixed(2)+' km', includeAddress ? order.site_address : null].filter(Boolean).join(' · ')));
     button.addEventListener('click', () => callback(order)); return button;
   }
   function orderAddressActions(address) {
@@ -1515,8 +1515,8 @@
       stream = null;
       if (await attachCamera(selection, {exact:next})) {
         cameraFacing = next;
-        button.textContent = next === 'user' ? '后置' : '前置';
-        button.setAttribute('aria-label', next === 'user' ? '切换到后置摄像头' : '切换到前置摄像头');
+        button.textContent = fieldText(next === 'user' ? '后置' : '前置');
+        button.setAttribute('aria-label', fieldText(next === 'user' ? '切换到后置摄像头' : '切换到前置摄像头'));
       }
     } catch (error) {
       if (cameraSelection !== selection) return;
@@ -1583,8 +1583,8 @@
       if (recognitionOnly) $('cameraTagBar').hidden = true;
       const flip = $('flipSafetyCamera');
       flip.hidden = recognitionOnly || batch.type !== 'safety';
-      flip.textContent = cameraFacing === 'user' ? '后置' : '前置';
-      flip.setAttribute('aria-label', cameraFacing === 'user' ? '切换到后置摄像头' : '切换到前置摄像头');
+      flip.textContent = fieldText(cameraFacing === 'user' ? '后置' : '前置');
+      flip.setAttribute('aria-label', fieldText(cameraFacing === 'user' ? '切换到后置摄像头' : '切换到前置摄像头'));
       clearRecentCaptures();
       cameraStripSession = recognitionOnly ? null : {batchId:batch.id, ids:new Set()};
       document.body.classList.add('camera-active');
@@ -1596,7 +1596,7 @@
       if (nameplate && !$('notice').matches('.error, .distance-banner')) notice('');
       window.scrollTo({left:0, top:window.scrollY, behavior:'instant'});
       $('ocrGuide').hidden = !recognitionOnly;
-      $('ocrGuide').querySelector('span').textContent = faultMode ? '对齐屏幕四角' : '将整张铭牌放入框内';
+      $('ocrGuide').querySelector('span').textContent = fieldText(faultMode ? '对齐屏幕四角' : '将整张铭牌放入框内');
       $('readRepairFault').hidden = !faultMode;
       showCameraClock();
       $('openCamera').hidden = true; $('cameraBar').hidden = false; $('takePhoto').hidden = faultMode; $('closeCamera').hidden = false;
@@ -2049,6 +2049,7 @@
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'tag-chip' + (selected ? ' selected' : '');
+      btn.setAttribute('aria-pressed', String(selected));
       btn.textContent = label;
       btn.addEventListener('click', () => toggleCameraTag(label));
       list.append(btn);
@@ -2056,7 +2057,7 @@
     const newBtn = document.createElement('button');
     newBtn.type = 'button';
     newBtn.className = 'tag-chip tag-new-btn';
-    newBtn.textContent = '＋ 新标签';
+    newBtn.textContent = fieldText('＋ 新标签');
     newBtn.addEventListener('click', () => {
       const inputRow = $('cameraTagInputRow'); if (!inputRow) return;
       inputRow.hidden = !inputRow.hidden;
@@ -2145,8 +2146,18 @@
     active.forEach(tag => {
       const row = document.createElement('div'); row.className = 'tag-manage-row';
       const label = document.createElement('span'); label.textContent = tag.label;
-      const edit = document.createElement('button'); edit.type = 'button'; edit.className = 'tag-edit'; edit.textContent = '✎'; edit.title = '改名';
-      const rm = document.createElement('button'); rm.type = 'button'; rm.className = 'tag-delete'; rm.textContent = '×'; rm.title = '删除标签';
+      const tagAction = (className, name, icon) => {
+        const button = document.createElement('button');
+        button.type = 'button'; button.className = className;
+        button.title = fieldText(name); button.setAttribute('aria-label', fieldText(name));
+        const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        svg.setAttribute('aria-hidden', 'true'); svg.setAttribute('viewBox', '0 0 24 24');
+        const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+        use.setAttribute('href', '#' + icon); svg.append(use); button.append(svg);
+        return button;
+      };
+      const edit = tagAction('tag-edit', '编辑', 'field-edit-icon');
+      const rm = tagAction('tag-delete', '删除标签', 'field-delete-icon');
       let input = null, committing = false;
       const exit = () => { if (input) { input.replaceWith(label); input = null; } };
       const commit = async () => {
@@ -2167,7 +2178,7 @@
       };
       edit.addEventListener('click', enterEdit);
       rm.addEventListener('click', async () => {
-        if (!window.confirm('删除标签「' + tag.label + '」？历史照片上已打的标签不会改动。')) return;
+        if (!window.confirm(fieldText('删除标签「') + tag.label + fieldText('」？历史照片上已打的标签不会改动。'))) return;
         await closeAccountTag(tag.id); renderManageTags();
       });
       row.append(label, edit, rm); act.append(row);
@@ -2243,7 +2254,7 @@
         $('recognizedModel').textContent = pending.equipment_model;
         applyRecognizedDevice(pending.equipment_number, pending.equipment_model);
         showPendingNameplate(raw, {saveDraft:false});
-        $('nameplateStatus').textContent = '识别完成，请确认。';
+        $('nameplateStatus').textContent = fieldText('识别完成，请确认。');
         $('nameplatePending').hidden = false;
         $('nameplatePendingConfirm').hidden = false;
         hideRecognizeProgress();
@@ -2334,11 +2345,11 @@
     ];
     const root = $('groupConfirmFields');
     root.replaceChildren();
-    $('confirmGroupSave').textContent = closingRepair ? '确认结案并上传' : '确认并保存';
+    $('confirmGroupSave').textContent = fieldText(closingRepair ? '确认结案并上传' : '确认并保存');
     if (closingRepair) {
       const summary = document.createElement('div');
-      summary.append(textNode('p', '故障现象及处理：' + $('repairWork').value),
-        textNode('p', '复测结果或待处理事项：' + $('repairResult').value));
+      summary.append(rawNode('p', fieldText('故障现象及处理：') + $('repairWork').value),
+        rawNode('p', fieldText('复测结果或待处理事项：') + $('repairResult').value));
       for (const [phase, label] of [['', '设备信息照片'], ['before', '初始状态'], ['after', '处置结果']]) {
         const section = document.createElement('section');
         section.append(textNode('strong', label));
@@ -2363,7 +2374,7 @@
       const row = document.createElement('label');
       row.className = 'group-field';
       const title = document.createElement('span');
-      title.textContent = label;
+      title.textContent = fieldText(label);
       const input = document.createElement(key === 'fault' ? 'textarea' : 'input');
       input.value = fields[key] || '';
       input.addEventListener('input', () => {
@@ -2382,13 +2393,13 @@
         row.append(thumb);
         const again = document.createElement('button');
         again.type = 'button';
-        again.textContent = '用这张再识别';
+        again.textContent = fieldText('用这张再识别');
         again.addEventListener('click', () => runRoleRecognition({...source, photo_role: role}));
         const launch = document.createElement('span');
         launch.className = 'album-launch';
         const fresh = document.createElement('button');
         fresh.type = 'button';
-        fresh.textContent = '换一张';
+        fresh.textContent = fieldText('换一张');
         const file = document.createElement('input');
         file.type = 'file';
         file.className = 'ios-file-input';
@@ -2415,7 +2426,7 @@
     const timeRow = document.createElement('label');
     timeRow.className = 'group-time';
     const timeTitle = document.createElement('span');
-    timeTitle.textContent = '水印时间';
+    timeTitle.textContent = fieldText('水印时间');
     const timeInput = document.createElement('input');
     timeInput.id = 'groupWatermarkTime';
     timeInput.type = 'datetime-local';
@@ -2427,7 +2438,7 @@
     timeInput.dataset.baseline = timeInput.value;
     const timeHint = document.createElement('small');
     timeHint.className = 'muted';
-    timeHint.textContent = '默认是这组最早的拍摄或 EXIF 时间。改动后整组按同样的分钟差平移，并需要验证密码。';
+    timeHint.textContent = fieldText('默认是这组最早的拍摄或 EXIF 时间。改动后整组按同样的分钟差平移，并需要验证密码。');
     timeRow.append(timeTitle, timeInput, timeHint);
     root.append(timeRow);
     return new Promise(resolve => { groupConfirmResolve = resolve; $('groupConfirmDialog').showModal(); });
@@ -2754,7 +2765,7 @@
     $('deleteDraft').hidden = uploaded;
     const stepPicker = $('fieldDraftStep');
     const steps = activeRepair?.id === photo.equipment_session ? activeRepair?.service_steps || [] : [];
-    stepPicker.replaceChildren(new Option('只归本台设备', ''), ...steps.map((step, index) => new Option('步骤 ' + (index + 1) + ' · ' + step.text, step.id)));
+    stepPicker.replaceChildren(new Option(fieldText('只归本台设备'), ''), ...steps.map((step, index) => new Option(fieldText('步骤') + ' ' + (index + 1) + ' · ' + step.text, step.id)));
     stepPicker.value = activeRepair?.service_step_photos?.[photo.client_id] || '';
     $('fieldDraftStepLabel').hidden = !steps.length;
     draftSelection=photo; if (previewURL) URL.revokeObjectURL(previewURL); previewURL=URL.createObjectURL(photo.blob);
@@ -2999,7 +3010,7 @@
         else ledgerSelection.delete(Number(photo.id));
         updateLedgerSelection();
       });
-      card.append(thumbnail, checkbox, textNode('span', description, 'ledger-gallery-caption'));
+      card.append(thumbnail, checkbox, rawNode('span', description, 'ledger-gallery-caption'));
       return card;
     });
     $('ledgerGalleryGrid').replaceChildren(...cards);
@@ -3081,19 +3092,19 @@
         const address=document.createElement(photo.location_verified ? 'a' : 'span');
         if (photo.location_verified) { address.href=map.href; address.target='_blank'; address.rel='noopener'; }
         address.textContent=fieldText('现场地址：')+(photo.site_address||photo.site_name);
-        const deviceDetail = ['铭牌号：'+(photo.equipment_number || '无'), photo.equipment_model ? '型号：'+photo.equipment_model : '', photo.position_number ? '位置号：'+photo.position_number : '', photo.container_number ? '集装箱号：'+photo.container_number : '', ''].filter(Boolean).join(' · ');
-        const watermarkDetail = photo.watermark_source === 'original' ? '水印：保留原图水印' : '水印：系统生成 · '+window.formatPhotoTime(photo.watermark_at||photo.captured_at,photo.timezone_name);
-        detail.append(textNode('strong',photo.order_number+' · '+photo.site_name),textNode('p','照片类型：'+photoTypeLabel(photo.photo_type)),textNode('p',deviceDetail),...(photo.tags ? [rawNode('p', fieldText('标签：') + photo.tags)] : []),textNode('p','拍摄：'+window.formatPhotoTime(photo.captured_at,photo.timezone_name)+' · '+watermarkDetail),textNode('p','施工员：'+(photo.technician_name||photo.employee_name)+' · 实际拍摄：'+photo.employee_name+' · 接收：'+receiveTime),...(photo.note ? [rawNode('p', photo.note)] : []),address,textNode('br',''),map,textNode('p',photo.source === 'camera' ? '现场相机':'系统相机 / 选图'));
+        const deviceDetail = [fieldText('铭牌号：')+(photo.equipment_number || fieldText('无')), photo.equipment_model ? fieldText('型号：')+photo.equipment_model : '', photo.position_number ? fieldText('位置号：')+photo.position_number : '', photo.container_number ? fieldText('集装箱号：')+photo.container_number : '', ''].filter(Boolean).join(' · ');
+        const watermarkDetail = photo.watermark_source === 'original' ? fieldText('水印：保留原图水印') : fieldText('水印：系统生成')+' · '+window.formatPhotoTime(photo.watermark_at||photo.captured_at,photo.timezone_name);
+        detail.append(rawNode('strong',photo.order_number+' · '+photo.site_name),textNode('p','照片类型：'+photoTypeLabel(photo.photo_type)),rawNode('p',deviceDetail),...(photo.tags ? [rawNode('p', fieldText('标签：') + photo.tags)] : []),textNode('p','拍摄：'+window.formatPhotoTime(photo.captured_at,photo.timezone_name)+' · '+watermarkDetail),rawNode('p',fieldText('施工员：')+(photo.technician_name||photo.employee_name)+' · '+fieldText('实际拍摄：')+photo.employee_name+' · '+fieldText('接收：')+receiveTime),...(photo.note ? [rawNode('p', photo.note)] : []),address,textNode('br',''),map,textNode('p',photo.source === 'camera' ? '现场相机':'系统相机 / 选图'));
         card.append(link,detail); $('ledgerList').append(card);
         const row = document.createElement('tr');
         const imageCell = document.createElement('td'), tableLink = link.cloneNode(false), tableImage = image.cloneNode(false);
         tableLink.append(tableImage); tableLink.addEventListener('click',event=>{event.preventDefault();openLedgerPhoto(photoIndex);}); imageCell.append(tableLink); row.append(imageCell);
-        const values = [photoTypeLabel(photo.photo_type), photo.order_number, photo.customer_name||'—', photo.site_name, photo.equipment_number||'—',photo.position_number||'—',photo.container_number||'—',
+        const values = [fieldText(photoTypeLabel(photo.photo_type)), photo.order_number, photo.customer_name||'—', photo.site_name, photo.equipment_number||'—',photo.position_number||'—',photo.container_number||'—',
           photo.technician_name||photo.employee_name,photo.employee_name,
           captureTime,receiveTime, watermarkDetail,
-          (photo.site_address||photo.site_name)+(photo.location_verified ? `\n${Number(photo.latitude).toFixed(5)}, ${Number(photo.longitude).toFixed(5)}` : '\n未检查坐标'),
-          photo.tags || '', photo.note || '', photo.source === 'camera' ? '现场相机':'系统相机 / 选图'];
-        values.forEach((value,index) => { const cell=document.createElement('td'); cell.textContent=(index===13 || index===14) ? value : fieldText(value);
+          (photo.site_address||photo.site_name)+(photo.location_verified ? `\n${Number(photo.latitude).toFixed(5)}, ${Number(photo.longitude).toFixed(5)}` : '\n'+fieldText('未检查坐标')),
+          photo.tags || '', photo.note || '', fieldText(photo.source === 'camera' ? '现场相机':'系统相机 / 选图')];
+        values.forEach((value,index) => { const cell=document.createElement('td'); cell.textContent=value;
           if(index===10 && photo.location_verified){const locationLink=document.createElement('a');locationLink.href=`https://www.google.com/maps?q=${photo.latitude},${photo.longitude}`;locationLink.target='_blank';locationLink.rel='noopener';locationLink.textContent=cell.textContent;cell.replaceChildren(locationLink);} row.append(cell); });
         tbody.append(row);
       });
@@ -3119,16 +3130,16 @@
     $('ledgerPhotoCounter').textContent = `${ledgerPhotoIndex + 1} / ${ledgerPhotos.length}`;
     const detailParts = [
       photo.equipment_model ? fieldText('型号：') + photo.equipment_model : '',
-      photo.equipment_number ? '铭牌号：'+photo.equipment_number : '',
-      photo.position_number ? '位置号：'+photo.position_number : '',
-      photo.container_number ? '集装箱号：'+photo.container_number : '',
+      photo.equipment_number ? fieldText('铭牌号：')+photo.equipment_number : '',
+      photo.position_number ? fieldText('位置号：')+photo.position_number : '',
+      photo.container_number ? fieldText('集装箱号：')+photo.container_number : '',
       photo.tags ? fieldText('标签：') + photo.tags : '',
       fieldText('拍摄：') + window.formatPhotoTime(photo.captured_at,photo.timezone_name),
       (photo.technician_name||photo.employee_name) ? fieldText('施工员：') + (photo.technician_name||photo.employee_name) : '',
       photo.note||''
     ].filter(Boolean);
     // 编号类字段沿用原整段翻译；标签、备注为人工输入，原文直出。
-    $('ledgerPhotoDetail').textContent = detailParts.map((part, i) => (i===1 || i===2 || i===3) ? fieldText(part) : part).join(' · ');
+    $('ledgerPhotoDetail').textContent = detailParts.join(' · ');
     const typeSelect = $('ledgerPhotoTypeSelect');
     typeSelect.replaceChildren();
     const currentType = photo.photo_type;
@@ -3202,8 +3213,8 @@
       const description = document.createElement('textarea');
       description.rows = 2;
       description.maxLength = 500;
-      description.setAttribute('aria-label', '步骤 ' + (index + 1));
-      description.placeholder = '步骤 ' + (index + 1);
+      description.setAttribute('aria-label', fieldText('步骤') + ' ' + (index + 1));
+      description.placeholder = fieldText('步骤 ' + (index + 1));
       description.value = step.text;
       description.addEventListener('input', () => { step.text = description.value; saveRepairDraft(); });
       const actions = document.createElement('div');
@@ -3227,7 +3238,7 @@
         saveRepairDraft();
       }, index === 0);
       action('删除步骤', () => {
-        if (!window.confirm('删除此步骤？照片会保留在本台设备。')) return;
+        if (!window.confirm(fieldText('删除此步骤？照片会保留在本台设备。'))) return;
         steps.splice(index, 1);
         renderServiceSteps();
         saveRepairDraft();
@@ -3266,7 +3277,7 @@
   }
   function showActionGuide(id, message, {error = false, focus = null} = {}) {
     const box = $(id);
-    box.textContent = message;
+    box.textContent = fieldText(message);
     box.hidden = !message;
     box.classList.toggle('field-action-error', error);
     if (focus && message) {
@@ -3331,12 +3342,12 @@
     $('fieldRepairDetails').hidden = !activeRepair || mode !== 'repair';
     if (!batch?.type && mode) setKindChoiceActive('equipment');
     syncReportDate();
-    $('completeRepair').textContent = mode === 'batch' ? '标记为完成' : '结案';
+    $('completeRepair').textContent = fieldText(mode === 'batch' ? '标记为完成' : '结案');
   }
   async function loadChillerReports(showLinks = true, silent = false, auto = false, latest = false) {
     const order = chosenOrder();
     if (!order) {
-      if (showLinks && !silent) $('fieldReportDownloads').textContent = '请先选择工单，再查看维修报告。';
+      if (showLinks && !silent) $('fieldReportDownloads').textContent = fieldText('请先选择工单，再查看维修报告。');
       return;
     }
     const date = syncReportDate();
@@ -3357,7 +3368,7 @@
     setReportProgressMode(mode);
     if (mode === 'batch') {
       const total = plannedSiteUnits(order.site_size);
-      $('fieldBatchCount').textContent = total ? data.batch_count + ' / ' + total + ' 台' : data.batch_count + ' 台';
+      $('fieldBatchCount').textContent = fieldText(total ? data.batch_count + ' / ' + total + ' 台' : data.batch_count + ' 台');
       $('fieldBatchBar').hidden = !total;
       if (total) {
         $('fieldBatchBar').max = total;
@@ -3386,8 +3397,8 @@
       if (row.delete_token) {
         const del = document.createElement('button');
         del.type = 'button';
-        del.className = 'erp-btn danger field-report-delete';
-        del.textContent = '删除';
+        del.className = 'field-touch-action danger field-report-delete';
+        del.textContent = fieldText('删除');
         del.addEventListener('click', () => confirmDeleteRepairRecord(row.delete_token, row.label, date));
         item.append(del);
       }
@@ -3407,7 +3418,7 @@
       });
       const button = document.createElement('button');
       button.type = 'button';
-      button.className = 'erp-btn field-report-export';
+      button.className = 'field-touch-action field-report-export';
       button.textContent = fieldText('生成并下载合并维修日报 Excel') + ' · ' + data.rows.length;
       button.addEventListener('click', async () => {
         if (button.disabled) return;
@@ -3443,7 +3454,7 @@
             if (state.status === 'failed') throw new Error(state.error || '维修日报生成失败。');
             if (state.status === 'completed') {
               const link = document.createElement('a');
-              link.className = 'erp-btn field-report-export';
+              link.className = 'field-touch-action field-report-export';
               link.href = task.download_url;
               link.textContent = fieldText('维修日报已生成，点击下载 Excel');
               button.replaceWith(link);
@@ -3460,7 +3471,7 @@
       });
       controls.append(language, button);
       list.append(controls);
-    } else list.textContent = '所选日期暂无可导出的维修报告。';
+    } else list.textContent = fieldText('所选日期暂无可导出的维修报告。');
   }
   let pendingDeleteRepair = null;
   function confirmDeleteRepairRecord(token, label, date) {
@@ -3546,7 +3557,7 @@
   function collapseReportFiles() {
     $('fieldReportDownloads').hidden = true;
     $('fieldReportList').setAttribute('aria-expanded', 'false');
-    $('fieldReportList').textContent = '展开文件';
+    $('fieldReportList').textContent = fieldText('展开文件');
   }
   function changeReportDate() {
     if (!$('fieldReportDate').value) return;
@@ -3563,11 +3574,11 @@
     if (!list.hidden) { collapseReportFiles(); return; }
     list.hidden = false;
     button.setAttribute('aria-expanded', 'true');
-    button.textContent = '收起文件';
+    button.textContent = fieldText('收起文件');
     const orderId = chosenOrder()?.id;
     const date = syncReportDate();
     button.disabled = true;
-    list.textContent = '正在查询维修报告…';
+    list.textContent = fieldText('正在查询维修报告…');
     try {
       await loadChillerReports();
     } catch (error) {
@@ -3672,7 +3683,7 @@
     // 「初始状态」故障录入整块（含 T 识别手操器）已下线，不再显示。
     const repairControls = $('repairControls'); if (repairControls) repairControls.hidden = true;
     $('repairOutcomeFields').hidden = phase !== 'after';
-    $('repairStage').textContent = phase === 'after' ? '当前拍摄：处置结果' : '当前拍摄：初始状态';
+    $('repairStage').textContent = fieldText(phase === 'after' ? '当前拍摄：处置结果' : '当前拍摄：初始状态');
   }
   function setRepairPhase(phase) {
     if (!activeRepair || taking || processingFiles || syncing || ocrBusy) return false;
@@ -3701,7 +3712,7 @@
     const order = chosenOrder();
     const selected = activeRepair?.id || '';
     pendingRepairRows = [];
-    $('pendingRepairs').replaceChildren(new Option('选择维修记录',''));
+    $('pendingRepairs').replaceChildren(new Option(fieldText('选择维修记录'),''));
     if (!order || !profile) return;
     const prefix = 'field-repair:' + profile.user.id + ':' + order.id + ':';
     const localRows = Object.keys(localStorage).filter(key => key.startsWith(prefix))
@@ -4083,7 +4094,7 @@
   $('deleteLedgerPhoto').addEventListener('click', async () => {
     const photo = ledgerPhotos[ledgerPhotoIndex];
     if (!photo || !photo.can_delete || !photo.delete_token) return;
-    if (!window.confirm('确定删除这张照片吗？删除后不可恢复。')) return;
+    if (!window.confirm(fieldText('确定删除这张照片吗？删除后不可恢复。'))) return;
     const button = $('deleteLedgerPhoto'); button.disabled = true;
     try {
       const payload = {};
@@ -4405,7 +4416,7 @@
     try {
       await downloadLedgerSelection(ledgerQuery, photos);
     } catch (error) {
-      $('ledgerGalleryStatus').textContent = error.message;
+      $('ledgerGalleryStatus').textContent = fieldText(error.message);
       $('ledgerGalleryStatus').hidden = false;
     }
   });

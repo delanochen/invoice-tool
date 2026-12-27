@@ -107,7 +107,7 @@ function openImageAttachmentPreview(link, event, position) {
   if (imageAttachmentPreviewDialog.open && imageAttachmentPreviewImage.src === link.href) return;
   if (!imagePreviewReturn) imagePreviewReturn=position || captureImagePreviewPosition(link);
   lockImagePreviewPage(imagePreviewReturn);
-  imageAttachmentPreviewTitle.textContent = link.dataset.previewName || link.textContent.trim() || "附件预览";
+  imageAttachmentPreviewTitle.textContent = link.dataset.previewName || link.textContent.trim() || (window.fieldTranslate ? window.fieldTranslate("附件预览") : "附件预览");
   imageAttachmentPreviewImage.src = link.href;
   // Clear any stale inline display set by legacy openers; visibility is
   // controlled by the [open] attribute from here on.
@@ -225,7 +225,7 @@ function openDocumentAttachmentPreview(link, event) {
   event.preventDefault();
   event.stopPropagation();
   documentPreviewReturn = link;
-  documentAttachmentPreviewTitle.textContent = link.dataset.previewName || link.textContent.trim() || "附件预览";
+  documentAttachmentPreviewTitle.textContent = link.dataset.previewName || link.textContent.trim() || (window.fieldTranslate ? window.fieldTranslate("附件预览") : "附件预览");
   documentAttachmentPreviewFrame.src = link.href;
   documentAttachmentPreviewDownload.href = link.dataset.downloadUrl || link.href;
   if (!documentAttachmentPreviewDialog.open) documentAttachmentPreviewDialog.showModal();
