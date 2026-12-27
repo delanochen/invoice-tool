@@ -396,6 +396,11 @@ def add_photos(package, sheet, drawing, relationships, placements, progress_call
         available_height = 150 * 12700 - 2 * padding
         picture = deepcopy(picture_template)
         transform = picture.find(f"./{q(XDR, 'spPr')}/{q(DRAW, 'xfrm')}")
+        if transform is None:
+            transform = etree.Element(q(DRAW, "xfrm"))
+            picture.find(q(XDR, "spPr")).insert(0, transform)
+            etree.SubElement(transform, q(DRAW, "off"), x="0", y="0")
+            etree.SubElement(transform, q(DRAW, "ext"), cx="1", cy="1")
         size = transform.find(q(DRAW, "ext"))
         with Image.open(photo["path"]) as source:
             image = ImageOps.exif_transpose(source).convert("RGB")
@@ -535,7 +540,12 @@ def build_combined_chiller_workbook(reports, order, *, template_path, manufactur
             "B11": "\n\n".join(all_steps), "B12": "\n".join(results), "F16": warranty_summary,
         }
         cells = {cell.get("r"): cell for cell in sheet.iter(q(MAIN, "c"))}
-        if "A19" not in cells:
+        from invoice_tool.service_reports.manufacturer_templates import CATL_FIELDS
+        catl_layout = any(merge.get("ref") == "A29:H30" for merge in sheet.iter(q(MAIN, "mergeCell")))
+        photo_ref = "A29" if catl_layout else "A19"
+        if catl_layout:
+            values = {CATL_FIELDS.get(ref, ref): value for ref, value in values.items()}
+        if photo_ref not in cells:
             row19 = sheet.find(f".//{q(MAIN, 'row')}[@r='19']")
             if row19 is None:
                 data = sheet.find(q(MAIN, "sheetData"))
@@ -549,11 +559,19 @@ def build_combined_chiller_workbook(reports, order, *, template_path, manufactur
             row19.insert(0, cells["A19"])
         for ref, value in values.items():
             set_cell(cells[ref], value)
-        for address in ("A25", "D25", "G25"):
-            set_cell(cells[address], None)
-        fill_parts(sheet, workbook, parts)
+        if catl_layout:
+            if parts:
+                # The CATL format has a merged parts area for each column.
+                for index, ref in enumerate(("A33", "D33", "G33")):
+                    value = "\n".join(str(part[index] or "") for part in parts)
+                    values[ref] = value
+                    set_cell(cells[ref], value)
+        else:
+            for address in ("A25", "D25", "G25"):
+                set_cell(cells[address], None)
+            fill_parts(sheet, workbook, parts)
         fit_report_cells(sheet, styles, values)
-        placements = arrange_photo_box(sheet, cells["A19"], photo_groups)
+        placements = arrange_photo_box(sheet, cells[photo_ref], photo_groups)
         if sum(len(group["photos"]) for group in photo_groups) > 8:
             placements, _ = add_photo_section(sheet, workbook, photo_groups)
         add_photos(package, sheet, drawing, relationships, placements, progress_callback)
@@ -561,7 +579,7 @@ def build_combined_chiller_workbook(reports, order, *, template_path, manufactur
         replacements = dict(zip((SHEET, WORKBOOK, DRAWING, DRAWING_RELS), (sheet, workbook, drawing, relationships)))
         replacements[STYLES] = styles
         shared_path = "xl/sharedStrings.xml"
-        shared = etree.fromstring(template.read(shared_path))
+        shared = etree.fromstring(template.read(shared_path)) if shared_path in template.namelist() else []
         used = {int(cell.findtext(q(MAIN, "v"))) for cell in sheet.iter(q(MAIN, "c")) if cell.get("t") == "s"}
         for index, entry in enumerate(shared):
             if index not in used:
