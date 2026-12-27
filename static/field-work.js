@@ -1127,6 +1127,8 @@
     ['#profile/settings', 'profileSettings'],
     ['#profile/photo-tags', 'profilePhotoTags'],
     ['#profile/management', 'profileManagement'],
+    ['#profile/hours', 'profileHours'],
+    ['#profile/calendar', 'profileCalendar'],
   ]);
 
   function updateProfileAddress(hash, push = false) {
@@ -1142,21 +1144,30 @@
     const name = profilePages.get(window.location.hash);
     if (!name || !identityReady) return;
     panel(name);
-    const heading = document.querySelector('[data-panel="' + name + '"] :is(h1,h2)');
+    const activePanel = document.body.dataset.panel;
+    const heading = document.querySelector('[data-panel="' + activePanel + '"] :is(h1,h2)');
     heading?.setAttribute('tabindex', '-1');
     heading?.focus({ preventScroll: true });
     window.scrollTo(0, 0);
   }
 
   function panel(name) {
+    const managementShortcut = ['profileHours', 'profileCalendar'].includes(name);
+    const shortcut = managementShortcut
+      ? document.querySelector('[data-profile-page="' + name + '"][data-workspace-route]')
+      : null;
+    if (managementShortcut && !shortcut) name = 'profile';
+    const activePanel = shortcut ? 'profileManagement' : name;
     if (name === 'profile') updateProfileAddress('#profile');
     else if (!name.startsWith('profile') && profilePages.has(window.location.hash)) updateProfileAddress('');
-    document.body.dataset.panel = name;
-    document.querySelectorAll('[data-panel]').forEach(el => { el.hidden = el.dataset.panel !== name; });
+    document.body.dataset.panel = activePanel;
+    document.querySelectorAll('[data-panel]').forEach(el => { el.hidden = el.dataset.panel !== activePanel; });
     document.querySelectorAll('[data-tab]').forEach(el => el.setAttribute('aria-current', el.dataset.tab === (name.startsWith('profile') ? 'profile' : name) ? 'page':'false'));
-    if (name === 'profileManagement') {
+    if (activePanel === 'profileManagement') {
       const frame = $('fieldManagementFrame');
-      if (!frame.hasAttribute('src')) frame.src = frame.dataset.src;
+      const url = new URL(frame.dataset.src, window.location.origin);
+      if (shortcut) url.hash = encodeURIComponent(shortcut.dataset.workspaceRoute);
+      if (frame.src !== url.href) frame.src = url.href;
     }
     if (name !== 'camera') stopCamera();
     if (name === 'orders') renderOrders();
@@ -4428,7 +4439,8 @@
     });
   });
   function returnFromFieldManagement() {
-    updateProfileAddress('#profile/settings');
+    const fromSettings = window.location.hash === '#profile/management';
+    updateProfileAddress(fromSettings ? '#profile/settings' : '#profile');
     showProfilePageFromAddress();
   }
   $('returnFromFieldManagement').addEventListener('click', returnFromFieldManagement);
