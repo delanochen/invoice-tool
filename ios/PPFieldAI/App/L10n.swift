@@ -39,14 +39,8 @@ enum L10n {
     }
 
     static var resolvedCode: String {
-        switch preference {
-        case .zhHans: return "zh-Hans"
-        case .en: return "en"
-        case .es: return "es"
-        case .auto:
-            if let mapped = mapLanguage(storedWebLanguage) { return mapped }
-            return systemCode
-        }
+        if let mapped = mapLanguage(storedWebLanguage) { return mapped }
+        return systemCode
     }
 
     static var systemCode: String {

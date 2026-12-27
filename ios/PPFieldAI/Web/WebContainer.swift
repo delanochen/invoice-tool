@@ -15,6 +15,7 @@ struct WebContainer: UIViewRepresentable {
         configuration.defaultWebpagePreferences.allowsContentJavaScript = true
         configuration.allowsInlineMediaPlayback = true
         configuration.userContentController.add(context.coordinator, name: "ppNative")
+        configuration.userContentController.add(context.coordinator, name: "ppLanguage")
         configuration.userContentController.addScriptMessageHandler(context.coordinator, contentWorld: .page, name: "ppNativeReply")
         configuration.userContentController.addUserScript(WKUserScript(source: "window.PPNativeHost = true;", injectionTime: .atDocumentStart, forMainFrameOnly: false))
         configuration.userContentController.addUserScript(WKUserScript(source: Self.nativeLanguageBootstrap, injectionTime: .atDocumentStart, forMainFrameOnly: true))
@@ -23,6 +24,7 @@ struct WebContainer: UIViewRepresentable {
             configuration.userContentController.addUserScript(WKUserScript(source: translator, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
         }
         configuration.userContentController.addUserScript(WKUserScript(source: Self.nativeLogoScript, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
+        configuration.userContentController.addUserScript(WKUserScript(source: Self.languageBridgeScript, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
         let webView = WKWebView(frame: .zero, configuration: configuration)
         webView.navigationDelegate = context.coordinator
         webView.uiDelegate = context.coordinator
@@ -39,12 +41,7 @@ struct WebContainer: UIViewRepresentable {
     func updateUIView(_ uiView: WKWebView, context: Context) {
         context.coordinator.path = path
         context.coordinator.tabIndex = tabIndex
-        if context.coordinator.languageRevision != model.languageRevision {
-            context.coordinator.languageRevision = model.languageRevision
-            Task { await model.load(path: path, in: uiView) }
-            context.coordinator.currentPath = path
-            return
-        }
+        context.coordinator.languageRevision = model.languageRevision
         guard model.selectedTab == tabIndex else { return }
         model.webView = uiView
         if context.coordinator.currentPath != path {
@@ -72,7 +69,7 @@ struct WebContainer: UIViewRepresentable {
     """
 
     static var nativeLanguageBootstrap: String {
-        "window.PPFieldLanguage = '\(L10n.pwaCode)';"
+        "window.PPNativeHost = true;"
     }
 
     static var bundledTranslatorScript: String? {
@@ -108,12 +105,54 @@ struct WebContainer: UIViewRepresentable {
         """
     }
 
-    static var applyLanguageScript: String {
-        """
-        window.PPFieldLanguage = '\(L10n.pwaCode)';
-        if (window.ppApplyFieldLanguage) window.ppApplyFieldLanguage('\(L10n.pwaCode)');
-        """
-    }
+    static let languageBridgeScript = """
+    (function () {
+      function languageSelect() {
+        return document.querySelector('form[action="/language"] select[name="language"]')
+          || document.querySelector('select[name="language"]');
+      }
+      function ensureSpanishOption() {
+        var select = languageSelect();
+        if (!select) return;
+        var hasSpanish = Array.prototype.some.call(select.options, function (option) { return option.value === 'es'; });
+        if (!hasSpanish) {
+          var option = document.createElement('option');
+          option.value = 'es';
+          option.textContent = '🇪🇸 Español';
+          select.appendChild(option);
+        }
+      }
+      function currentLanguage() {
+        var select = languageSelect();
+        if (select && select.value) return select.value;
+        return document.documentElement.lang || '';
+      }
+      function notifyNative() {
+        var language = currentLanguage();
+        if (!language) return;
+        try { window.webkit.messageHandlers.ppLanguage.postMessage(language); } catch (error) {}
+      }
+      function applyFromSelector() {
+        ensureSpanishOption();
+        var language = currentLanguage();
+        if (language) {
+          window.PPFieldLanguage = language;
+          if (window.ppApplyFieldLanguage) window.ppApplyFieldLanguage(language);
+        }
+        notifyNative();
+      }
+      var select = languageSelect();
+      if (select && !select.dataset.ppLanguageBound) {
+        select.dataset.ppLanguageBound = '1';
+        select.addEventListener('change', function () {
+          window.PPFieldLanguage = select.value;
+          if (window.ppApplyFieldLanguage) window.ppApplyFieldLanguage(select.value);
+          notifyNative();
+        }, true);
+      }
+      applyFromSelector();
+    })();
+    """
 
     final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler, WKScriptMessageHandlerWithReply {
         let model: AppModel
@@ -129,7 +168,12 @@ struct WebContainer: UIViewRepresentable {
             self.path = path
         }
 
-        func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {}
+        func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+            guard message.name == "ppLanguage", let language = message.body as? String else { return }
+            Task { @MainActor in
+                model.applyWebLanguage(language)
+            }
+        }
 
         func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage, replyHandler: @escaping (Any?, String?) -> Void) {
             Task { @MainActor in
@@ -148,8 +192,13 @@ struct WebContainer: UIViewRepresentable {
                 webView.evaluateJavaScript(translator, completionHandler: nil)
             }
             webView.evaluateJavaScript(WebContainer.nativeLogoScript, completionHandler: nil)
-            webView.evaluateJavaScript(WebContainer.applyLanguageScript, completionHandler: nil)
-            webView.evaluateJavaScript("document.documentElement.lang || ''") { [weak self] result, _ in
+            webView.evaluateJavaScript(WebContainer.languageBridgeScript, completionHandler: nil)
+            webView.evaluateJavaScript("""
+            (function () {
+              var select = document.querySelector('form[action="/language"] select[name="language"]') || document.querySelector('select[name="language"]');
+              return (select && select.value) || document.documentElement.lang || '';
+            })();
+            """) { [weak self] result, _ in
                 guard let language = result as? String else { return }
                 Task { @MainActor in
                     self?.model.applyWebLanguage(language)

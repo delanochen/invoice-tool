@@ -33,9 +33,6 @@ struct LoginView: View {
                 if let message = model.errorMessage {
                     Text(message).foregroundStyle(.red)
                 }
-                Section(model.localized("settings.language.title")) {
-                    LanguagePicker(model: model)
-                }
                 Section {
                     Button(model.localized("login.submit")) {
                         Task { await submit() }
@@ -74,7 +71,6 @@ struct UnlockView: View {
                 model.requirePasswordLogin()
             }
             .buttonStyle(PPSecondaryButtonStyle())
-            LanguagePicker(model: model, compact: true)
         }
         .padding(24)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
