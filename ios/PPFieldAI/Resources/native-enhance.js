@@ -108,10 +108,197 @@
       return '#pt-other';
     }
 
+    function copy() {
+      var lang = languageCode(window.PPFieldLanguage || detectLanguage()) || 'zh-CN';
+      var table = {
+        'zh-CN': { back: '返回', expenses: '我的报销', pay: '我的工资', info: '我的信息', emptyExpenses: '暂无报销记录', emptyPay: '暂无工资记录', emptyInfo: '暂无个人信息', closed: '暂未开放', ownOnly: '仅限本人查看', loading: '正在加载', failed: '无法打开本人页面', name: '姓名', email: '邮箱', phone: '手机号', address: '地址', certificates: '证书附件' },
+        en: { back: 'Back', expenses: 'My Expenses', pay: 'My Pay', info: 'My Profile', emptyExpenses: 'No expenses yet', emptyPay: 'No pay records yet', emptyInfo: 'No profile details yet', closed: 'Not available yet', ownOnly: 'Only your own records', loading: 'Loading', failed: 'Could not open your page', name: 'Name', email: 'Email', phone: 'Phone', address: 'Address', certificates: 'Certificates' },
+        es: { back: 'Volver', expenses: 'Mis gastos', pay: 'Mi nómina', info: 'Mi perfil', emptyExpenses: 'Aún no hay gastos', emptyPay: 'Aún no hay nómina', emptyInfo: 'Aún no hay datos personales', closed: 'Aún no disponible', ownOnly: 'Solo sus propios registros', loading: 'Cargando', failed: 'No se pudo abrir su página', name: 'Nombre', email: 'Correo', phone: 'Teléfono', address: 'Dirección', certificates: 'Certificados' }
+      };
+      return table[lang] || table['zh-CN'];
+    }
+
+    function blockedPage(text, url) {
+      var haystack = String(text || '') + ' ' + String(url || '');
+      return haystack.indexOf('开票概览') >= 0
+        || haystack.indexOf('未付工资金额') >= 0
+        || haystack.indexOf('开票金额') >= 0
+        || haystack.indexOf('/workspace') >= 0
+        || haystack.indexOf('≡ 菜单') >= 0;
+    }
+
+    function expectedPath(kind, id) {
+      if (kind === 'expenses') return '/reports/expenses';
+      if (kind === 'pay') return '/reports/payroll';
+      return '/users/' + encodeURIComponent(id) + '/edit';
+    }
+
+    function landedOnOwnPage(kind, id, url) {
+      try {
+        var parsed = new URL(url, window.location.origin);
+        return parsed.pathname === expectedPath(kind, id);
+      } catch (error) {
+        return false;
+      }
+    }
+
+    function ensurePanel() {
+      var panel = document.getElementById('pp-self-service');
+      if (panel) return panel;
+      panel = document.createElement('section');
+      panel.id = 'pp-self-service';
+      panel.setAttribute('hidden', '');
+      panel.style.cssText = 'position:fixed;inset:0;z-index:80;background:#f3f7f6;overflow:auto;padding:16px;';
+      panel.innerHTML = '<button type="button" id="pp-self-back" style="min-height:44px;padding:8px 14px;border-radius:12px;border:1px solid #dce6e2;background:#fff;"></button><h1 id="pp-self-title" style="font-size:22px;margin:16px 0 8px;"></h1><p id="pp-self-note" style="color:#60736e;"></p><div id="pp-self-body"></div>';
+      panel.querySelector('#pp-self-back').addEventListener('click', function () {
+        panel.setAttribute('hidden', '');
+      });
+      document.body.appendChild(panel);
+      return panel;
+    }
+
+    function showPanel(title, note, html) {
+      var panel = ensurePanel();
+      var words = copy();
+      panel.querySelector('#pp-self-back').textContent = words.back;
+      panel.querySelector('#pp-self-title').textContent = title;
+      panel.querySelector('#pp-self-note').textContent = note || words.ownOnly;
+      panel.querySelector('#pp-self-body').innerHTML = html || '';
+      panel.removeAttribute('hidden');
+      window.scrollTo(0, 0);
+    }
+
+    function escapeHtml(value) {
+      return String(value || '').replace(/[&<>"']/g, function (ch) {
+        return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch];
+      });
+    }
+
+    function card(lines) {
+      return '<article style="background:#fff;border:1px solid #dce6e2;border-radius:12px;padding:12px;margin:8px 0;">' + lines.map(function (line) {
+        return '<div>' + escapeHtml(line) + '</div>';
+      }).join('') + '</article>';
+    }
+
+    function textOf(node) {
+      return (node && node.textContent || '').replace(/\s+/g, ' ').trim();
+    }
+
+    function tableRows(doc) {
+      return Array.prototype.slice.call(doc.querySelectorAll('table tbody tr')).filter(function (row) {
+        var text = textOf(row);
+        return text && text.indexOf('没有符合条件') < 0 && text.indexOf('没有薪酬记录') < 0;
+      });
+    }
+
+    function cellTexts(row) {
+      return Array.prototype.slice.call(row.querySelectorAll('td')).map(textOf);
+    }
+
+    function renderExpenses(doc, ownerName) {
+      var cards = [];
+      var foreign = false;
+      tableRows(doc).forEach(function (row) {
+        var cells = cellTexts(row);
+        if (!cells.length) return;
+        var beneficiary = cells[9] || '';
+        if (ownerName && beneficiary && beneficiary !== ownerName) foreign = true;
+        cards.push(card([
+          cells[0] || '',
+          cells[8] || '',
+          cells[5] || '',
+          cells[11] || '',
+          cells[12] || '',
+          cells[13] || ''
+        ].filter(Boolean)));
+      });
+      return foreign ? null : cards;
+    }
+
+    function renderPay(doc, ownerName) {
+      var rows = tableRows(doc);
+      if (rows.length > 1) return null;
+      var cards = [];
+      rows.forEach(function (row) {
+        var cells = cellTexts(row);
+        if (!cells.length) return;
+        if (ownerName && cells[0] && cells[0] !== ownerName) return;
+        var total = cells[18] || cells[cells.length - 1] || '';
+        cards.push(card([
+          cells[0] || '',
+          cells[1] && cells[1] !== '合计工资' ? cells[1] : '',
+          total ? ('合计工资: ' + total) : ''
+        ].filter(Boolean)));
+      });
+      if (ownerName && rows.length === 1 && cellTexts(rows[0])[0] && cellTexts(rows[0])[0] !== ownerName) return null;
+      return cards;
+    }
+
+    function renderInfo(doc) {
+      var words = copy();
+      var lines = [];
+      ['name', 'email', 'phone', 'address'].forEach(function (field) {
+        var input = doc.querySelector('form [name="' + field + '"]') || doc.querySelector('[name="' + field + '"]');
+        var value = input && (input.value || input.getAttribute('value') || input.textContent);
+        if (value) lines.push((words[field] || field) + ': ' + String(value).trim());
+      });
+      Array.prototype.slice.call(doc.querySelectorAll('[data-attachment-row] a, a[href*="attachment"]')).forEach(function (node) {
+        var text = textOf(node);
+        if (text && text.length < 120) lines.push(text.indexOf(words.certificates) >= 0 ? text : ((words.certificates || '') + ': ' + text));
+      });
+      return lines.length ? [card(lines)] : [];
+    }
+
+    function openSelfService(kind) {
+      var words = copy();
+      var title = words[kind] || words.info;
+      showPanel(title, words.loading, '');
+      var sessionUrl = '/api/field/session';
+      fetch(sessionUrl, { cache: 'no-store', credentials: 'same-origin' })
+        .then(function (response) { return response.ok ? response.json() : null; })
+        .then(function (session) {
+          var id = session && session.user && session.user.id;
+          var ownerName = session && session.user && session.user.name;
+          if (!id) throw new Error('no-session');
+          var route = kind === 'expenses'
+            ? '/reports/expenses?person_id=' + encodeURIComponent(id)
+            : kind === 'pay'
+              ? '/reports/payroll?worker_id=' + encodeURIComponent(id)
+              : '/users/' + encodeURIComponent(id) + '/edit';
+          return fetch(route, { cache: 'no-store', credentials: 'same-origin' }).then(function (response) {
+            return response.text().then(function (html) {
+              return { response: response, html: html, route: route, id: id, ownerName: ownerName };
+            });
+          });
+        })
+        .then(function (result) {
+          if (!result.response.ok || !landedOnOwnPage(kind, result.id, result.response.url) || blockedPage(result.html, result.response.url)) {
+            showPanel(title, words.closed + ' · ' + words.ownOnly, '');
+            return;
+          }
+          var doc = new DOMParser().parseFromString(result.html, 'text/html');
+          if (blockedPage(textOf(doc.body), result.response.url)) {
+            showPanel(title, words.closed + ' · ' + words.ownOnly, '');
+            return;
+          }
+          var cards = kind === 'expenses' ? renderExpenses(doc, result.ownerName) : kind === 'pay' ? renderPay(doc, result.ownerName) : renderInfo(doc);
+          if (!cards) {
+            showPanel(title, words.closed + ' · ' + words.ownOnly, '');
+            return;
+          }
+          var empty = kind === 'expenses' ? words.emptyExpenses : kind === 'pay' ? words.emptyPay : words.emptyInfo;
+          showPanel(title, words.ownOnly, cards.length ? cards.join('') : '<p>' + empty + '</p>');
+        })
+        .catch(function () {
+          showPanel(title, words.failed, '');
+        });
+    }
+
     function openWorkspace(route) {
       if (!route) return;
-      if (document.body) document.body.hidden = false;
-      window.location.assign('/workspace?source=field#' + encodeURIComponent(route));
+      if (route.indexOf('expenses') >= 0) openSelfService('expenses');
+      else if (route.indexOf('payroll') >= 0) openSelfService('pay');
+      else openSelfService('info');
     }
 
     function refreshLabels() {
@@ -125,33 +312,28 @@
     function ensureRows() {
       var list = findMenu();
       if (!list) return;
-      if (list.querySelector('[data-profile-page="profileExpenses"]')) {
+      if (list.querySelector('[data-self-service], [data-profile-page="profileExpenses"]')) {
         refreshLabels();
         return;
       }
       var injectedPay = list.querySelector('[data-pp-profile-entry="pay"]');
       if (injectedPay) {
-        if (userId) injectedPay.setAttribute('data-workspace-route', '/reports/payroll?worker_id=' + encodeURIComponent(userId));
         refreshLabels();
         return;
       }
       var settings = list.querySelector('[data-profile-page="profileSettings"]');
       var anchor = settings ? settings.closest('li') : null;
-      var entries = [
-        { key: 'expenses', route: '/reports/expenses' },
-        { key: 'pay', route: userId ? '/reports/payroll?worker_id=' + encodeURIComponent(userId) : '/reports/payroll' },
-        { key: 'info', route: '/users' }
-      ];
-      entries.forEach(function (entry) {
+      var entries = ['expenses', 'pay', 'info'];
+      entries.forEach(function (key) {
         var item = document.createElement('li');
         var button = document.createElement('button');
         button.type = 'button';
-        button.setAttribute('data-pp-profile-entry', entry.key);
-        button.setAttribute('data-workspace-route', entry.route);
-        button.innerHTML = '<svg aria-hidden="true"><use href="' + iconHref(entry.key) + '"/></svg><span></span><span aria-hidden="true">›</span>';
-        button.querySelector('span').textContent = labelFor(entry.key);
+        button.setAttribute('data-pp-profile-entry', key);
+        button.setAttribute('data-self-service', key);
+        button.innerHTML = '<svg aria-hidden="true"><use href="' + iconHref(key) + '"/></svg><span></span><span aria-hidden="true">›</span>';
+        button.querySelector('span').textContent = labelFor(key);
         button.addEventListener('click', function () {
-          openWorkspace(button.getAttribute('data-workspace-route'));
+          openSelfService(key);
         });
         item.appendChild(button);
         if (anchor) list.insertBefore(item, anchor);
@@ -204,6 +386,7 @@
       }
     }
 
+    window.__ppOpenSelfService = openSelfService;
     window.__ppApplyNativeEnhancements = applyAll;
     window.__ppNativeEnhanceObserver = new MutationObserver(function () {
       if (!applying) applyAll();

@@ -248,19 +248,19 @@
         </li>
         <li>
           {% if g.user %}
-          <button type="button" data-profile-page="profileExpenses" data-workspace-route="{{ url_for('expense_query') }}"><svg aria-hidden="true"><use href="#pt-other"/></svg><span>我的报销</span><span aria-hidden="true">›</span></button>
+          <button type="button" data-self-service="expenses"><svg aria-hidden="true"><use href="#pt-other"/></svg><span>我的报销</span><span aria-hidden="true">›</span></button>
           {% else %}
           <button type="button" disabled><svg aria-hidden="true"><use href="#pt-other"/></svg><span>我的报销</span><small>暂无查看权限</small></button>
           {% endif %}
         </li>
         <li>
           {% if g.user and can_view_labor_payroll_reports() %}
-          <button type="button" data-profile-page="profilePay" data-workspace-route="{{ url_for('payroll_report', worker_id=g.user['id']) }}"><svg aria-hidden="true"><use href="#tab-ledger"/></svg><span>我的工资</span><span aria-hidden="true">›</span></button>
+          <button type="button" data-self-service="pay"><svg aria-hidden="true"><use href="#tab-ledger"/></svg><span>我的工资</span><span aria-hidden="true">›</span></button>
           {% else %}
           <button type="button" disabled><svg aria-hidden="true"><use href="#tab-ledger"/></svg><span>我的工资</span><small>暂无查看权限</small></button>
           {% endif %}
         </li>
-        <li><button type="button" data-profile-page="profileInfo" data-workspace-route="{{ url_for('users') }}"><svg aria-hidden="true"><use href="#tab-profile"/></svg><span>我的信息</span><span aria-hidden="true">›</span></button></li>
+        <li><button type="button" data-self-service="info"><svg aria-hidden="true"><use href="#tab-profile"/></svg><span>我的信息</span><span aria-hidden="true">›</span></button></li>
         <li><button type="button" data-profile-page="profileSettings"><svg aria-hidden="true"><use href="#pt-equipment"/></svg><span>系统设置</span><span aria-hidden="true">›</span></button></li>
         <li><button type="button" data-profile-page="profilePhotoTags"><svg aria-hidden="true"><use href="#pt-nameplate"/></svg><span>照片标签</span><span aria-hidden="true">›</span></button></li>
       </ul>

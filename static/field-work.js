@@ -1161,7 +1161,7 @@
   }
 
   function panel(name) {
-    const managementShortcut = ['profileHours', 'profileCalendar', 'profileExpenses', 'profilePay', 'profileInfo'].includes(name);
+    const managementShortcut = ['profileHours', 'profileCalendar'].includes(name);
     const shortcut = managementShortcut
       ? document.querySelector('[data-profile-page="' + name + '"][data-workspace-route]')
       : null;
@@ -4503,6 +4503,11 @@
   $('profileOrders').addEventListener('click', () => {
     panel('orders');
     $('orderSearch').focus();
+  });
+  document.querySelectorAll('[data-self-service]').forEach(button => {
+    button.addEventListener('click', () => {
+      if (window.__ppOpenSelfService) window.__ppOpenSelfService(button.dataset.selfService);
+    });
   });
   document.querySelectorAll('[data-profile-page]').forEach(button => {
     button.addEventListener('click', () => {
