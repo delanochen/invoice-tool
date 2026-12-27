@@ -9,6 +9,13 @@ HEALTH_URL="${INVOICE_TOOL_HEALTH_URL:-http://127.0.0.1:8088/}"
 
 log() { printf '%s %s\n' "$(date -Is)" "$*"; }
 cleanup() { rmdir "$LOCK_DIR" 2>/dev/null || true; }
+# Absolute path to this script, resolved before any cd, so the post-checkout
+# restart always re-executes the freshly pulled copy.
+deploy_script_path() {
+  resolved="$(readlink -f -- "$0" 2>/dev/null)" || resolved=""
+  [ -n "$resolved" ] || resolved="$0"
+  printf '%s\n' "$resolved"
+}
 env_value() {
   key="$1"
   if [ -f "$APP_DIR/.env" ]; then
@@ -247,11 +254,55 @@ copy_offsite_backup() {
   python3 "$APP_DIR/scripts/offsite_backup_rclone.py" --backup-dir "$BACKUP_DIR" \
     || log "WARN offsite backup failed; deploy continues"
 }
+# Schema upgrade, build, health gate and rollback. Shared by the first pass and
+# by the post-checkout restart so both paths behave identically.
+deploy_and_verify() {
+  if ! upgrade_postgresql_schema; then
+    log "schema upgrade failed; restoring application checkout to $OLD_COMMIT"
+    git reset --hard "$OLD_COMMIT"
+    exit 1
+  fi
+  if build_current_version && wait_ok=0; then
+    i=0
+    while [ "$i" -lt 30 ]; do
+      if curl -fsS --max-time 5 "$HEALTH_URL" >/dev/null; then
+        if python3 "$APP_DIR/scripts/check_postgresql_runtime.py" --database "$PG_DATABASE"; then
+          wait_ok=1; break
+        fi
+      fi
+      i=$((i + 1)); sleep 2
+    done
+    [ "$wait_ok" -eq 1 ] && {
+      prune_docker_artifacts
+      log "deployment healthy"
+      exit 0
+    }
+  fi
+  log "deployment failed; rolling back to $OLD_COMMIT"
+  git reset --hard "$OLD_COMMIT"
+  build_current_version
+  exit 1
+}
 trap cleanup EXIT INT TERM
 
 if ! mkdir "$LOCK_DIR" 2>/dev/null; then
   log "another deployment is already running"
   exit 0
+fi
+
+# Resolved before any cd so the post-checkout restart re-executes the pulled copy.
+SCRIPT_PATH="$(deploy_script_path)"
+
+# Restart path: git took the checkout to a new commit and replaced this script
+# with a version that has extra schema steps. The backup is already taken by the
+# previous pass, so resume straight at the upgrade/build gate.
+if [ "${INVOICE_TOOL_DEPLOY_RESUMED:-0}" = "1" ]; then
+  cd "$APP_DIR"
+  OLD_COMMIT="${INVOICE_TOOL_DEPLOY_OLD_COMMIT:?resumed deploy requires INVOICE_TOOL_DEPLOY_OLD_COMMIT}"
+  NEW_COMMIT="$(git rev-parse HEAD)"
+  log "resumed deploy of $NEW_COMMIT with the updated script (previous $OLD_COMMIT)"
+  configure_database_backend || exit 1
+  deploy_and_verify
 fi
 
 cd "$APP_DIR"
@@ -299,29 +350,15 @@ fi
 
 log "deploying $NEW_COMMIT"
 git reset --hard "$NEW_COMMIT"
-if ! upgrade_postgresql_schema; then
-  log "schema upgrade failed; restoring application checkout to $OLD_COMMIT"
-  git reset --hard "$OLD_COMMIT"
-  exit 1
+# The reset above can replace this very script. A running shell keeps the
+# function bodies it read at startup, so schema steps added by the new commit
+# would be silently skipped (0.1.698 missed 0339 exactly this way, leaving
+# manufacturers without the report template columns). Restart from the updated
+# copy before upgrading; the lock and backup are already in place.
+if [ -z "${INVOICE_TOOL_DEPLOY_NO_REEXEC:-}" ]; then
+  log "restarting deploy script from the updated checkout"
+  rmdir "$LOCK_DIR" 2>/dev/null || true
+  INVOICE_TOOL_DEPLOY_RESUMED=1 INVOICE_TOOL_DEPLOY_OLD_COMMIT="$OLD_COMMIT" \
+    exec /bin/sh "$SCRIPT_PATH" "$@"
 fi
-if build_current_version && wait_ok=0; then
-  i=0
-  while [ "$i" -lt 30 ]; do
-    if curl -fsS --max-time 5 "$HEALTH_URL" >/dev/null; then
-      if python3 "$APP_DIR/scripts/check_postgresql_runtime.py" --database "$PG_DATABASE"; then
-        wait_ok=1; break
-      fi
-    fi
-    i=$((i + 1)); sleep 2
-  done
-  [ "$wait_ok" -eq 1 ] && {
-    prune_docker_artifacts
-    log "deployment healthy"
-    exit 0
-  }
-fi
-
-log "deployment failed; rolling back to $OLD_COMMIT"
-git reset --hard "$OLD_COMMIT"
-build_current_version
-exit 1
+deploy_and_verify
