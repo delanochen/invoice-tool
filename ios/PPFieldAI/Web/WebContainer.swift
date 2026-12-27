@@ -123,7 +123,33 @@ extension WebContainer {
     }
 
     static var logoBootstrap: String {
-        guarded("window.PPFieldLogoDataURI = '\(logoDataURI)';")
+        guarded("""
+        window.PPFieldLogoDataURI = '\(logoDataURI)';
+        (function () {
+          function paintOfficialLogo() {
+            var uri = window.PPFieldLogoDataURI || '';
+            var header = document.querySelector('header.fw-header, .fw-header');
+            if (!uri || !header) return;
+            var img = header.querySelector('img');
+            if (!img) {
+              img = document.createElement('img');
+              header.insertBefore(img, header.firstChild);
+            }
+            if (img.getAttribute('src') !== uri) img.src = uri;
+            img.alt = '';
+            img.width = 36;
+            img.height = 36;
+            img.style.width = '36px';
+            img.style.height = '36px';
+            img.style.borderRadius = '22%';
+            img.setAttribute('data-pp-official-logo', '1');
+            var svg = header.querySelector('svg');
+            if (svg && svg.parentNode) svg.parentNode.removeChild(svg);
+          }
+          paintOfficialLogo();
+          document.addEventListener('DOMContentLoaded', paintOfficialLogo);
+        })();
+        """)
     }
 
     static var bundledTranslatorScript: String? {

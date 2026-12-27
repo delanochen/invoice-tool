@@ -112,7 +112,7 @@ enum WatermarkRenderer {
         context.fill(CGRect(x: 0, y: headerHeight - fontSize * 0.13, width: cardWidth, height: fontSize * 0.13))
         context.restoreGState()
 
-        if let logo = UIImage(named: "logo") ?? loadLogo() {
+        if let logo = officialLogo() ?? UIImage(named: "logo") ?? loadLogo() {
             logo.draw(in: CGRect(x: pad, y: pad, width: logoSize, height: logoSize))
         }
         let titleX = pad + logoSize + logoGap
@@ -192,9 +192,13 @@ enum WatermarkRenderer {
         return lines.isEmpty ? ["—"] : lines
     }
 
-    private static func loadLogo() -> UIImage? {
-        guard let url = Bundle.main.url(forResource: "logo", withExtension: "svg"),
-              let data = try? Data(contentsOf: url) else { return UIImage(named: "AppIcon") }
+    private static func officialLogo() -> UIImage? {
+        guard let url = Bundle.main.url(forResource: "field-logo-128", withExtension: "png"),
+              let data = try? Data(contentsOf: url) else { return nil }
         return UIImage(data: data)
+    }
+
+    private static func loadLogo() -> UIImage? {
+        officialLogo()
     }
 }
