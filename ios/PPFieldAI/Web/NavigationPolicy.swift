@@ -14,4 +14,19 @@ enum NavigationPolicy {
     static func shouldOpenExternally(_ url: URL) -> Bool {
         ["tel", "mailto", "maps", "sms"].contains(url.scheme?.lowercased() ?? "")
     }
+
+    static func isCompanyOverview(_ url: URL) -> Bool {
+        let path = url.path
+        return path == "/" || path == "/workspace" || path.hasPrefix("/workspace/")
+    }
+
+    static func staysInFieldApp(_ url: URL) -> Bool {
+        let path = url.path
+        if path == "/login" || path.hasPrefix("/login/") { return true }
+        if path == "/logout" || path.hasPrefix("/logout") { return true }
+        if path == "/field" || path.hasPrefix("/field/") { return true }
+        if path.hasPrefix("/static/") { return true }
+        if path.hasPrefix("/api/field/") { return true }
+        return false
+    }
 }

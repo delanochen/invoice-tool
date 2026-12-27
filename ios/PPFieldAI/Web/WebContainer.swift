@@ -78,7 +78,9 @@ private struct FieldWebView: UIViewRepresentable {
         context.coordinator.languageRevision = model.languageRevision
         guard model.selectedTab == tabIndex else { return }
         model.webView = uiView
-        if context.coordinator.currentPath != path {
+        let livePath = uiView.url?.path ?? ""
+        let leftField = !livePath.isEmpty && !livePath.hasPrefix("/field")
+        if context.coordinator.currentPath != path || leftField {
             model.loadingTabs.insert(tabIndex)
             Task { await model.load(path: path, in: uiView) }
             context.coordinator.currentPath = path
@@ -201,6 +203,13 @@ extension WebContainer {
         }
 
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+            if let url = webView.url, let scheme = url.scheme?.lowercased(), ["http", "https"].contains(scheme),
+               NavigationPolicy.isCompanyOverview(url) || !NavigationPolicy.staysInFieldApp(url) {
+                Task { @MainActor in
+                    await model.load(path: model.tabPath(for: tabIndex), in: webView)
+                }
+                return
+            }
             webView.evaluateJavaScript(WebContainer.guarded(WebContainer.nativeShellScript), completionHandler: nil)
             if let translator = WebContainer.bundledTranslatorScript {
                 webView.evaluateJavaScript(WebContainer.guarded(translator), completionHandler: nil)
@@ -278,6 +287,15 @@ extension WebContainer {
             if let scheme = url.scheme?.lowercased(), ["http", "https"].contains(scheme),
                !NavigationPolicy.isInternal(url, baseURL: SessionClient.shared.baseURL) {
                 decisionHandler(.cancel)
+                return
+            }
+            let isMainFrame = navigationAction.targetFrame?.isMainFrame ?? (navigationAction.targetFrame != nil)
+            if isMainFrame, let scheme = url.scheme?.lowercased(), ["http", "https"].contains(scheme),
+               !NavigationPolicy.staysInFieldApp(url) {
+                decisionHandler(.cancel)
+                Task { @MainActor in
+                    await model.load(path: model.tabPath(for: tabIndex), in: webView)
+                }
                 return
             }
             if navigationAction.targetFrame == nil {
