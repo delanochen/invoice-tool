@@ -22,9 +22,9 @@ enum SessionClientError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .invalidServer: return String(localized: "login.error.server")
-        case .network: return String(localized: "login.error.network")
-        case .credentials, .inactive: return String(localized: "login.error.credentials")
+        case .invalidServer: return L10n.t("login.error.server")
+        case .network: return L10n.t("login.error.network")
+        case .credentials, .inactive: return L10n.t("login.error.credentials")
         }
     }
 }
@@ -72,6 +72,7 @@ final class SessionClient {
         var request = URLRequest(url: baseURL.appendingPathComponent("login"))
         request.httpMethod = "POST"
         request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
+        request.setValue(L10n.acceptLanguage, forHTTPHeaderField: "Accept-Language")
         let body = "email=\(urlEncode(email))&password=\(urlEncode(password))"
         request.httpBody = Data(body.utf8)
         let (_, response) = try await session.data(for: request)
@@ -92,6 +93,7 @@ final class SessionClient {
         guard let baseURL else { throw SessionClientError.invalidServer }
         var request = URLRequest(url: baseURL.appendingPathComponent("api/field/session"))
         request.cachePolicy = .reloadIgnoringLocalCacheData
+        request.setValue(L10n.acceptLanguage, forHTTPHeaderField: "Accept-Language")
         let (data, response) = try await session.data(for: request)
         guard let http = response as? HTTPURLResponse else { throw SessionClientError.network }
         if http.statusCode == 401 || http.statusCode == 403 { throw SessionClientError.credentials }
@@ -124,10 +126,23 @@ final class SessionClient {
         let url = URL(string: path, relativeTo: baseURL) ?? baseURL.appendingPathComponent(path)
         var request = URLRequest(url: url)
         request.httpMethod = method
+        request.setValue(L10n.acceptLanguage, forHTTPHeaderField: "Accept-Language")
         if method != "GET" {
             request.setValue(csrf, forHTTPHeaderField: "X-Field-Token")
         }
         return request
+    }
+
+    func switchLanguage(_ language: String) async {
+        guard let baseURL else { return }
+        var request = URLRequest(url: baseURL.appendingPathComponent("language"))
+        request.httpMethod = "POST"
+        request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
+        request.setValue(L10n.acceptLanguage, forHTTPHeaderField: "Accept-Language")
+        let next = "/field/"
+        request.httpBody = Data("language=\(urlEncode(language))&next=\(urlEncode(next))".utf8)
+        _ = try? await session.data(for: request)
+        persistCookies()
     }
 
     func syncCookiesToWebView(_ store: WKHTTPCookieStore) async {

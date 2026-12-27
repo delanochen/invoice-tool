@@ -18,26 +18,64 @@ final class AppModel: ObservableObject {
     @Published var cameraTitle = ""
     @Published var cameraTags: [CameraTag] = []
     @Published var webLanguage = Locale.preferredLanguages.first ?? "en"
+    @Published var languagePreference = L10n.preference
+    @Published var languageRevision = 0
 
     weak var webView: WKWebView?
     private var cameraContinuation: CheckedContinuation<[CameraCaptureResult], Never>?
+    private var awaitingWebLanguage: String?
 
-    var usesChineseUI: Bool {
-        let web = webLanguage.lowercased()
-        if web.hasPrefix("zh") { return true }
-        if web.hasPrefix("en") { return false }
-        return (Locale.preferredLanguages.first ?? "").lowercased().hasPrefix("zh")
-    }
+    var resolvedLanguage: String { L10n.resolvedCode }
 
     func localized(_ key: String) -> String {
-        let locale = Locale(identifier: usesChineseUI ? "zh-Hans" : "en")
-        return String(localized: String.LocalizationValue(key), locale: locale)
+        L10n.t(key)
     }
 
     func applyWebLanguage(_ language: String) {
         let trimmed = language.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty, trimmed != webLanguage else { return }
+        guard !trimmed.isEmpty else { return }
+        L10n.storedWebLanguage = trimmed
+        let mapped = L10n.mapLanguage(trimmed)
+        if let awaiting = awaitingWebLanguage {
+            if mapped == L10n.mapLanguage(awaiting) || trimmed == awaiting {
+                awaitingWebLanguage = nil
+            }
+            webLanguage = trimmed
+            return
+        }
+        guard trimmed != webLanguage else { return }
         webLanguage = trimmed
+        if languagePreference == .auto {
+            languageRevision += 1
+            return
+        }
+        if let mapped, mapped != L10n.resolvedCode {
+            let preference: AppLanguagePreference
+            switch mapped {
+            case "zh-Hans": preference = .zhHans
+            case "es": preference = .es
+            default: preference = .en
+            }
+            languagePreference = preference
+            L10n.preference = preference
+            languageRevision += 1
+        }
+    }
+
+    func setLanguagePreference(_ preference: AppLanguagePreference) {
+        languagePreference = preference
+        L10n.preference = preference
+        awaitingWebLanguage = L10n.pwaCode
+        languageRevision += 1
+        Task { await syncLanguageWithWeb() }
+    }
+
+    func syncLanguageWithWeb() async {
+        guard SessionClient.shared.baseURL != nil, phase == .ready else { return }
+        await SessionClient.shared.switchLanguage(L10n.pwaCode)
+        if let webView {
+            await load(path: tabPath, in: webView)
+        }
     }
 
     init() {
@@ -53,6 +91,7 @@ final class AppModel: ObservableObject {
         do {
             _ = try SessionClient.shared.configure(server: server)
             _ = try await SessionClient.shared.login(email: email, password: password, rememberSecret: true)
+            await SessionClient.shared.switchLanguage(L10n.pwaCode)
             phase = .ready
         } catch {
             errorMessage = error.localizedDescription
@@ -60,10 +99,11 @@ final class AppModel: ObservableObject {
     }
 
     func unlockWithBiometrics() async {
-        let ok = await BiometricLock.unlock(reason: String(localized: "unlock.title"))
+        let ok = await BiometricLock.unlock(reason: L10n.t("unlock.title"))
         if ok {
             do {
                 _ = try await SessionClient.shared.fetchSession()
+                await SessionClient.shared.switchLanguage(L10n.pwaCode)
                 phase = .ready
             } catch {
                 if let email = KeychainStore.get("email"), let password = KeychainStore.get("password") {
@@ -88,7 +128,9 @@ final class AppModel: ObservableObject {
         guard let base = SessionClient.shared.baseURL else { return }
         await SessionClient.shared.syncCookiesToWebView(webView.configuration.websiteDataStore.httpCookieStore)
         let url = URL(string: path, relativeTo: base) ?? base.appendingPathComponent("field/")
-        webView.load(URLRequest(url: url))
+        var request = URLRequest(url: url)
+        request.setValue(L10n.acceptLanguage, forHTTPHeaderField: "Accept-Language")
+        webView.load(request)
     }
 
     func openInternal(_ path: String) {

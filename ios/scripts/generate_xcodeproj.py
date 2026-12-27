@@ -22,8 +22,14 @@ def collect() -> tuple[list[Path], list[Path]]:
         SRC / "Assets.xcassets",
         SRC / "PrivacyInfo.xcprivacy",
         SRC / "Resources" / "logo.svg",
+        SRC / "Resources" / "field-logo-128.png",
+        SRC / "Resources" / "field-i18n.js",
         SRC / "Resources" / "zh-Hans.lproj" / "Localizable.strings",
         SRC / "Resources" / "en.lproj" / "Localizable.strings",
+        SRC / "Resources" / "es.lproj" / "Localizable.strings",
+        SRC / "Resources" / "zh-Hans.lproj" / "InfoPlist.strings",
+        SRC / "Resources" / "en.lproj" / "InfoPlist.strings",
+        SRC / "Resources" / "es.lproj" / "InfoPlist.strings",
     ]:
         if path.exists():
             resources.append(path)
@@ -206,6 +212,7 @@ def main() -> None:
 			knownRegions = (
 				en,
 				"zh-Hans",
+				es,
 				Base,
 			);
 			mainGroup = {main_group};
@@ -221,7 +228,7 @@ def main() -> None:
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = PPFieldAI/PPFieldAI.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 3;
+				CURRENT_PROJECT_VERSION = 4;
 				DEVELOPMENT_TEAM = GSG66467ML;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = PPFieldAI/Info.plist;

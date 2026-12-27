@@ -7,7 +7,7 @@ final class NativeBridge {
 
     func handle(_ body: Any, model: AppModel) async throws -> Any {
         guard let payload = body as? [String: Any], let method = payload["method"] as? String else {
-            throw NSError(domain: "PPFieldAI", code: 10, userInfo: [NSLocalizedDescriptionKey: "无效的原生请求"])
+            throw NSError(domain: "PPFieldAI", code: 10, userInfo: [NSLocalizedDescriptionKey: L10n.t("error.native.invalid")])
         }
         let params = payload["params"] as? [String: Any] ?? [:]
         switch method {
@@ -52,7 +52,7 @@ final class NativeBridge {
             }
             return ["ok": true]
         default:
-            throw NSError(domain: "PPFieldAI", code: 11, userInfo: [NSLocalizedDescriptionKey: "未知原生方法"])
+            throw NSError(domain: "PPFieldAI", code: 11, userInfo: [NSLocalizedDescriptionKey: L10n.t("error.native.unknown")])
         }
     }
 
@@ -126,7 +126,7 @@ final class NativeBridge {
     private func recognize(_ params: [String: Any]) async throws -> [String: Any] {
         let mode = params["mode"] as? String ?? ""
         guard let raw = params["jpeg_base64"] as? String, let data = Data(base64Encoded: raw), let image = UIImage(data: data) else {
-            throw NSError(domain: "PPFieldAI", code: 12, userInfo: [NSLocalizedDescriptionKey: "无法读取识别照片"])
+            throw NSError(domain: "PPFieldAI", code: 12, userInfo: [NSLocalizedDescriptionKey: L10n.t("error.recognize.unreadable")])
         }
         let local = await EquipmentRecognizer.recognize(image: image, mode: mode)
         let confident = mode == "container" ? local.checkDigitOK : !local.candidates.isEmpty

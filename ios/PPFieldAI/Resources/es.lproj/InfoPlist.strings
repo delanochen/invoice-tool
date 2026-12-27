@@ -1,0 +1,7 @@
+"NSCameraUsageDescription" = "Se usa para fotografiar el lugar de la orden de trabajo, las placas y los datos del equipo.";
+"NSPhotoLibraryUsageDescription" = "Se usa para elegir fotos de campo y guardar los resultados de captura en la fototeca.";
+"NSPhotoLibraryAddUsageDescription" = "Se usa para guardar fotos de campo en la fototeca del sistema.";
+"NSLocationWhenInUseUsageDescription" = "Se usa para comprobar la distancia entre la ubicación de campo y el sitio de la orden, y para escribirla en la marca de agua de la foto.";
+"NSFaceIDUsageDescription" = "Se usa para desbloquear una sesión iniciada de PP Field AI y evitar que otra persona abra la cuenta de campo.";
+"NSMicrophoneUsageDescription" = "La captura de campo no graba audio. Si el flujo de la cámara del sistema pide el micrófono, solo se usa para mantener compatible la sesión de captura.";
+"NSLocalNetworkUsageDescription" = "Se usa para conectar con el servidor interno de trabajo de campo del equipo.";

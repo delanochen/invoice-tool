@@ -60,21 +60,25 @@ enum WatermarkRenderer {
         let logoGap = fontSize * 0.55
 
         let typeLabels = [
-            "equipment": "设备", "arrival": "进场", "departure": "离场",
-            "safety": "自检", "general": "非设备", "legacy": "历史",
+            "equipment": L10n.t("watermark.type.equipment"),
+            "arrival": L10n.t("watermark.type.arrival"),
+            "departure": L10n.t("watermark.type.departure"),
+            "safety": L10n.t("watermark.type.safety"),
+            "general": L10n.t("watermark.type.general"),
+            "legacy": L10n.t("watermark.type.legacy"),
         ]
-        let typeText = ["nameplate", "device_info"].contains(info.photoRole) ? "设备信息" : (typeLabels[info.photoType] ?? info.photoType)
+        let typeText = ["nameplate", "device_info"].contains(info.photoRole) ? L10n.t("watermark.type.device_info") : (typeLabels[info.photoType] ?? info.photoType)
         var rows: [(String, String, Int)] = []
-        if !info.equipmentNumber.isEmpty { rows.append(("Machine No.", info.equipmentNumber, 2)) }
-        if !info.equipmentModel.isEmpty { rows.append(("Model", info.equipmentModel, 2)) }
-        if !info.positionNumber.isEmpty { rows.append(("Location No.", info.positionNumber, 1)) }
-        if !info.containerNumber.isEmpty { rows.append(("Container No.", info.containerNumber, 1)) }
-        rows.append(("Type", typeText, 1))
-        if !info.note.isEmpty { rows.append(("备注", info.note, 2)) }
-        if !info.tags.isEmpty { rows.append(("标签", info.tags.joined(separator: " / "), 2)) }
-        rows.append(("Technician", info.employeeName, 2))
-        rows.append(("Time", localTime(info), 2))
-        rows.append(("Address", info.siteAddress.isEmpty ? (info.siteName.isEmpty ? "未填写地址" : info.siteName) : info.siteAddress, 3))
+        if !info.equipmentNumber.isEmpty { rows.append((L10n.t("watermark.machine"), info.equipmentNumber, 2)) }
+        if !info.equipmentModel.isEmpty { rows.append((L10n.t("watermark.model"), info.equipmentModel, 2)) }
+        if !info.positionNumber.isEmpty { rows.append((L10n.t("watermark.location"), info.positionNumber, 1)) }
+        if !info.containerNumber.isEmpty { rows.append((L10n.t("watermark.container"), info.containerNumber, 1)) }
+        rows.append((L10n.t("watermark.type"), typeText, 1))
+        if !info.note.isEmpty { rows.append((L10n.t("watermark.note"), info.note, 2)) }
+        if !info.tags.isEmpty { rows.append((L10n.t("watermark.tags"), info.tags.joined(separator: " / "), 2)) }
+        rows.append((L10n.t("watermark.technician"), info.employeeName, 2))
+        rows.append((L10n.t("watermark.time"), localTime(info), 2))
+        rows.append((L10n.t("watermark.address"), info.siteAddress.isEmpty ? (info.siteName.isEmpty ? L10n.t("watermark.address.empty") : info.siteName) : info.siteAddress, 3))
 
         let title = wrap(info.siteName.isEmpty ? "Prasinos Power" : info.siteName, font: .boldSystemFont(ofSize: headerFont), width: innerWidth - logoSize - logoGap, maxLines: 2)
         let headerHeight = pad * 1.65 + CGFloat(title.count) * headerFont * 1.08 + companyFont * 1.28
@@ -140,7 +144,7 @@ enum WatermarkRenderer {
         UIColor(red: 15/255, green: 118/255, blue: 110/255, alpha: 0.18).setFill()
         context.fill(CGRect(x: pad, y: rowY, width: innerWidth, height: max(1, fontSize * 0.035)))
         let coords = String(format: "%.5f, %.5f  ·  ±%dm", info.latitude, info.longitude, Int(info.accuracy.rounded()))
-        let source = info.source == "camera" ? "现场拍摄 · 设备时间" : "系统相机 / 选图 · 本次记录时间"
+        let source = info.source == "camera" ? L10n.t("watermark.source.camera") : L10n.t("watermark.source.other")
         for (index, line) in [coords, source].enumerated() {
             (line as NSString).draw(at: CGPoint(x: pad, y: rowY + fontSize * 0.4 + CGFloat(index) * footerFont * 1.4), withAttributes: [
                 .font: UIFont.systemFont(ofSize: footerFont, weight: .medium),

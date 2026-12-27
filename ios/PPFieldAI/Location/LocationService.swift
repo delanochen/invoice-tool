@@ -26,7 +26,7 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
             manager.requestWhenInUseAuthorization()
         }
         if status == .denied || status == .restricted {
-            throw NSError(domain: "PPFieldAI", code: 1, userInfo: [NSLocalizedDescriptionKey: String(localized: "error.location")])
+            throw NSError(domain: "PPFieldAI", code: 1, userInfo: [NSLocalizedDescriptionKey: L10n.t("error.location")])
         }
         return try await withCheckedThrowingContinuation { continuation in
             self.continuation = continuation

@@ -34,12 +34,12 @@ struct CameraView: View {
             PPTheme.cameraChrome.ignoresSafeArea()
             VStack(spacing: 0) {
                 HStack {
-                    Button(String(localized: "camera.close")) { finish() }
+                    Button(L10n.t("camera.close")) { finish() }
                         .frame(minWidth: PPTheme.touch, minHeight: PPTheme.touch)
                     Spacer()
                     Text(title).font(.headline).foregroundStyle(.white).lineLimit(1)
                     Spacer()
-                    Button(camera.usingFront ? String(localized: "camera.rear") : String(localized: "camera.front")) { camera.flip() }
+                    Button(camera.usingFront ? L10n.t("camera.rear") : L10n.t("camera.front")) { camera.flip() }
                         .frame(minWidth: PPTheme.touch, minHeight: PPTheme.touch)
                 }
                 .foregroundStyle(.white)
@@ -59,8 +59,8 @@ struct CameraView: View {
                         Circle().fill(.white).frame(width: 72, height: 72)
                             .overlay(Circle().stroke(PPTheme.brand, lineWidth: 4))
                     }
-                    .accessibilityLabel(String(localized: "camera.capture"))
-                    Button(String(localized: "camera.album")) { showAlbum = true }
+                    .accessibilityLabel(L10n.t("camera.capture"))
+                    Button(L10n.t("camera.album")) { showAlbum = true }
                         .frame(minWidth: PPTheme.touch, minHeight: PPTheme.touch)
                 }
                 .foregroundStyle(.white)
@@ -72,14 +72,14 @@ struct CameraView: View {
         .sheet(isPresented: $showAlbum) {
             AlbumView()
         }
-        .alert(String(localized: "camera.permission"), isPresented: $camera.permissionDenied) {
-            Button("OK", role: .cancel) { dismiss() }
+        .alert(L10n.t("camera.permission"), isPresented: $camera.permissionDenied) {
+            Button(L10n.t("common.ok"), role: .cancel) { dismiss() }
         }
     }
 
     private var tagBar: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("\(String(localized: "camera.tags")) \(selected.count)/5")
+            Text("\(L10n.t("camera.tags")) \(selected.count)/5")
                 .font(.caption)
                 .foregroundStyle(.white.opacity(0.8))
             ScrollView(.horizontal, showsIndicators: false) {
@@ -94,10 +94,10 @@ struct CameraView: View {
                 }
             }
             HStack {
-                TextField(String(localized: "camera.tags.add"), text: $newTag)
+                TextField(L10n.t("camera.tags.add"), text: $newTag)
                     .textFieldStyle(.roundedBorder)
                     .frame(minHeight: PPTheme.touch)
-                Button(String(localized: "camera.tags.add")) { addTag() }
+                Button(L10n.t("camera.tags.add")) { addTag() }
                     .buttonStyle(PPSecondaryButtonStyle())
             }
         }
@@ -107,9 +107,9 @@ struct CameraView: View {
 
     private var flashLabel: String {
         switch camera.flashMode {
-        case .on: return String(localized: "camera.flash.on")
-        case .auto: return String(localized: "camera.flash.auto")
-        default: return String(localized: "camera.flash.off")
+        case .on: return L10n.t("camera.flash.on")
+        case .auto: return L10n.t("camera.flash.auto")
+        default: return L10n.t("camera.flash.off")
         }
     }
 

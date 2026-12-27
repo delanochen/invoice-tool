@@ -13,7 +13,7 @@ struct AlbumView: View {
         NavigationStack {
             Group {
                 if drafts.isEmpty {
-                    Text(String(localized: "album.empty")).foregroundStyle(PPTheme.muted)
+                    Text(L10n.t("album.empty")).foregroundStyle(PPTheme.muted)
                 } else {
                     ScrollView {
                         LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), spacing: 8)], spacing: 8) {
@@ -31,13 +31,13 @@ struct AlbumView: View {
                     }
                 }
             }
-            .navigationTitle(String(localized: "album.title"))
+            .navigationTitle(L10n.t("album.title"))
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button(String(localized: "camera.close")) { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button(L10n.t("camera.close")) { dismiss() } }
                 ToolbarItemGroup(placement: .bottomBar) {
-                    Button(String(localized: "album.share")) { shareSelected() }.disabled(selected.isEmpty)
-                    Button(String(localized: "album.save")) { saveSelected() }.disabled(selected.isEmpty)
-                    Button(String(localized: "album.delete"), role: .destructive) { deleteSelected() }.disabled(selected.isEmpty)
+                    Button(L10n.t("album.share")) { shareSelected() }.disabled(selected.isEmpty)
+                    Button(L10n.t("album.save")) { saveSelected() }.disabled(selected.isEmpty)
+                    Button(L10n.t("album.delete"), role: .destructive) { deleteSelected() }.disabled(selected.isEmpty)
                 }
             }
             .sheet(item: $preview) { draft in
@@ -111,9 +111,9 @@ struct PhotoPreviewView: View {
             .tabViewStyle(.page)
             .background(Color.black)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button(String(localized: "camera.close")) { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button(L10n.t("camera.close")) { dismiss() } }
                 ToolbarItem(placement: .destructiveAction) {
-                    Button(String(localized: "preview.delete"), role: .destructive) {
+                    Button(L10n.t("preview.delete"), role: .destructive) {
                         onDelete()
                         dismiss()
                     }

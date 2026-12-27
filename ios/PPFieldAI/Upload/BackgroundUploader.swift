@@ -34,7 +34,7 @@ final class BackgroundUploader: NSObject, URLSessionTaskDelegate, URLSessionData
     func enqueue(_ draft: DraftPhoto) {
         if draft.status == "uploading" { return }
         guard let bodyURL = try? writeMultipart(draft) else {
-            SQLiteStore.shared.updateStatus(clientId: draft.clientId, status: "failed", error: "无法准备上传文件")
+            SQLiteStore.shared.updateStatus(clientId: draft.clientId, status: "failed", error: L10n.t("upload.error.prepare"))
             return
         }
         do {
@@ -68,14 +68,14 @@ final class BackgroundUploader: NSObject, URLSessionTaskDelegate, URLSessionData
             return
         }
         if status == 409 {
-            SQLiteStore.shared.updateStatus(clientId: clientId, status: "conflict", error: "照片编号冲突，已停止自动重试")
+            SQLiteStore.shared.updateStatus(clientId: clientId, status: "conflict", error: L10n.t("upload.error.conflict"))
             return
         }
         if status == 401 || status == 403 {
-            SQLiteStore.shared.updateStatus(clientId: clientId, status: "failed", error: String(localized: "error.session"))
+            SQLiteStore.shared.updateStatus(clientId: clientId, status: "failed", error: L10n.t("error.session"))
             return
         }
-        let message = (json?["error"] as? String) ?? "上传未成功，照片仍保留"
+        let message = (json?["error"] as? String) ?? L10n.t("upload.error.failed")
         let draft = SQLiteStore.shared.draft(clientId: clientId)
         SQLiteStore.shared.updateStatus(clientId: clientId, status: "failed", error: message, retryCount: (draft?.retryCount ?? 0) + 1)
     }

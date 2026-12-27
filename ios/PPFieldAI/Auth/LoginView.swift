@@ -33,6 +33,9 @@ struct LoginView: View {
                 if let message = model.errorMessage {
                     Text(message).foregroundStyle(.red)
                 }
+                Section(model.localized("settings.language.title")) {
+                    LanguagePicker(model: model)
+                }
                 Section {
                     Button(model.localized("login.submit")) {
                         Task { await submit() }
@@ -63,7 +66,7 @@ struct UnlockView: View {
             Text(model.localized("unlock.title"))
                 .font(.title2.weight(.semibold))
                 .foregroundStyle(PPTheme.ink)
-            Button(model.localized("unlock.faceid")) {
+            Button(L10n.biometricUnlockTitle) {
                 Task { await model.unlockWithBiometrics() }
             }
             .buttonStyle(PPPrimaryButtonStyle())
@@ -71,6 +74,7 @@ struct UnlockView: View {
                 model.requirePasswordLogin()
             }
             .buttonStyle(PPSecondaryButtonStyle())
+            LanguagePicker(model: model, compact: true)
         }
         .padding(24)
         .frame(maxWidth: .infinity, maxHeight: .infinity)

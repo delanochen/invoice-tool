@@ -23,8 +23,13 @@ struct MainTabView: View {
             CameraView(title: model.cameraTitle, tags: model.cameraTags) { results in
                 model.finishCamera(results)
             }
+            .id(model.languageRevision)
         }
-        .sheet(isPresented: $model.albumPresented) { AlbumView() }
+        .sheet(isPresented: $model.albumPresented) {
+            AlbumView()
+                .id(model.languageRevision)
+        }
+        .id(model.languageRevision)
     }
 
     private var cameraTab: some View {
@@ -46,6 +51,9 @@ struct MainTabView: View {
             .navigationTitle(model.localized("app.name"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    LanguagePicker(model: model, compact: true)
+                }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button(model.localized("settings.logout")) {
                         Task { await model.logout() }
@@ -70,6 +78,7 @@ struct RootView: View {
                 MainTabView(model: model)
             }
         }
+        .environment(\.locale, Locale(identifier: model.resolvedLanguage))
         .preferredColorScheme(nil)
     }
 }

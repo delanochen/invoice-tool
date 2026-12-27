@@ -10,7 +10,7 @@ enum BiometricLock {
 
     static func unlock(reason: String) async -> Bool {
         let context = LAContext()
-        context.localizedCancelTitle = String(localized: "unlock.password")
+        context.localizedCancelTitle = L10n.t("unlock.password")
         do {
             return try await context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason)
         } catch {
