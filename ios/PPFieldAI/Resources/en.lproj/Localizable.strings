@@ -12,7 +12,7 @@
 "unlock.faceid" = "Unlock with Face ID";
 "unlock.password" = "Sign in again with password";
 "tab.camera" = "Camera";
-"tab.orders" = "Orders";
+"tab.orders" = "Jobs";
 "tab.ledger" = "Logs";
 "tab.profile" = "Me";
 "camera.capture" = "Capture";
