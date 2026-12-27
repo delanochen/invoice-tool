@@ -34,6 +34,7 @@
                 <th>英文名称</th>
                 <th>质保期</th>
                 <th>质保信息</th>
+                <th>工单报告模板</th>
                 <th>备注</th>
 
               </tr>
@@ -48,11 +49,12 @@
                   <td data-i18n-skip translate="no">{{ manufacturer.name_en or "-" }}</td>
                   <td>{{ manufacturer.warranty_years ~ ' 年' if manufacturer.warranty_years else '-' }}</td>
                   <td data-i18n-skip translate="no">{{ manufacturer.warranty_info or '-' }}</td>
+                  <td data-i18n-skip translate="no">{{ manufacturer.report_template_name or '未维护' }}</td>
                   <td data-i18n-skip translate="no">{{ manufacturer.notes or '-' }}</td>
 
                 </tr>
               {% else %}
-                <tr><td colspan="6" class="empty">还没有厂家资料。</td></tr>
+                <tr><td colspan="7" class="empty">还没有厂家资料。</td></tr>
               {% endfor %}
             </tbody>
           </table>
@@ -88,7 +90,7 @@
 
   {% if can_edit %}{% for manufacturer in manufacturers %}
     <dialog id="editManufacturer{{ manufacturer.id }}" class="modal-dialog">
-      <form method="post" action="{{ url_for('edit_manufacturer', manufacturer_id=manufacturer.id) }}" class="form-stack">
+      <form method="post" action="{{ url_for('edit_manufacturer', manufacturer_id=manufacturer.id) }}" class="form-stack" enctype="multipart/form-data">
         <div class="dialog-header">
           <h2>编辑厂家</h2>
           <button class="small" type="button" data-dialog-close>关闭</button>
@@ -101,6 +103,10 @@
           <label>质保信息 <input name="warranty_info" value="{{ manufacturer.warranty_info or '' }}" maxlength="1000"></label>
           <label>备注 <textarea name="notes" rows="2" maxlength="2000">{{ manufacturer.notes or '' }}</textarea></label>
         </div>
+        <label>工单报告模板
+          <input type="file" name="report_template" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
+          <small>当前模板：{{ manufacturer.report_template_name or '未维护' }}</small>
+        </label>
         <div class="form-actions"><button class="primary" type="submit">保存厂家</button></div>
       </form>
     </dialog>
