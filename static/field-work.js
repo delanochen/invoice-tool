@@ -3506,7 +3506,7 @@
       }
       $('deletePendingRepairDialog').close();
       pendingDeleteOpenRepair = null;
-      notice('维修记录及关联照片已删除。');
+      notice(''); // 列表刷新即为成功反馈，不占用顶部空间。
       await refreshPendingRepairs();
       await renderQueue();
     } catch (error) {
@@ -3531,7 +3531,7 @@
       if (!response.ok || !result.ok) throw new Error(result.error || '删除失败，请刷新后重试。');
       $('deleteRepairRecordDialog').close();
       pendingDeleteRepair = null;
-      notice('维修报告已删除。');
+      notice('');
       autoLoadChillerReports();
     } catch (error) {
       notice(error.message, true);
@@ -3779,7 +3779,7 @@
         next.focus();
       }
       saveRepairDraft();
-      notice(initialSetup ? '设备已保存，可以记录初始状态。' : '已保存初始状态。');
+      notice('');
       await renderQueue();
       refreshPendingRepairs().catch(() => {});
       return true;
@@ -3950,7 +3950,6 @@
         catch (error) { notice(error.message, true); }
       }
       if (mode === 'batch') $('nextDevice').click();
-      notice('本台设备已结案。');
     } catch (error) { showActionGuide('fieldCloseGuide', error.message, {error:true}); }
     finally { repairClosing = false; button.disabled = !activeRepair; }
   }
@@ -4058,7 +4057,7 @@
     const response = await requestAPI('/api/field/photos/rewatermark', {method:'POST', headers:{'Content-Type':'application/json','X-Field-Token':profile.csrf}, body:JSON.stringify({batch_id:photo.batch_id, equipment_number:fields.equipment_number, equipment_model:fields.equipment_model, container_number:fields.container_number, position_number:fields.position_number, fault:fields.fault, watermark_start:fields.watermark_start || ''})});
     const result = await response.json().catch(() => ({}));
     if (!response.ok) { notice(result.error || '水印没有更新。', true); return; }
-    notice('已按确认的信息重做这组水印。');
+    notice('');
     await loadLedger();
   });
   $('saveLedgerPhotoType').addEventListener('click', async () => {
@@ -4075,7 +4074,7 @@
       if (!response.ok) { const data = await response.json().catch(() => ({})); throw new Error(data.error || '保存失败，请稍后重试。'); }
       const data = await response.json();
       photo.photo_type = data.photo_type;
-      notice('照片类型已更新为「' + (data.photo_type_label || photoTypeLabel(data.photo_type)) + '」。');
+      notice('');
       openLedgerPhoto(ledgerPhotoIndex);
       loadLedger();
     } catch (error) { notice(error.message || '保存失败，请稍后重试。', true); }
@@ -4092,6 +4091,7 @@
       const response = await requestAPI('/api/field/photos/delete', {method:'POST', headers:{'Content-Type':'application/json','X-Field-Token':profile.csrf}, body:JSON.stringify(payload)});
       if (response.status === 401 || response.status === 403) { notice('没有权限删除照片。', true); return; }
       if (!response.ok) { const data = await response.json().catch(() => ({})); throw new Error(data.error || '删除失败，请稍后重试。'); }
+      notice('');
       ledgerPhotos.splice(ledgerPhotoIndex, 1);
       if (!ledgerPhotos.length) { $('ledgerPhotoDialog').close(); }
       else { openLedgerPhoto(ledgerPhotoIndex); }
