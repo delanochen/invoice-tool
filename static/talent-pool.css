@@ -1,0 +1,188 @@
+/* 人才储备库：筛选、标签和批量联系。操作按钮尺寸由 erp-buttons.css 提供。 */
+.talent-pool-app .erp-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ui-space-8);
+  min-height: 0;
+}
+.talent-tag-filter details {
+  position: relative;
+}
+.talent-tag-filter summary {
+  min-height: var(--ui-space-24);
+  padding: var(--ui-space-2) var(--ui-space-6);
+  border: 1px solid #a9b4c5;
+  background: #fff;
+  cursor: pointer;
+}
+.talent-tag-filter-list {
+  position: absolute;
+  z-index: 3;
+  min-width: 100%;
+  padding: var(--ui-space-8);
+  border: 1px solid #c2cad6;
+  background: #fff;
+  display: flex;
+  flex-direction: column;
+  gap: var(--ui-space-4);
+}
+.talent-dialog label[hidden],
+.talent-dialog [hidden] {
+  display: none;
+}
+.talent-check {
+  display: flex;
+  align-items: center;
+  gap: var(--ui-space-6);
+  min-height: var(--ui-space-24);
+  font-size: var(--ui-text-caption);
+  color: inherit;
+}
+.talent-bulk-bar,
+.talent-inline-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--ui-space-8);
+}
+.talent-inline-form input[type="color"],
+.talent-bulk-bar input[type="color"] {
+  width: var(--ui-space-48);
+  min-width: var(--ui-space-48);
+  padding: var(--ui-space-2);
+}
+.talent-pool-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.talent-pool-table th,
+.talent-pool-table td {
+  padding: var(--ui-space-6) var(--ui-space-8);
+  border-bottom: 1px solid #d7dee6;
+  text-align: left;
+  vertical-align: top;
+  font-size: var(--ui-text-caption);
+  line-height: var(--ui-leading-compact);
+}
+.talent-col-check {
+  width: var(--ui-space-32);
+}
+.talent-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ui-space-4);
+}
+.talent-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: var(--ui-space-2) var(--ui-space-6);
+  border: 1px solid #c2cad6;
+  border-radius: var(--ui-radius-small);
+  background: #f5f7fa;
+  font-size: var(--ui-text-caption);
+  line-height: var(--ui-leading-compact);
+}
+.talent-empty {
+  padding: var(--ui-space-16);
+  color: #64748b;
+}
+.talent-form,
+.talent-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--ui-space-12);
+}
+.talent-form label,
+.talent-detail-grid > div {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ui-space-4);
+  min-width: 0;
+}
+.talent-form input,
+.talent-form select,
+.talent-form textarea,
+.talent-dialog input,
+.talent-dialog textarea,
+.talent-dialog select {
+  width: 100%;
+  min-width: 0;
+  padding: var(--ui-space-4) var(--ui-space-8);
+  border: 1px solid #a9b4c5;
+  border-radius: var(--ui-radius-small);
+  font: inherit;
+  font-size: var(--ui-text-compact);
+  line-height: var(--ui-leading-compact);
+}
+.talent-span {
+  grid-column: 1 / -1;
+}
+.talent-tag-picks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ui-space-8);
+  border: 1px solid #d7dee6;
+  padding: var(--ui-space-8);
+}
+.talent-detail-grid span {
+  color: #64748b;
+  font-size: var(--ui-text-caption);
+}
+.talent-pre {
+  white-space: pre-wrap;
+  font-weight: 500;
+}
+.talent-section-title {
+  margin: var(--ui-space-8) 0 0;
+  font-size: var(--ui-text-section);
+  line-height: var(--ui-leading-body);
+}
+.talent-dialog {
+  width: 100%;
+}
+.talent-dialog .form-stack,
+.talent-dialog form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ui-space-8);
+}
+.talent-sms-help {
+  padding: var(--ui-space-8);
+  border: 1px solid #c2cad6;
+  background: #fff6cf;
+}
+.talent-pool-app,
+.talent-pool-app .erp-body,
+.talent-pool-app .erp-toolbar,
+.talent-pool-app .erp-filter,
+.talent-pool-app .erp-grid-wrap {
+  max-width: 100%;
+  min-width: 0;
+}
+.talent-pool-app .erp-toolbar-group {
+  flex-wrap: wrap;
+}
+.talent-pool-app .erp-grid-wrap {
+  overflow: auto;
+  min-height: 0;
+  flex: 1 1 auto;
+}
+.talent-pool-table {
+  width: max-content;
+  min-width: 100%;
+}
+@media (max-width: 1023px) {
+  .talent-form,
+  .talent-detail-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .talent-pool-table {
+    min-width: 100%;
+  }
+}
+@media (max-width: 639px) {
+  .talent-pool-filter .talent-check {
+    min-height: var(--ui-space-32);
+    justify-content: flex-start;
+  }
+}

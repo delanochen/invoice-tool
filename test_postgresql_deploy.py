@@ -137,6 +137,7 @@ curl() { return 0; }
         )
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn('upgrade_postgresql_0339.py --database invoice', trace)
+        self.assertIn('upgrade_postgresql_0340.py --database invoice', trace)
 
     def test_deploy_and_verify_upgrades_schema_before_building(self):
         result, trace = self.run_shell(
@@ -145,7 +146,7 @@ curl() { return 0; }
         )
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertLess(
-            trace.index('upgrade_postgresql_0339.py --database invoice'),
+            trace.index('upgrade_postgresql_0340.py --database invoice'),
             trace.index('docker compose -f'),
         )
         self.assertIn('deployment healthy', result.stdout)

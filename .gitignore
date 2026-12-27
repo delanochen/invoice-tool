@@ -51,3 +51,9 @@ sheets/
 
 # Customer workbook stays in private runtime storage.
 /invoice_tool/service_reports/chiller_service_report.xlsx
+
+# Collected hiring files contain candidate PII and must stay out of git.
+candidates.json
+field_workers.json
+**/candidates.json
+**/field_workers.json

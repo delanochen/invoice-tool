@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}联系记录 - 人才储备库{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='erp-ui.css', v=app_version) }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='talent-pool.css', v=app_version) }}">
+{% endblock %}
+{% block content %}
+<div class="erp-app erp-compact talent-pool-app">
+  <header class="erp-toolbar no-print">
+    <div class="erp-toolbar-title">联系记录<small>批量邮件与短信发送历史</small></div>
+    <span class="erp-badge">{{ campaigns|length }} 次发送</span>
+    <span class="erp-toolbar-spacer"></span>
+    <a class="erp-btn" href="{{ url_for('talent_pool') }}">返回列表</a>
+  </header>
+  <div class="erp-body">
+    <div class="erp-grid-wrap">
+      <table class="list-table talent-pool-table" data-no-system-grid>
+        <thead><tr><th>时间</th><th>渠道</th><th>主题</th><th>计划</th><th>成功</th><th>跳过</th><th>失败</th><th>发送人</th><th></th></tr></thead>
+        <tbody>
+          {% for campaign in campaigns %}
+            <tr>
+              <td>{{ campaign.created_at }}</td>
+              <td>{{ "邮件" if campaign.channel == "email" else "短信" }}</td>
+              <td>{{ campaign.subject or "—" }}</td>
+              <td>{{ campaign.recipient_count }}</td>
+              <td>{{ campaign.sent_count }}</td>
+              <td>{{ campaign.skipped_count }}</td>
+              <td>{{ campaign.failed_count }}</td>
+              <td>{{ campaign.created_by_name or "—" }}</td>
+              <td><a class="erp-btn" href="{{ url_for('talent_pool_outreach', campaign_id=campaign.id) }}">明细</a></td>
+            </tr>
+          {% else %}
+            <tr><td colspan="9" class="talent-empty">还没有批量联系记录。</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% if logs %}
+      <h2 class="talent-section-title">发送明细</h2>
+      <div class="erp-grid-wrap">
+        <table class="list-table talent-pool-table" data-no-system-grid>
+          <thead><tr><th>人才</th><th>收件人</th><th>状态</th><th>错误</th><th>时间</th></tr></thead>
+          <tbody>
+            {% for row in logs %}
+              <tr>
+                <td>{% if row.person_id %}<a href="{{ url_for('talent_pool_detail', person_id=row.person_id) }}">{{ row.full_name or row.person_id }}</a>{% else %}—{% endif %}</td>
+                <td>{{ row.recipient or "—" }}</td>
+                <td>{{ row.status }}</td>
+                <td>{{ row.error_message or "—" }}</td>
+                <td>{{ row.sent_at }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% block title %}{{ person.full_name }} - 人才储备库{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='erp-ui.css', v=app_version) }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='talent-pool.css', v=app_version) }}">
+{% endblock %}
+{% block content %}
+<div class="erp-app erp-compact talent-pool-app">
+  <header class="erp-toolbar no-print">
+    <div class="erp-toolbar-title">{{ person.full_name }}<small>{{ person.role_label }} · {{ person.status_label }}</small></div>
+    <span class="erp-toolbar-spacer"></span>
+    <div class="erp-toolbar-group">
+      <a class="erp-btn" href="{{ url_for('talent_pool') }}">返回列表</a>
+      {% if can_edit %}
+        <a class="erp-btn primary" href="{{ url_for('talent_pool_edit', person_id=person.id) }}">编辑</a>
+        <form method="post" action="{{ url_for('talent_pool_archive', person_id=person.id) }}">
+          <button class="erp-btn" type="submit">归档</button>
+        </form>
+      {% endif %}
+      {% if can_delete %}
+        <form method="post" action="{{ url_for('talent_pool_delete', person_id=person.id) }}" onsubmit="return confirm('确定删除这条人才记录吗？');">
+          <button class="erp-btn danger" type="submit">删除</button>
+        </form>
+      {% endif %}
+    </div>
+  </header>
+  <div class="erp-body">
+    <section class="talent-detail-grid">
+      <div><span>电话</span><strong>{{ person.phone or "—" }}</strong></div>
+      <div><span>邮箱</span><strong>{{ person.email or "—" }}</strong></div>
+      <div><span>地点</span><strong>{{ person.location or "—" }}</strong></div>
+      <div><span>来源</span><strong>{{ person.source_channel or "—" }}</strong></div>
+      <div><span>语言</span><strong>{{ person.languages or "—" }}{% if person.bilingual %} · 双语{% endif %}</strong></div>
+      <div><span>年龄</span><strong>{{ person.age_display if person.age_display is not none else "—" }}{% if person.birth_year %}（{{ person.birth_year }}）{% endif %}</strong></div>
+      <div><span>期望薪酬</span><strong>{{ person.expected_compensation or "—" }}</strong></div>
+      <div><span>到岗</span><strong>{{ person.availability or "—" }}</strong></div>
+      <div class="talent-span"><span>社交主页</span><strong>{% if person.social_profile_url %}<a href="{{ person.social_profile_url }}" target="_blank" rel="noopener">{{ person.social_profile_url }}</a>{% else %}—{% endif %}</strong></div>
+      <div class="talent-span"><span>执照与证书</span><strong>{{ person.licenses or "—" }}</strong></div>
+      <div class="talent-span"><span>经验摘要</span><strong class="talent-pre">{{ person.experience_summary or "—" }}</strong></div>
+      <div class="talent-span"><span>内部备注</span><strong class="talent-pre">{{ person.notes or "—" }}</strong></div>
+      <div class="talent-span"><span>标签</span>
+        <strong class="talent-tags">
+          {% for tag in person.tags %}<span class="talent-tag">{{ tag.name }}</span>{% else %}—{% endfor %}
+        </strong>
+      </div>
+      <div class="talent-span"><span>简历</span>
+        <strong>
+          {% if person.resume_stored_filename %}
+            <a class="erp-btn" href="{{ url_for('talent_pool_resume', person_id=person.id) }}">下载 {{ person.resume_original_filename }}</a>
+          {% else %}—{% endif %}
+        </strong>
+      </div>
+    </section>
+
+    <h2 class="talent-section-title">联系记录</h2>
+    <div class="erp-grid-wrap">
+      <table class="list-table talent-pool-table" data-no-system-grid>
+        <thead><tr><th>时间</th><th>渠道</th><th>收件人</th><th>主题</th><th>状态</th><th>发送人</th><th>错误</th></tr></thead>
+        <tbody>
+          {% for row in outreach %}
+            <tr>
+              <td>{{ row.sent_at }}</td>
+              <td>{{ "邮件" if row.channel == "email" else "短信" }}</td>
+              <td>{{ row.recipient or "—" }}</td>
+              <td>{{ row.subject or "—" }}</td>
+              <td>{{ row.status }}</td>
+              <td>{{ row.sent_by_name or "—" }}</td>
+              <td>{{ row.error_message or "—" }}</td>
+            </tr>
+          {% else %}
+            <tr><td colspan="7" class="talent-empty">还没有联系记录。</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

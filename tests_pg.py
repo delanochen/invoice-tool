@@ -409,6 +409,7 @@ def _apply_later_test_migrations(conn):
     conn.execute((PROJECT_ROOT / 'migrations/postgresql/0336-field-service-report.sql').read_text(encoding='utf-8'))
     conn.execute((PROJECT_ROOT / 'migrations/postgresql/0338-service-order-financial-status.sql').read_text(encoding='utf-8'))
     conn.execute((PROJECT_ROOT / 'migrations/postgresql/0339-manufacturer-report-template.sql').read_text(encoding='utf-8'))
+    conn.execute((PROJECT_ROOT / 'migrations/postgresql/0340-talent-pool.sql').read_text(encoding='utf-8'))
 
 
 def reset_for_class():

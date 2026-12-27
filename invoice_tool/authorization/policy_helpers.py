@@ -498,6 +498,19 @@ def required_action_for_request(*, g, request):
         # 导出额外要求 export。复核动作仍走 4A 的 tax_review.review。）
         "cpa_workpaper": ("annual_tax_summary", "view"),
         "cpa_workpaper_export": ("annual_tax_summary", "export"),
+        "talent_pool": ("talent_pool", "view"),
+        "talent_pool_detail": ("talent_pool", "view"),
+        "talent_pool_resume": ("talent_pool", "view"),
+        "talent_pool_tags": ("talent_pool", "view"),
+        "talent_pool_outreach": ("talent_pool", "view"),
+        "talent_pool_create": ("talent_pool", "create"),
+        "talent_pool_import": ("talent_pool", "create"),
+        "talent_pool_edit": ("talent_pool", "edit"),
+        "talent_pool_archive": ("talent_pool", "edit"),
+        "talent_pool_bulk_tag": ("talent_pool", "edit"),
+        "talent_pool_delete": ("talent_pool", "delete"),
+        "talent_pool_outreach_preview": ("talent_pool", "send"),
+        "talent_pool_outreach_send": ("talent_pool", "send"),
     }
     return method_rules.get((endpoint, method)) or endpoint_rules.get(endpoint)
 

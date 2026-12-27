@@ -1,0 +1,196 @@
+{% extends "base.html" %}
+{% block title %}人才储备库 - 发票工具{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='erp-ui.css', v=app_version) }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='talent-pool.css', v=app_version) }}">
+{% endblock %}
+{% block content %}
+<div class="erp-app erp-compact talent-pool-app" data-talent-pool>
+  <header class="erp-toolbar no-print">
+    <div class="erp-toolbar-title">人才储备库<small>求职者与一线工人 · 标签筛选与批量联系</small></div>
+    <span class="erp-badge"><span data-talent-count>{{ people|length }}</span> 人</span>
+    <span class="erp-toolbar-spacer"></span>
+    <div class="erp-toolbar-group">
+      {% if can_create %}
+        <a class="erp-btn primary" href="{{ url_for('talent_pool_create') }}">新增人才</a>
+        <button class="erp-btn" type="button" data-open-dialog="talentImportDialog">导入 JSON / CSV</button>
+      {% endif %}
+      <a class="erp-btn" href="{{ url_for('talent_pool_tags') }}">标签管理</a>
+      {% if can_send %}
+        <button class="erp-btn" type="button" data-open-outreach="email">批量发邮件</button>
+        <button class="erp-btn" type="button" data-open-outreach="sms">批量发短信</button>
+      {% endif %}
+      <a class="erp-btn" href="{{ url_for('talent_pool_outreach') }}">联系记录</a>
+    </div>
+  </header>
+
+  <div class="erp-body">
+    <form method="get" class="erp-filter talent-pool-filter" data-talent-filter>
+      <label class="erp-field">关键词
+        <input type="search" name="q" value="{{ filters.q }}" placeholder="姓名、电话、邮箱、经验、备注">
+      </label>
+      <div class="erp-field talent-tag-filter">
+        <span>标签</span>
+        <details>
+          <summary>{% if filters.tag_ids %}已选 {{ filters.tag_ids|length }} 个{% else %}全部标签{% endif %}</summary>
+          <div class="talent-tag-filter-list">
+            {% for tag in tags %}
+              <label class="talent-check"><input type="checkbox" name="tag_id" value="{{ tag.id }}" {% if tag.id|string in filters.tag_ids or tag.id in filters.tag_ids %}checked{% endif %}> {{ tag.name }}</label>
+            {% endfor %}
+          </div>
+        </details>
+      </div>
+      <label class="erp-field">年龄段
+        <select name="age_bracket">
+          <option value="">全部年龄</option>
+          {% for key in age_brackets %}
+            <option value="{{ key }}" {% if filters.age_bracket == key %}selected{% endif %}>{{ key }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label class="erp-field">最小年龄
+        <input type="number" name="min_age" min="14" max="90" value="{{ filters.min_age }}">
+      </label>
+      <label class="erp-field">最大年龄
+        <input type="number" name="max_age" min="14" max="90" value="{{ filters.max_age }}">
+      </label>
+      <label class="erp-field">语言
+        <select name="language">
+          <option value="">全部语言</option>
+          {% for lang in ["English", "Spanish", "Chinese"] %}
+            <option value="{{ lang }}" {% if filters.language == lang %}selected{% endif %}>{{ lang }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label class="erp-field">状态
+        <select name="status">
+          <option value="">全部状态</option>
+          {% for key, label in status_labels.items() %}
+            <option value="{{ key }}" {% if filters.status == key %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label class="erp-field">来源
+        <select name="source">
+          <option value="">全部来源</option>
+          {% for source in sources %}
+            <option value="{{ source }}" {% if filters.source == source %}selected{% endif %}>{{ source }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label class="erp-field">城市
+        <input type="text" name="city" value="{{ filters.city }}" list="talentCities" placeholder="Houston">
+      </label>
+      <label class="erp-field talent-check"><input type="checkbox" name="bilingual" value="1" {% if filters.bilingual %}checked{% endif %}> 双语</label>
+      <label class="erp-field talent-check"><input type="checkbox" name="has_email" value="1" {% if filters.has_email %}checked{% endif %}> 有邮箱</label>
+      <label class="erp-field talent-check"><input type="checkbox" name="has_phone" value="1" {% if filters.has_phone %}checked{% endif %}> 有电话</label>
+      <label class="erp-field talent-check"><input type="checkbox" name="include_archived" value="1" {% if filters.include_archived %}checked{% endif %}> 含归档</label>
+      <div class="erp-filter-actions">
+        <button class="erp-btn primary" type="submit">筛选</button>
+        <a class="erp-btn" href="{{ url_for('talent_pool') }}">重置</a>
+      </div>
+    </form>
+    <datalist id="talentCities">{% for city in cities %}<option value="{{ city }}"></option>{% endfor %}</datalist>
+
+    {% if can_edit %}
+    <form method="post" action="{{ url_for('talent_pool_bulk_tag') }}" class="talent-bulk-bar" data-bulk-tag-form>
+      <label class="erp-field">批量标签
+        <select name="tag_id">
+          {% for tag in tags %}<option value="{{ tag.id }}">{{ tag.name }}</option>{% endfor %}
+        </select>
+      </label>
+      <button class="erp-btn" type="submit" name="mode" value="add">添加标签</button>
+      <button class="erp-btn" type="submit" name="mode" value="remove">移除标签</button>
+      <label class="talent-check"><input type="checkbox" data-select-all> 全选当前列表</label>
+      <span class="muted-line" data-selected-count>已选 0 人</span>
+    </form>
+    {% endif %}
+
+    <div class="erp-grid-wrap">
+      <table class="list-table talent-pool-table" data-talent-table data-no-system-grid>
+        <thead>
+          <tr>
+            <th class="talent-col-check">选</th>
+            <th>姓名</th>
+            <th>电话</th>
+            <th>邮箱</th>
+            <th>城市</th>
+            <th>岗位</th>
+            <th>状态</th>
+            <th>语言</th>
+            <th>年龄</th>
+            <th>来源</th>
+            <th>标签</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for person in people %}
+            <tr>
+              <td class="talent-col-check"><input type="checkbox" name="person_ids" value="{{ person.id }}" data-person-check></td>
+              <td><a href="{{ url_for('talent_pool_detail', person_id=person.id) }}">{{ person.full_name }}</a></td>
+              <td>{{ person.phone or "—" }}</td>
+              <td>{{ person.email or "—" }}</td>
+              <td>{{ person.city or person.location or "—" }}</td>
+              <td>{{ person.role_label }}</td>
+              <td>{{ person.status_label }}</td>
+              <td>{{ person.languages or "—" }}{% if person.bilingual %} · 双语{% endif %}</td>
+              <td>{{ person.age_display if person.age_display is not none else "—" }}</td>
+              <td>{{ person.source_channel or "—" }}</td>
+              <td class="talent-tags">
+                {% for tag in person.tags %}
+                  <span class="talent-tag">{{ tag.name }}</span>
+                {% else %}—{% endfor %}
+              </td>
+            </tr>
+          {% else %}
+            <tr><td colspan="11" class="talent-empty">还没有符合条件的人才。可新增或导入收集到的 JSON / CSV。</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+{% if can_create %}
+<dialog id="talentImportDialog" class="modal talent-dialog">
+  <div class="modal-header"><h2>导入 JSON / CSV</h2><button class="erp-btn" type="button" data-close-dialog="talentImportDialog">关闭</button></div>
+  <p class="muted-line">支持 candidates.json、field_workers.json 和标准 CSV。按邮箱、电话或姓名+主页去重，重复记录会合并标签。</p>
+  <form method="post" action="{{ url_for('talent_pool_import') }}" enctype="multipart/form-data" class="form-stack">
+    <label>选择文件
+      <input type="file" name="import_file" accept=".json,.csv,application/json,text/csv" required>
+    </label>
+    <div class="form-actions"><button class="erp-btn primary" type="submit">开始导入</button></div>
+  </form>
+</dialog>
+{% endif %}
+
+{% if can_send %}
+<dialog id="talentOutreachDialog" class="modal talent-dialog">
+  <div class="modal-header"><h2 data-outreach-title>批量发邮件</h2><button class="erp-btn" type="button" data-close-dialog="talentOutreachDialog">关闭</button></div>
+  <p class="talent-sms-help" data-sms-help {% if sms_configured %}hidden{% endif %}>{{ sms_help }}</p>
+  <p class="muted-line" data-outreach-preview>请先勾选人才，或选择“发送当前筛选结果”。</p>
+  <form method="post" action="{{ url_for('talent_pool_outreach_send') }}" data-outreach-form>
+    <input type="hidden" name="channel" value="email" data-outreach-channel>
+    <input type="hidden" name="select_filtered" value="0" data-select-filtered>
+    {% for key, value in filters.items() if key != "tag_ids" %}
+      <input type="hidden" name="{{ key }}" value="{{ value }}">
+    {% endfor %}
+    {% for tag_id in filters.tag_ids %}
+      <input type="hidden" name="tag_id" value="{{ tag_id }}">
+    {% endfor %}
+    <div data-outreach-ids></div>
+    <label class="talent-check"><input type="checkbox" data-select-filtered-box> 发送当前筛选结果（忽略勾选）</label>
+    <label data-email-subject>主题
+      <input type="text" name="subject" maxlength="200" placeholder="例如：Prasinos Power 岗位沟通">
+    </label>
+    <label>正文
+      <textarea name="body" rows="8" required placeholder="可用 {{ '{{name}}' }}、{{ '{{email}}' }}、{{ '{{phone}}' }}、{{ '{{city}}' }}"></textarea>
+    </label>
+    <div class="form-actions">
+      <button class="erp-btn primary" type="submit" data-outreach-submit>确认发送</button>
+    </div>
+  </form>
+</dialog>
+{% endif %}
+<script src="{{ url_for('static', filename='talent-pool.js', v=app_version) }}"></script>
+{% endblock %}
