@@ -2,7 +2,10 @@ import SwiftUI
 
 struct LoginView: View {
     @ObservedObject var model: AppModel
-    @State private var server = UserDefaults.standard.string(forKey: "serverURL") ?? ""
+    @State private var server = {
+        let saved = UserDefaults.standard.string(forKey: "serverURL")?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return saved.isEmpty ? "https://invoice.prasinospower.com" : saved
+    }()
     @State private var email = KeychainStore.get("email") ?? ""
     @State private var password = ""
     @State private var busy = false
@@ -10,20 +13,20 @@ struct LoginView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section(String(localized: "login.server")) {
-                    TextField(String(localized: "login.server.placeholder"), text: $server)
+                Section(model.localized("login.server")) {
+                    TextField(model.localized("login.server.placeholder"), text: $server)
                         .textInputAutocapitalization(.never)
                         .keyboardType(.URL)
                         .autocorrectionDisabled()
                         .frame(minHeight: PPTheme.touch)
                 }
                 Section {
-                    TextField(String(localized: "login.email"), text: $email)
+                    TextField(model.localized("login.email"), text: $email)
                         .textInputAutocapitalization(.never)
                         .keyboardType(.emailAddress)
                         .textContentType(.username)
                         .frame(minHeight: PPTheme.touch)
-                    SecureField(String(localized: "login.password"), text: $password)
+                    SecureField(model.localized("login.password"), text: $password)
                         .textContentType(.password)
                         .frame(minHeight: PPTheme.touch)
                 }
@@ -31,7 +34,7 @@ struct LoginView: View {
                     Text(message).foregroundStyle(.red)
                 }
                 Section {
-                    Button(String(localized: "login.submit")) {
+                    Button(model.localized("login.submit")) {
                         Task { await submit() }
                     }
                     .buttonStyle(PPPrimaryButtonStyle())
@@ -40,7 +43,7 @@ struct LoginView: View {
                     .listRowBackground(Color.clear)
                 }
             }
-            .navigationTitle(String(localized: "login.title"))
+            .navigationTitle(model.localized("login.title"))
             .tint(PPTheme.brand)
         }
     }
@@ -57,14 +60,14 @@ struct UnlockView: View {
 
     var body: some View {
         VStack(spacing: 20) {
-            Text(String(localized: "unlock.title"))
+            Text(model.localized("unlock.title"))
                 .font(.title2.weight(.semibold))
                 .foregroundStyle(PPTheme.ink)
-            Button(String(localized: "unlock.faceid")) {
+            Button(model.localized("unlock.faceid")) {
                 Task { await model.unlockWithBiometrics() }
             }
             .buttonStyle(PPPrimaryButtonStyle())
-            Button(String(localized: "unlock.password")) {
+            Button(model.localized("unlock.password")) {
                 model.requirePasswordLogin()
             }
             .buttonStyle(PPSecondaryButtonStyle())

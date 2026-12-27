@@ -17,9 +17,28 @@ final class AppModel: ObservableObject {
     @Published var albumPresented = false
     @Published var cameraTitle = ""
     @Published var cameraTags: [CameraTag] = []
+    @Published var webLanguage = Locale.preferredLanguages.first ?? "en"
 
     weak var webView: WKWebView?
     private var cameraContinuation: CheckedContinuation<[CameraCaptureResult], Never>?
+
+    var usesChineseUI: Bool {
+        let web = webLanguage.lowercased()
+        if web.hasPrefix("zh") { return true }
+        if web.hasPrefix("en") { return false }
+        return (Locale.preferredLanguages.first ?? "").lowercased().hasPrefix("zh")
+    }
+
+    func localized(_ key: String) -> String {
+        let locale = Locale(identifier: usesChineseUI ? "zh-Hans" : "en")
+        return String(localized: String.LocalizationValue(key), locale: locale)
+    }
+
+    func applyWebLanguage(_ language: String) {
+        let trimmed = language.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, trimmed != webLanguage else { return }
+        webLanguage = trimmed
+    }
 
     init() {
         SessionClient.shared.restoreSavedServer()
@@ -73,8 +92,8 @@ final class AppModel: ObservableObject {
     }
 
     func openInternal(_ path: String) {
-        selectedTab = path.contains("ledger") || path.contains("photos") ? 2 : (path.contains("profile") ? 3 : 1)
-        if let webView { Task { await load(path: path, in: webView) } }
+        selectedTab = path.contains("ledger") || path.contains("photos") ? 2 : (path.contains("profile") ? 3 : (path.contains("order") ? 1 : 0))
+        if let webView { Task { await load(path: path.hasPrefix("/") ? path : tabPath, in: webView) } }
     }
 
     func presentCamera(title: String, tags: [CameraTag]) async -> [CameraCaptureResult] {

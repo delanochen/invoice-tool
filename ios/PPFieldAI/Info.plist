@@ -2,8 +2,12 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>BGTaskSchedulerPermittedIdentifiers</key>
+	<array>
+		<string>com.prasinospower.fieldai.upload</string>
+	</array>
 	<key>CFBundleDevelopmentRegion</key>
-	<string>zh_CN</string>
+	<string>zh-Hans</string>
 	<key>CFBundleDisplayName</key>
 	<string>PP Field AI</string>
 	<key>CFBundleExecutable</key>
@@ -12,6 +16,11 @@
 	<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>en</string>
+		<string>zh-Hans</string>
+	</array>
 	<key>CFBundleName</key>
 	<string>$(PRODUCT_NAME)</string>
 	<key>CFBundlePackageType</key>
@@ -24,6 +33,30 @@
 	<false/>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
+	<key>NSCameraUsageDescription</key>
+	<string>用于拍摄现场工单照片、铭牌和设备信息。</string>
+	<key>NSFaceIDUsageDescription</key>
+	<string>用于解锁已登录的 PP Field AI，避免他人直接进入现场账号。</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>用于连接团队内部的现场工作服务器。</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>用于核对现场位置与工单站点距离，并写入照片水印。</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>现场拍照不录音。若系统相机流程请求麦克风，仅用于兼容拍摄会话。</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>用于把现场照片保存到系统相册。</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>用于选择现场照片并保存拍摄结果到相册。</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>fetch</string>
+		<string>processing</string>
+	</array>
 	<key>UILaunchScreen</key>
 	<dict/>
 	<key>UIRequiresFullScreen</key>
@@ -41,33 +74,5 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
-	<key>UIBackgroundModes</key>
-	<array>
-		<string>fetch</string>
-		<string>processing</string>
-	</array>
-	<key>BGTaskSchedulerPermittedIdentifiers</key>
-	<array>
-		<string>com.prasinospower.fieldai.upload</string>
-	</array>
-	<key>NSCameraUsageDescription</key>
-	<string>用于拍摄现场工单照片、铭牌和设备信息。</string>
-	<key>NSPhotoLibraryUsageDescription</key>
-	<string>用于选择现场照片并保存拍摄结果到相册。</string>
-	<key>NSPhotoLibraryAddUsageDescription</key>
-	<string>用于把现场照片保存到系统相册。</string>
-	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>用于核对现场位置与工单站点距离，并写入照片水印。</string>
-	<key>NSFaceIDUsageDescription</key>
-	<string>用于解锁已登录的 PP Field AI，避免他人直接进入现场账号。</string>
-	<key>NSMicrophoneUsageDescription</key>
-	<string>现场拍照不录音。若系统相机流程请求麦克风，仅用于兼容拍摄会话。</string>
-	<key>NSLocalNetworkUsageDescription</key>
-	<string>用于连接团队内部的现场工作服务器。</string>
-	<key>NSAppTransportSecurity</key>
-	<dict>
-		<key>NSAllowsLocalNetworking</key>
-		<true/>
-	</dict>
 </dict>
 </plist>

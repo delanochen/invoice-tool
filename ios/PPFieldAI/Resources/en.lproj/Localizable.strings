@@ -13,7 +13,7 @@
 "unlock.password" = "Sign in again with password";
 "tab.camera" = "Camera";
 "tab.orders" = "Orders";
-"tab.ledger" = "Ledger";
+"tab.ledger" = "Logs";
 "tab.profile" = "Me";
 "camera.capture" = "Capture";
 "camera.close" = "Close";
