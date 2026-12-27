@@ -1,9 +1,15 @@
 """Explicit registration for customer and site endpoints."""
 
-from flask import abort, flash, g, redirect, render_template, request, session, url_for
+from urllib.parse import quote
+
+from flask import Response, abort, flash, g, redirect, render_template, request, session, url_for
 
 from database import IntegrityError
-from invoice_tool.service_reports.manufacturer_templates import MAX_TEMPLATE_BYTES, prepare_report_template
+from invoice_tool.service_reports.manufacturer_templates import (
+    MAX_TEMPLATE_BYTES,
+    prepare_report_template,
+    report_template_grid,
+)
 from invoice_tool.presentation.delete_response import delete_response
 from invoice_tool.customers.services import (
     localized_state_name,
@@ -369,6 +375,49 @@ def register_customer_routes(
             db().rollback()
             flash("厂家编号重复，请换一个编号。", "error")
         return redirect(url_for("manufacturers"))
+
+    def manufacturer_template_record(manufacturer_id):
+        if not has_action_permission("manufacturers", "view"):
+            abort(403)
+        manufacturer = db().execute(
+            """select id, manufacturer_number, name, report_template_name, report_template_content
+               from manufacturers where id = ?""",
+            (manufacturer_id,),
+        ).fetchone()
+        if manufacturer is None:
+            abort(404)
+        if not manufacturer["report_template_name"] or manufacturer["report_template_content"] is None:
+            abort(404)
+        return manufacturer
+
+    @login_required
+    def download_manufacturer_template(manufacturer_id):
+        manufacturer = manufacturer_template_record(manufacturer_id)
+        filename = manufacturer["report_template_name"]
+        response = Response(
+            bytes(manufacturer["report_template_content"]),
+            mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        )
+        response.headers["Content-Disposition"] = (
+            f'attachment; filename="report-template.xlsx"; filename*=UTF-8\'\'{quote(filename)}'
+        )
+        response.headers["Cache-Control"] = "no-store"
+        return response
+
+    @login_required
+    def preview_manufacturer_template(manufacturer_id):
+        manufacturer = manufacturer_template_record(manufacturer_id)
+        try:
+            grid = report_template_grid(bytes(manufacturer["report_template_content"]))
+        except ValueError as error:
+            flash(str(error), "error")
+            return redirect(url_for("manufacturers"))
+        return render_template(
+            "manufacturer_template_preview.html",
+            manufacturer=manufacturer,
+            template_name=manufacturer["report_template_name"],
+            grid=grid,
+        )
 
     @login_required
     def delete_manufacturer(manufacturer_id):
@@ -759,6 +808,8 @@ def register_customer_routes(
     app.add_url_rule('/manufacturers', endpoint='manufacturers', view_func=manufacturers, methods=['GET', 'POST'])
     app.add_url_rule('/manufacturers/<int:manufacturer_id>/edit', endpoint='edit_manufacturer', view_func=edit_manufacturer, methods=['POST'])
     app.add_url_rule('/manufacturers/<int:manufacturer_id>/delete', endpoint='delete_manufacturer', view_func=delete_manufacturer, methods=['POST'])
+    app.add_url_rule('/manufacturers/<int:manufacturer_id>/report-template', endpoint='download_manufacturer_template', view_func=download_manufacturer_template, methods=['GET'])
+    app.add_url_rule('/manufacturers/<int:manufacturer_id>/report-template/preview', endpoint='preview_manufacturer_template', view_func=preview_manufacturer_template, methods=['GET'])
     app.add_url_rule('/buyers', endpoint='buyers', view_func=buyers, methods=['GET', 'POST'])
     app.add_url_rule('/buyers/import', endpoint='import_buyers', view_func=import_buyers, methods=['POST'])
     app.add_url_rule('/buyers/<int:buyer_id>/edit', endpoint='edit_buyer', view_func=edit_buyer, methods=['GET', 'POST'])
@@ -773,6 +824,8 @@ def register_customer_routes(
         "manufacturers": manufacturers,
         "edit_manufacturer": edit_manufacturer,
         "delete_manufacturer": delete_manufacturer,
+        "download_manufacturer_template": download_manufacturer_template,
+        "preview_manufacturer_template": preview_manufacturer_template,
         "buyers": buyers,
         "import_buyers": import_buyers,
         "edit_buyer": edit_buyer,

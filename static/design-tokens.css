@@ -39,6 +39,8 @@
   --ui-size-brand-mark: 56px;
   --ui-size-erp-action: 28px;
   --ui-size-erp-action-compact: 32px;
+  /* 工单报告模板预览（只读表格）：窄屏保留可读列宽，超出部分由 .erp-grid-wrap 横向滚动。 */
+  --ui-size-report-template-min: 896px;
   --ui-erp-action-inset: 9px;
   /* Existing compact field controls and camera notification bounds. */
   --ui-field-segment-inset: 3px;
