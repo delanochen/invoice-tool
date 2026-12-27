@@ -451,6 +451,7 @@
 
   const verifiedFieldEn = {
   "水印：系统生成": "Watermark: system-generated",
+  "当前设备已不在维修中，本机草稿已保留。": "This equipment is no longer under repair. Local drafts have been kept.",
   "质保信息": "Warranty information",
   "液冷机产品型号": "Chiller product model",
   "历史照片上已打的标签不会因编辑或删除而改变。": "Editing or deleting a tag will not change tags on historical photos.",

@@ -2789,7 +2789,7 @@ def register_field_routes(app, api):
         db = api['db']()
         row = db.execute(
             'select id, order_id, completed_date, service_report_data, equipment_number, position_number '
-            'from field_repairs where id = ?', (repair_id,),
+            'from field_repairs where id = ? for update', (repair_id,),
         ).fetchone()
         if not row:
             return jsonify(ok=True, deleted=0)
@@ -2797,8 +2797,10 @@ def register_field_routes(app, api):
         if row['completed_date'] is None:
             return jsonify(error='仅可删除已结案的维修报告记录。'), 409
         details = json.loads(row['service_report_data'] or '{}')
+        if details.get('mode') == 'void':
+            return jsonify(ok=True, deleted=0)
         if details.get('mode') != 'repair':
-            return jsonify(error='该维修报告已删除。'), 409
+            return jsonify(error='仅可删除已结案的维修报告记录。'), 409
         details['mode'] = 'void'
         db.execute('update field_repairs set service_report_data = ? where id = ?',
                    (json.dumps(details, ensure_ascii=False), repair_id))

@@ -1173,6 +1173,7 @@
     if (name === 'orders') renderOrders();
     if (name === 'ledger') { seedLedgerDateDefaults(); loadLedger(); }
     if (name === 'profile') renderManageTags();
+    if (name === 'camera') autoRefreshPendingRepairs();
   }
   // 台账不筛选直接查询会返回全部照片（图片多，手机端很卡）。
   // 进入台账时给日期填上「仅今天」的默认范围，只拉当天照片。
@@ -1355,7 +1356,7 @@
     copy.addEventListener('click', async () => {
       try {
         await navigator.clipboard.writeText(address);
-        notice('地址已复制。');
+        if ($('notice').textContent === fieldText('无法复制地址，请长按地址手动复制。')) notice('');
       } catch {
         notice('无法复制地址，请长按地址手动复制。', true);
       }
@@ -3344,7 +3345,9 @@
     syncReportDate();
     $('completeRepair').textContent = fieldText(mode === 'batch' ? '标记为完成' : '结案');
   }
+  let reportLoadNumber = 0;
   async function loadChillerReports(showLinks = true, silent = false, auto = false, latest = false) {
+    const requestNumber = ++reportLoadNumber;
     const order = chosenOrder();
     if (!order) {
       if (showLinks && !silent) $('fieldReportDownloads').textContent = fieldText('请先选择工单，再查看维修报告。');
@@ -3352,8 +3355,9 @@
     }
     const date = syncReportDate();
     const url = '/api/field/orders/' + order.id + '/chiller-reports?date=' + encodeURIComponent(date) + (latest ? '&latest=1' : '');
-    const response = await requestAPI(url);
+    const response = await requestAPI(url, {cache:'no-store'});
     const data = await response.json().catch(() => null);
+    if (requestNumber !== reportLoadNumber) return;
     if (response.status === 401) throw new Error('登录已过期，请重新登录后查看。');
     if (response.status === 403) throw new Error('没有查看该工单报告的权限。');
     if (!response.ok || !data || !Array.isArray(data.rows)) {
@@ -3475,7 +3479,8 @@
   }
   let pendingDeleteRepair = null;
   function confirmDeleteRepairRecord(token, label, date) {
-    pendingDeleteRepair = token;
+    if ($('confirmDeleteRepairRecord').disabled || $('deleteRepairRecordDialog').open) return;
+    pendingDeleteRepair = {token, orderId:chosenOrder()?.id, date};
     $('deleteRepairRecordLabel').textContent = label;
     $('deleteRepairRecordDate').textContent = date;
     $('deleteRepairRecordDialog').showModal();
@@ -3526,28 +3531,48 @@
       button.disabled = false;
     }
   });
-  $('cancelDeleteRepairRecord').addEventListener('click', () => $('deleteRepairRecordDialog').close());
+  function closeDeleteRepairRecord() {
+    pendingDeleteRepair = null;
+    $('deleteRepairRecordDialog').close();
+  }
+  $('cancelDeleteRepairRecord').addEventListener('click', closeDeleteRepairRecord);
+  $('deleteRepairRecordDialog').addEventListener('cancel', event => {
+    if ($('confirmDeleteRepairRecord').disabled) event.preventDefault();
+    else pendingDeleteRepair = null;
+  });
   $('confirmDeleteRepairRecord').addEventListener('click', async () => {
-    const token = pendingDeleteRepair;
-    if (!token) return;
+    const selection = pendingDeleteRepair;
     const button = $('confirmDeleteRepairRecord');
-    button.disabled = true;
+    const cancel = $('cancelDeleteRepairRecord');
+    if (!selection || button.disabled) return;
+    button.disabled = cancel.disabled = true;
     try {
       const response = await requestAPI('/api/field/repairs/record/delete', {
         method: 'POST',
         headers: {'Content-Type': 'application/json', 'X-Field-Token': profile.csrf},
-        body: JSON.stringify({token}),
+        body: JSON.stringify({token:selection.token}),
       });
       const result = await response.json().catch(() => ({}));
       if (!response.ok || !result.ok) throw new Error(result.error || '删除失败，请刷新后重试。');
-      $('deleteRepairRecordDialog').close();
-      pendingDeleteRepair = null;
+      closeDeleteRepairRecord();
       notice('');
-      autoLoadChillerReports();
+      // The old progress-only refresh left the stale delete button and export
+      // count visible. Invalidate any older GET and redraw the actual list.
+      if (chosenOrder()?.id === selection.orderId && $('fieldReportDate').value === selection.date) {
+        const list = $('fieldReportDownloads');
+        list.textContent = fieldText('正在查询维修报告…');
+        try {
+          await loadChillerReports(true);
+        } catch (error) {
+          if (chosenOrder()?.id === selection.orderId && $('fieldReportDate').value === selection.date) {
+            list.textContent = fieldText(error.message);
+          }
+        }
+      }
     } catch (error) {
       notice(error.message, true);
     } finally {
-      button.disabled = false;
+      button.disabled = cancel.disabled = false;
     }
   });
   function autoLoadChillerReports(latest = false) {
@@ -3702,41 +3727,100 @@
   });
   async function repairRequest(order, body) {
     const options = body ? {method:'POST', headers:{'Content-Type':'application/json','X-Field-Token':profile.csrf},
-      body:JSON.stringify(body)} : {};
+      body:JSON.stringify(body)} : {cache:'no-store'};
     const response = await requestAPI('/api/field/orders/'+order.id+'/repair-records', options);
     const result = await response.json().catch(()=>({}));
     if (!response.ok) throw new Error(result.error || '无法保存或读取维修记录，请检查网络。');
     return result;
   }
-  async function refreshPendingRepairs() {
+  let pendingRepairRequestNumber = 0, pendingRepairsLoading = 0, pendingRepairOrderKey = '';
+  const pendingRepairRefreshMs = 15000;
+  function canRefreshPendingRepairs() {
+    return identityReady && profile && chosenOrder() && navigator.onLine && !document.hidden &&
+      document.body.dataset.panel === 'camera' && !cameraSelection && !taking && !processingFiles &&
+      !captureContext && !syncing && !ocrBusy && !manualUploadInProgress && !repairClosing &&
+      !faultPhotos.length && !$('startRepair').disabled && !$('saveDevice').disabled &&
+      !document.querySelector('dialog[open]') && document.activeElement !== $('pendingRepairs');
+  }
+  function autoRefreshPendingRepairs() {
+    if (!canRefreshPendingRepairs() || pendingRepairsLoading) return;
+    refreshPendingRepairs({background:true}).catch(() => {});
+  }
+  async function refreshPendingRepairs({background=false} = {}) {
     const order = chosenOrder();
-    const selected = activeRepair?.id || '';
-    pendingRepairRows = [];
-    $('pendingRepairs').replaceChildren(new Option(fieldText('选择维修记录'),''));
+    const requestNumber = ++pendingRepairRequestNumber;
+    const accountId = profile?.user.id;
+    const orderKey = order && profile ? accountId + ':' + order.id : '';
+    const picker = $('pendingRepairs');
+    if (pendingRepairOrderKey !== orderKey) {
+      pendingRepairOrderKey = orderKey;
+      pendingRepairRows = [];
+      picker.replaceChildren(new Option(fieldText('选择维修记录'),''));
+      $('emptyRepairList').hidden = true;
+      $('deletePendingRepair').disabled = true;
+    }
     if (!order || !profile) return;
-    const prefix = 'field-repair:' + profile.user.id + ':' + order.id + ':';
-    const localRows = Object.keys(localStorage).filter(key => key.startsWith(prefix))
-      .map(key => JSON.parse(localStorage.getItem(key)).repair);
-    let rows = localRows;
-    if (navigator.onLine) {
-      try { rows = (await repairRequest(order)).rows; }
-      catch (error) { if (!localRows.length) throw error; }
+    const prefix = 'field-repair:' + orderKey + ':';
+    const localDrafts = Object.keys(localStorage).filter(key => key.startsWith(prefix))
+      .map(key => { try { return JSON.parse(localStorage.getItem(key)); } catch (_) { return null; } })
+      .filter(draft => draft?.repair);
+    let rows = localDrafts.filter(draft => !draft.no_longer_pending).map(draft => draft.repair);
+    let authoritative = false;
+    pendingRepairsLoading++;
+    try {
+      if (navigator.onLine) {
+        try {
+          const result = await repairRequest(order);
+          if (!Array.isArray(result.rows)) throw new Error('无法保存或读取维修记录，请检查网络。');
+          rows = result.rows;
+          authoritative = true;
+        } catch (error) {
+          // Background failures must never replace a live list with stale drafts.
+          if (background || !rows.length) throw error;
+        }
+      }
+      if (requestNumber !== pendingRepairRequestNumber || profile?.user.id !== accountId ||
+          chosenOrder()?.id !== order.id || (background && !canRefreshPendingRepairs())) return;
+      const selected = activeRepair?.id || picker.value;
+      const options = [['', fieldText('选择维修记录')], ...rows.map(row => {
+        const label = [row.position_number,row.equipment_number,row.container_number].filter(Boolean).join(' · ') || row.id.slice(0,8);
+        const owner = row.is_mine === false && row.owner_name ? ' · ' + fieldText('维修人员') + ' ' + row.owner_name : '';
+        return [row.id,label + owner];
+      })];
+      const existing = Array.from(picker.options, option => [option.value,option.text]);
+      pendingRepairRows = rows;
+      if (JSON.stringify(existing) !== JSON.stringify(options)) {
+        picker.replaceChildren(...options.map(([id,label]) => new Option(label,id)));
+      }
+      picker.value = rows.some(row => row.id === selected) ? selected : '';
+      $('emptyRepairList').hidden = rows.length > 0;
+      const selectedRepair = rows.find(row => row.id === picker.value);
+      $('deletePendingRepair').disabled = !selectedRepair || selectedRepair.can_delete === false;
+      // A record absent from a successful server response is no longer open.
+      // Preserve local report/photo drafts; do not restore it from an offline cache.
+      if (authoritative) {
+        const active = activeRepair;
+        if (active && active.order_id === order.id && !rows.some(row => row.id === active.id) && canRefreshPendingRepairs() &&
+            !document.activeElement?.matches('input, textarea, select, [contenteditable="true"]')) {
+          if (await switchRepair(null)) notice('当前设备已不在维修中，本机草稿已保留。', true);
+        }
+        const known = new Set(rows.map(row => row.id));
+        for (const id of new Set([...localDrafts.map(draft => draft.repair.id), active?.id].filter(Boolean))) {
+          if (known.has(id)) continue;
+          const key = prefix + id;
+          try {
+            const draft = JSON.parse(localStorage.getItem(key) || 'null');
+            if (draft && !draft.no_longer_pending) localStorage.setItem(key, JSON.stringify({...draft, no_longer_pending:true}));
+          } catch (_) { /* Leave an unreadable draft untouched. */ }
+        }
+      }
+    } finally {
+      pendingRepairsLoading--;
     }
-    if (chosenOrder()?.id !== order.id) return;
-    pendingRepairRows = rows;
-    $('emptyRepairList').hidden = rows.length > 0;
-    for (const row of pendingRepairRows) {
-      const label = [row.position_number,row.equipment_number,row.container_number].filter(Boolean).join(' · ') || row.id.slice(0,8);
-      const owner = row.is_mine === false && row.owner_name ? ` · ${fieldText('维修人员')} ${row.owner_name}` : '';
-      $('pendingRepairs').add(new Option(label + owner,row.id));
-    }
-    if (selected && pendingRepairRows.some(row => row.id === selected)) $('pendingRepairs').value = selected;
-    const selectedRepair = pendingRepairRows.find(row => row.id === $('pendingRepairs').value);
-    $('deletePendingRepair').disabled = !selectedRepair || selectedRepair.can_delete === false;
-
   }
   $('loadPendingRepairs').addEventListener('click', () => refreshPendingRepairs().catch(error=>notice(error.message,true)));
   $('pendingRepairs').addEventListener('change', () => {
+    $('pendingRepairs').blur();
     const selectedRepair = pendingRepairRows.find(row => row.id === $('pendingRepairs').value);
     $('deletePendingRepair').disabled = !selectedRepair || selectedRepair.can_delete === false;
     if (taking || processingFiles || captureContext || syncing) return;
@@ -4475,8 +4559,9 @@
   $('fieldLogout').addEventListener('click', () => { localStorage.removeItem(SESSION_KEY); identityReady = false; stopCamera(); });
   window.addEventListener('storage', event => { if (event.key === SESSION_KEY && event.newValue === null) lock('账号已退出，请重新登录。'); });
   // 页面重新可见或从缓存恢复时，缓存的 IDB 句柄可能已被系统关闭：只作废缓存，下次访问自动重连。
-  document.addEventListener('visibilitychange', () => { if (document.hidden) stopCamera(); else { invalidateDB(); if (!taking) bootstrap(); } });
-  window.addEventListener('online',bootstrap); window.addEventListener('offline', () => { setFieldText('networkStatus', '离线暂存'); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) stopCamera(); else { invalidateDB(); if (!taking) bootstrap().then(autoRefreshPendingRepairs); } });
+  window.setInterval(autoRefreshPendingRepairs, pendingRepairRefreshMs);
+  window.addEventListener('online', () => bootstrap().then(autoRefreshPendingRepairs)); window.addEventListener('offline', () => { setFieldText('networkStatus', '离线暂存'); });
   window.addEventListener('pagehide',stopCamera);
   window.addEventListener('pageshow',() => { invalidateDB(); });
   window.addEventListener('beforeinstallprompt', event => { event.preventDefault(); installPrompt = event; $('installApp').hidden = false; });
