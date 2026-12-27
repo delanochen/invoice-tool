@@ -51,7 +51,7 @@
                 <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="4" y="6" width="16" height="14" rx="2"/><path d="M8 4v4m8-4v4M4 10h16"/></svg>
                 <span id="fieldReportDateText" aria-hidden="true"></span>
               </button>
-              <input id="fieldReportDate" type="date" aria-label="报告日期" tabindex="-1">
+              <input id="fieldReportDate" class="field-date-native" type="date" aria-label="报告日期" tabindex="-1">
               </div>
               <button class="field-touch-action" id="fieldReportList" type="button" aria-controls="fieldReportDownloads" aria-expanded="false">展开文件</button>
             </div>
@@ -76,7 +76,7 @@
           <section id="repairEquipment" class="device-entry-page" aria-labelledby="deviceEntryTitle" hidden>
             <div class="device-entry-content">
               <header class="device-entry-header">
-                <button id="cancelDevice" class="erp-btn" type="button">返回</button>
+                <button id="cancelDevice" class="field-touch-action" type="button">返回</button>
                 <h1 id="deviceEntryTitle">添加设备</h1>
               </header>
               <div class="repair-device-grid device-entry-location">
@@ -84,9 +84,9 @@
                 <label>集装箱号<input id="containerNumber" required maxlength="200" autocomplete="off"></label>
               </div>
               <div class="repair-after-actions">
-                <button id="adjustDeviceWatermarkTime" class="erp-btn" type="button"><svg class="watermark-time-icon" aria-hidden="true"><use href="#alarm-clock-icon"/></svg><span>调整时间</span></button>
-                <button id="recognizeDevice" class="erp-btn" type="button">拍铭牌并识别</button>
-                <button id="deviceInfoAlbum" class="erp-btn" type="button">相册识别</button>
+                <button id="adjustDeviceWatermarkTime" class="field-touch-action" type="button"><svg class="watermark-time-icon" aria-hidden="true"><use href="#alarm-clock-icon"/></svg><span>调整时间</span></button>
+                <button id="recognizeDevice" class="field-touch-action primary" type="button">拍铭牌并识别</button>
+                <button id="deviceInfoAlbum" class="field-touch-action" type="button">相册识别</button>
               </div>
               <div class="repair-device-grid">
                 <label>铭牌号<input id="equipmentNumber" required maxlength="200" autocomplete="off"></label>
@@ -95,7 +95,7 @@
               <label class="check-label"><input id="noEquipmentNumber" type="checkbox">无编号</label>
               <div id="deviceInfoPhotos" class="repair-photo-strip" aria-label="设备照片" hidden></div>
               <p id="fieldDeviceGuide" class="field-action-guide" role="status" hidden></p>
-              <div class="device-entry-footer"><button id="saveDevice" class="erp-btn primary" type="button">保存设备</button></div>
+              <div class="device-entry-footer"><button id="saveDevice" class="field-touch-action primary" type="button">保存设备</button></div>
             </div>
           </section>
           <div id="repairControls" class="repair-card" hidden>
@@ -107,7 +107,7 @@
           </div>
           <div id="repairResultFields" class="repair-card" hidden>
             <p id="repairStage" class="muted" role="status"></p>
-            <details class="repair-reference"><summary>设备资料</summary>
+            <div class="field-device-card"><details class="repair-reference"><summary>设备资料</summary>
             <dl id="repairDeviceSummary" class="repair-device-summary">
               <div><dt>位置号</dt><dd id="repairSummaryPosition"></dd></div>
               <div><dt>集装箱号</dt><dd id="repairSummaryContainer"></dd></div>
@@ -135,10 +135,9 @@
             </div>
             <p id="fieldCloseGuide" class="field-action-guide" role="status" hidden></p>
             <div class="repair-action-row">
-              <button id="saveWorkLog" class="erp-btn repair-wide" type="button" aria-label="暂存，稍后继续">暂存</button>
-              <button id="completeRepair" class="erp-btn primary repair-wide" type="button">结案</button>
-              <button id="viewDevicePhotos" class="erp-btn" type="button">查看本台照片</button>
-            </div>
+              <button id="completeRepair" class="field-touch-action primary repair-wide" type="button">结案</button>
+              <button id="viewDevicePhotos" class="field-touch-action" type="button"><svg class="field-device-action-icon" aria-hidden="true"><use href="#pt-other"/></svg><span>查看照片</span></button>
+            </div></div>
           </div>
           <p id="deviceStatus" class="muted" hidden>填写或识别设备信息后，点击“打开相机”即确认本组信息。</p>
         </fieldset>
@@ -186,9 +185,8 @@
         </section>
         </div>
       </div>
-      <div id="draftCard" class="card" hidden><div class="section-heading"><h2>待上传照片 <span id="queueCount">0</span></h2><div class="draft-actions"><button id="retryUpload" class="primary" type="button">上传照片</button><button id="deleteAllDrafts" type="button" class="danger">全部删除</button><details class="field-draft-options"><summary>更多</summary><button id="reconcileDrafts" type="button" hidden>归并旧草稿</button></details></div></div><p id="fieldUploadGuide" class="field-action-guide" role="status" hidden></p><div id="queueList"></div></div>
+      <div id="draftCard" class="card" hidden><div class="section-heading"><h2>待上传照片 <span id="queueCount">0</span></h2><div class="draft-actions"><button id="retryUpload" class="primary" type="button">上传照片</button><button id="deleteAllDrafts" type="button" class="danger">全部删除</button><button id="reconcileDrafts" type="button" hidden>归并旧草稿</button></div></div><p id="fieldUploadGuide" class="field-action-guide" role="status" hidden></p><div id="queueList"></div></div>
       <div id="deviceNoteSlot" hidden><label id="captureNote"><textarea id="photoNote" aria-label="备注" rows="4" maxlength="1000" placeholder="例如：设备铭牌、参数界面、更换部件"></textarea></label></div>
-      <button id="completeBatch" class="primary complete-batch" type="button" hidden disabled>请先拍照或选择照片</button>
     </section>
     <section data-panel="orders" hidden><div class="section-heading"><h1>我的工单</h1><button id="reloadOrders" class="field-touch-action" type="button">刷新</button></div><p class="muted">按距当前位置的远近排列。同一站点可有多个工单，请确认编号。</p><input id="orderSearch" type="search" placeholder="搜索工单、站点或客户" aria-label="搜索工单"><div id="orderList"></div><div class="card"><h2>没有对应工单？</h2><a id="createOrder" class="primary field-touch-action" href="/service-orders/new" hidden>新建工单</a><button id="requestOrder" class="field-touch-action" type="button">申请新建工单</button><p class="muted">联网后新建或申请；确认工单后再拍照归档。</p></div></section>
     <section data-panel="ledger" hidden><div class="section-heading"><h1>照片台账</h1></div>
@@ -197,7 +195,16 @@
         <label>工单<select id="ledgerOrder" name="order_id"><option value="">全部工单</option></select></label>
         <label><span class="field-label"><svg class="seg-icon" width="15" height="15" aria-hidden="true"><use href="#pt-nameplate"/></svg>照片类型</span><select id="ledgerPhotoType" name="photo_type"><option value="">全部类型</option><option value="equipment">设备</option><option value="arrival">进场</option><option value="departure">离场</option><option value="safety">自检</option></select></label>
         <label>铭牌号<input name="equipment_number"></label><label>位置号<input name="position_number"></label><label>集装箱号<input name="container_number"></label>
-        <div class="two-columns ledger-date-range"><label>开始日期<input name="date_from" type="date"></label><label>结束日期<input name="date_to" type="date"></label></div>
+        <div class="field-ledger-dates">
+          <div class="field-ledger-date"><label for="ledger_date_from">开始日期</label><div class="field-report-date-control">
+            <button class="field-touch-action field-report-date" type="button" aria-label="开始日期"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="4" y="6" width="16" height="14" rx="2"/><path d="M8 4v4m8-4v4M4 10h16"/></svg><span></span></button>
+            <input id="ledger_date_from" name="date_from" class="field-date-native" type="date" tabindex="-1">
+          </div></div>
+          <div class="field-ledger-date"><label for="ledger_date_to">结束日期</label><div class="field-report-date-control">
+            <button class="field-touch-action field-report-date" type="button" aria-label="结束日期"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="4" y="6" width="16" height="14" rx="2"/><path d="M8 4v4m8-4v4M4 10h16"/></svg><span></span></button>
+            <input id="ledger_date_to" name="date_to" class="field-date-native" type="date" tabindex="-1">
+          </div></div>
+        </div>
         <div class="ledger-filter-actions">
           <button class="field-touch-action primary" type="submit">查询</button><a id="exportLedger" class="field-touch-action" href="/api/field/photos.xlsx">导出台账</a><a id="repairReport" class="field-touch-action" href="/reports/field-repairs">维修清单</a>
           <button class="field-touch-action" type="button" id="ledgerGalleryToggle" aria-pressed="false">相册模式</button>

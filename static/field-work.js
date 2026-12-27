@@ -2507,7 +2507,7 @@
     taking = true; $('takePhoto').disabled = true;
     try { const context = await makeContext('camera'); if (context) await captureRawAndClassify($('viewfinder'), context.photo_type === 'equipment' && addingDevice() ? deviceInfoContext(context, 'device_info') : context); }
     catch (error) { notice('照片未保存：'+error.message,true); }
-    finally { taking = false; $('takePhoto').disabled = false; }
+    finally { taking = false; $('takePhoto').disabled = false; await renderQueue(); }
   });
   $('photoFile').addEventListener('click', event => {
     const reject = message => { event.preventDefault(); captureContext = null; notice(message,true); };
@@ -2654,23 +2654,26 @@
             fallback.addEventListener('click',()=>openDraft(view.photo)); thumb.replaceWith(fallback);
           };
           thumb.addEventListener('click',()=>openDraft(view.photo));
-          const save = textNode('button','保存到手机相册'); save.type = 'button';
+          const save = textNode('button','保存/分享'); save.type = 'button';
           save.addEventListener('click',()=>savePhotoToAlbum(view.photo));
           const remove = textNode('button','删除这张','danger'); remove.type = 'button';
           remove.addEventListener('click',()=>deleteLocalDraft(view.photo));
           const actions = document.createElement('div'); actions.className = 'draft-item-actions';
           actions.append(save, remove);
           view.remove = remove;
-          row.append(thumb,view.title,view.date,view.watermark,view.tag,view.status,actions);
+          const details = document.createElement('div');
+          details.className = 'draft-item-details';
+          details.append(view.title, view.date, view.watermark, view.tag, view.status, actions);
+          row.append(thumb, details);
         }
         view.photo = photo;
         view.remove.disabled = syncing || taking || processingFiles || deletingDrafts;
         const update = (node, text) => { const translated = fieldText(text); if (node.textContent !== translated) node.textContent = translated; };
-        update(view.title,photoTypeLabel(photo.photo_type)+' · '+(photo.photo_type==='equipment' ? (photo.equipment_number||'N/A')+' · ' : '')+photo.order_number);
+        update(view.title,photoTypeLabel(photo.photo_type) + (photo.photo_type === 'equipment' ? ' · ' + fieldText('位置号') + ' ' + (photo.position_number || '—') : ''));
         view.tag.textContent = photo.tags ? fieldText('标签：') + photo.tags : '';
         update(view.date,photo.source === 'file' || photo.watermark_source === 'original' ? (photo.manual_capture_date || '上传时识别拍摄日期') : new Date(photo.captured_at).toLocaleString());
         update(view.watermark,photo.watermark_source === 'original' ? '保留原图水印' : '系统生成水印');
-        update(view.status,uploadingPhotoId === photo.client_id ? `${fieldText('正在上传')} ${uploadIndex}/${uploadTotal}` : photo.error || fieldText(draftStatusLabel(photo)));
+        update(view.status,uploadingPhotoId === photo.client_id ? `${fieldText('正在上传')} ${uploadIndex}/${uploadTotal}` : photo.error || (draftStatusLabel(photo) === '待结案上传' ? '' : fieldText(draftStatusLabel(photo))));
         const current = $('queueList').children[index];
         if (current !== view.row) $('queueList').insertBefore(view.row,current || null);
       });
@@ -2683,10 +2686,7 @@
       $('reconcileDrafts').hidden = stuckCount === 0;
       $('reconcileDrafts').disabled = syncing || deletingDrafts || taking || processingFiles;
       setFieldText('reconcileDrafts', stuckCount ? `归并旧草稿（${stuckCount} 张）` : '归并旧草稿');
-      const batchCount = batch ? photos.filter(inCurrentDeviceBatch).length : 0;
-      $('completeBatch').hidden = addingDevice() || (batchCount === 0 && !processingFiles);
-      $('completeBatch').disabled = deletingDrafts || syncing || processingFiles || batchCount === 0;
-      setFieldText('completeBatch', processingFiles ? `正在处理照片（${processingDone}/${processingTotal}）` : batchCount ? `${activeRepair ? '上传本组照片' : '完成并上传本组照片'}（${batchCount} 张）` : '请先拍照或选择照片');
+      $('retryUpload').disabled ||= taking || processingFiles;
     } catch(error) { notice('无法读取本机照片存储：'+error.message,true); }
   }
   async function savePhotoToAlbum(photo) {
@@ -3032,7 +3032,19 @@
       updateLedgerSelection();
     }
   }
+  const ledgerDateInputs = document.querySelectorAll('.field-ledger-dates .field-date-native');
+  function updateLedgerDateLabel(input) {
+    const button = input.previousElementSibling;
+    button.lastElementChild.textContent = input.value || '—';
+    const label = input.labels[0]?.textContent.trim();
+    button.setAttribute('aria-label', [label, input.value].filter(Boolean).join(' '));
+  }
+  for (const input of ledgerDateInputs) {
+    input.previousElementSibling.addEventListener('click', () => openFieldDatePicker(input));
+    input.addEventListener('change', () => updateLedgerDateLabel(input));
+  }
   async function loadLedger() {
+    ledgerDateInputs.forEach(updateLedgerDateLabel);
     if (!identityReady) return;
     const requestNumber = ++ledgerRequestNumber;
     const params = new URLSearchParams(new FormData($('ledgerFilter')));
@@ -3323,7 +3335,7 @@
     $('fieldRepairDetails').hidden = !activeRepair || mode !== 'repair';
     if (!batch?.type && mode) setKindChoiceActive('equipment');
     syncReportDate();
-    $('completeRepair').textContent = mode === 'batch' ? '保存并下一台' : '结案';
+    $('completeRepair').textContent = mode === 'batch' ? '标记为完成' : '结案';
   }
   async function loadChillerReports(showLinks = true, silent = false, auto = false, latest = false) {
     const order = chosenOrder();
@@ -3540,15 +3552,15 @@
     $('fieldReportList').setAttribute('aria-expanded', 'false');
     $('fieldReportList').textContent = '展开文件';
   }
-  $('fieldReportDateButton').addEventListener('click', () => {
-    const input = $('fieldReportDate');
+  function openFieldDatePicker(input) {
     try {
       if (typeof input.showPicker === 'function') { input.showPicker(); return; }
     } catch (_) { /* Expose the native input on browsers without picker support. */ }
     input.parentElement.classList.add('date-fallback');
     input.tabIndex = 0;
     input.focus();
-  });
+  }
+  $('fieldReportDateButton').addEventListener('click', () => openFieldDatePicker($('fieldReportDate')));
   function changeReportDate() {
     if (!$('fieldReportDate').value) return;
     $('fieldReportDateText').textContent = $('fieldReportDate').value;
@@ -3956,9 +3968,6 @@
     finally { repairClosing = false; button.disabled = !activeRepair; }
   }
   $('completeRepair').addEventListener('click', closeRepairGroup);
-  $('saveWorkLog').addEventListener('click', async () => {
-    if (await switchRepair(null)) notice('本台设备已暂存。');
-  });
   $('scanRepairFault').addEventListener('click', () => { if (readyForController()) openCamera(true, true); });
   $('readRepairFault').addEventListener('click', () => recognizeDevice(false, true));
 
@@ -4255,7 +4264,22 @@
     } catch(error) { notice('删除失败：'+error.message,true); $('confirmDeleteAllDrafts').disabled = false; }
     finally { deletingDrafts = false; await renderQueue(); }
   });
-  $('retryUpload').addEventListener('click', () => uploadDevicePhotos({includeOther:true}));
+  let queueUploadRequested = false;
+  $('retryUpload').addEventListener('click', async () => {
+    if (queueUploadRequested || taking || processingFiles || syncing || deletingDrafts) return;
+    queueUploadRequested = true;
+    try {
+      if (batch && !activeRepair && !addingDevice() && (await queued()).some(inCurrentDeviceBatch)) {
+        await completeBatch();
+        if (batch) return;
+      }
+      await uploadDevicePhotos({includeOther:true});
+    } catch (error) {
+      showActionGuide('fieldUploadGuide', error.message, {error:true});
+    } finally {
+      queueUploadRequested = false;
+    }
+  });
   $('reconcileDrafts').addEventListener('click', () => { reconcileStuckDrafts(); });
   $('reloadOrders').addEventListener('click',bootstrap);
   $('equipmentKind').addEventListener('click',()=>chooseKind('equipment'));
@@ -4270,7 +4294,6 @@
   $('watermarkTimeForm').addEventListener('submit',event=>{event.preventDefault();});
   $('cancelWatermarkTime').addEventListener('click',cancelWatermarkTime);
   $('watermarkTimeDialog').addEventListener('cancel',event=>{event.preventDefault();cancelWatermarkTime();});
-  $('completeBatch').addEventListener('click',completeBatch);
   $('retryFaultDraft').addEventListener('click', () => {
     const file = draftSelection?.stagedFault?.file;
     if (!file || activeRepair || ocrBusy) return;

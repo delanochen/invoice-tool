@@ -639,7 +639,9 @@ body[data-panel="ledger"] #ledgerList .photo-card{border:0;border-radius:0;backg
 
 .ledger-filter-actions{display:flex;grid-column:1/-1;gap:var(--ui-space-8);align-items:center;flex-wrap:wrap}
 .ledger-filter-actions>#photoBatchDownload:not([hidden]){display:contents}
-.repair-action-row:has(#viewDevicePhotos){grid-template-columns:repeat(3,minmax(0,1fr))}
+.field-device-card { padding:var(--ui-space-12); margin-block-end:var(--ui-space-16); border:1px solid var(--line); border-radius:var(--ui-radius-card); background:#fff; }
+.field-device-card .repair-action-row { grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--ui-space-8); margin-block-start:var(--ui-space-8); padding-block-start:var(--ui-space-12); border-block-start:1px solid var(--line); }
+.field-device-action-icon { width:var(--ui-space-16); height:var(--ui-space-16); margin-inline-end:var(--ui-space-4); fill:none; stroke:currentColor; flex:none; }
 .ledger-gallery-options,.ledger-gallery-bar{display:flex;align-items:center;flex-wrap:wrap;gap:var(--ui-space-8);padding:var(--ui-space-8)}
 .ledger-gallery-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--ui-photo-gallery-tile-min),1fr));gap:var(--ui-space-8);padding:var(--ui-space-8)}
 .ledger-gallery-card{position:relative;min-width:0;overflow:hidden;border:1px solid var(--line);border-radius:var(--ui-radius-large);background:#fff}
@@ -665,11 +667,17 @@ body[data-panel="ledger"] #ledgerList .photo-card{border:0;border-radius:0;backg
 #fieldBatchPlan:not([hidden]) { display:flex; align-items:end; gap:10px; flex-wrap:wrap; }
 #fieldReportLinks:not([hidden]) { display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding-top:8px; border-top:1px solid #d8e5df; }
 .field-report-date-control { position:relative; display:inline-flex; align-items:center; }
-#fieldReportLinks .field-report-date { gap:7px; font-variant-numeric:tabular-nums; }
+.field-report-date { gap:var(--ui-space-6); font-variant-numeric:tabular-nums; }
 .field-report-date svg { width:17px; height:17px; flex:none; }
 .field-report-date:focus-within { outline:2px solid #11634d; outline-offset:2px; }
-#fieldReportDate { position:absolute; width:1px; height:1px; margin:0; opacity:0; pointer-events:none; }
-.field-report-date-control.date-fallback #fieldReportDate { position:static; width:auto; height:40px; opacity:1; pointer-events:auto; }
+.field-report-date-control .field-date-native { position:absolute; inline-size:1px; block-size:1px; min-inline-size:0; min-block-size:0; padding:0; border:0; margin:0; opacity:0; pointer-events:none; }
+.field-report-date-control.date-fallback .field-report-date { display:none; }
+.field-report-date-control.date-fallback .field-date-native { position:static; inline-size:100%; block-size:auto; padding:var(--ui-space-4); border:1px solid var(--line); opacity:1; pointer-events:auto; }
+#ledgerFilter .field-ledger-dates { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); grid-column:1/-1; gap:var(--ui-space-8); }
+.field-ledger-date { min-inline-size:0; }
+.field-ledger-dates { border-top:1px solid var(--line); padding-block-start:var(--ui-space-8); }
+.field-ledger-date label { margin-block-end:var(--ui-space-4); }
+.field-ledger-date .field-report-date-control, .field-ledger-date .field-report-date { width:100%; }
 #fieldReportDownloads:empty { display:none; }
 .field-step-card { display:grid; gap:5px; margin-block:6px; }
 .field-step-actions { display:flex; flex-wrap:wrap; gap:6px; }
@@ -690,6 +698,10 @@ body[data-panel="camera"] .repair-watermark .repair-link {
 #fieldReportDownloads .field-report-language { min-height:38px; max-width:100%; }
 #fieldReportDownloads .field-report-export { margin-top:8px; max-width:100%; white-space:normal; }
 #fieldReportDownloads .field-report-delete { flex:none; }
+.draft-item { align-items:start; grid-template-columns:auto minmax(0,1fr); }
+.draft-item > :is(img,.original-photo-placeholder) { grid-row:auto; }
+.draft-item-details { display:grid; gap:var(--ui-space-4); min-width:0; }
+.draft-item-details > span:empty { display:none; }
 .draft-item-actions { display:flex; flex-wrap:wrap; gap:6px; }
 .draft-item-actions .danger { color:#a33624; border-color:#efb4aa; background:#fff0ec; }
 
@@ -714,7 +726,10 @@ body.device-entry-open:not(.camera-active) #notice:not(:empty) { position:fixed;
 .device-entry-header { display:flex; align-items:center; gap:12px; }
 .device-entry-header h1 { margin:0; font-size:18px; }
 .device-entry-content .check-label { margin:0; }
-.device-entry-content .repair-after-actions { grid-template-columns:auto repeat(2,minmax(0,1fr)); }
+.device-entry-content .repair-after-actions { grid-template-columns:repeat(3,minmax(0,1fr)); gap:var(--ui-space-8); }
+.device-entry-content .repair-device-grid { gap:var(--ui-space-8); }
+.device-entry-content .repair-device-grid input { min-width:0; border-radius:var(--ui-radius-card); }
+.device-entry-content .repair-after-actions button { min-width:0; white-space:normal; }
 .device-entry-content .repair-photo-strip:not([hidden]) { display:flex; gap:8px; overflow-x:auto; }
 .device-entry-content .repair-photo-strip button { flex:0 0 76px; padding:0; overflow:hidden; }
 .device-entry-content .repair-photo-strip img { display:block; width:76px; height:62px; object-fit:cover; }
@@ -1245,31 +1260,6 @@ body.field-pwa[data-panel="ledger"] #ledgerFilter {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
-body.field-pwa[data-panel="ledger"] #ledgerFilter .ledger-date-range {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--ui-space-12);
-  border-top: 1px solid var(--line);
-  padding-top: var(--ui-space-8);
-}
-
-#ledgerFilter .ledger-date-range label,
-#ledgerFilter .ledger-date-range input[type="date"] {
-  min-inline-size: 0;
-  max-inline-size: 100%;
-}
-
-#ledgerFilter .ledger-date-range input[type="date"] {
-  box-sizing: border-box;
-  display: block;
-  inline-size: 100%;
-}
-
-#ledgerFilter .ledger-date-range input[type="date"]::-webkit-date-and-time-value {
-  min-inline-size: 0;
-  margin: 0;
-  text-align: start;
-}
 
 /* Keep page-level content within the app window; image zoom keeps its own scroller. */
 html:has(> body.field-pwa),
@@ -1419,10 +1409,6 @@ body.field-pwa[data-panel="camera"]:not(.camera-active) .card .field-touch-selec
 }
 
 @media (max-width: 639px) {
-  body.field-pwa[data-panel="ledger"] #ledgerFilter .ledger-date-range {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
   .field-pwa .ledger-filter-actions {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
