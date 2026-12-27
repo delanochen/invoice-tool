@@ -1,0 +1,81 @@
+name: PPFieldAI
+options:
+  bundleIdPrefix: com.prasinospower
+  deploymentTarget:
+    iOS: "16.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: 5.9
+    CURRENT_PROJECT_VERSION: 6
+    MARKETING_VERSION: 1.0
+    IPHONEOS_DEPLOYMENT_TARGET: "16.0"
+    DEVELOPMENT_TEAM: GSG66467ML
+    CODE_SIGN_STYLE: Automatic
+targets:
+  PPFieldAI:
+    type: application
+    platform: iOS
+    sources:
+      - path: PPFieldAI
+        excludes:
+          - Info.plist
+    info:
+      path: PPFieldAI/Info.plist
+      properties:
+        CFBundleDevelopmentRegion: zh-Hans
+        CFBundleDisplayName: PP Field AI
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleLocalizations:
+          - en
+          - zh-Hans
+          - es
+        ITSAppUsesNonExemptEncryption: false
+        LSRequiresIPhoneOS: true
+        UILaunchScreen: {}
+        UIRequiresFullScreen: false
+        UIBackgroundModes:
+          - fetch
+          - processing
+        BGTaskSchedulerPermittedIdentifiers:
+          - com.prasinospower.fieldai.upload
+        NSCameraUsageDescription: 用于拍摄现场工单照片、铭牌和设备信息。
+        NSPhotoLibraryUsageDescription: 用于选择现场照片并保存拍摄结果到相册。
+        NSPhotoLibraryAddUsageDescription: 用于把现场照片保存到系统相册。
+        NSLocationWhenInUseUsageDescription: 用于核对现场位置与工单站点距离，并写入照片水印。
+        NSFaceIDUsageDescription: 用于解锁已登录的 PP Field AI，避免他人直接进入现场账号。
+        NSMicrophoneUsageDescription: 现场拍照不录音。若系统相机流程请求麦克风，仅用于兼容拍摄会话。
+        NSLocalNetworkUsageDescription: 用于连接团队内部的现场工作服务器。
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+    entitlements:
+      path: PPFieldAI/PPFieldAI.entitlements
+      properties:
+        keychain-access-groups:
+          - $(AppIdentifierPrefix)com.prasinospower.fieldai
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.prasinospower.fieldai
+        PRODUCT_NAME: PP Field AI
+        CODE_SIGN_STYLE: Automatic
+        DEVELOPMENT_TEAM: GSG66467ML
+        MARKETING_VERSION: 1.0
+        CURRENT_PROJECT_VERSION: 6
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SUPPORTS_MACCATALYST: NO
+        GENERATE_INFOPLIST_FILE: NO
+        INFOPLIST_FILE: PPFieldAI/Info.plist
+        CODE_SIGN_ENTITLEMENTS: PPFieldAI/PPFieldAI.entitlements
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    scheme:
+      testTargets: []

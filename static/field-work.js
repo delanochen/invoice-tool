@@ -35,6 +35,8 @@
   }
   let processingFiles = false, processingTotal = 0, processingDone = 0;
   const fieldText = value => window.fieldTranslate ? window.fieldTranslate(value) : value;
+  const nativeApp = () => Boolean(window.PPFieldNative?.available?.());
+  const hashPanels = new Map([['#orders', 'orders'], ['#ledger', 'ledger'], ['#camera', 'camera'], ['#profile', 'profile']]);
   const FAULT_TEXT_LIMIT = Number($('repairFault').dataset.maxChars) || 4000;
   const PHOTO_TAG_LABEL_LIMIT = 20, PHOTO_TAG_MAX = 5;
   function normalizePhotoTags(raw) {
@@ -1105,6 +1107,10 @@
           saveRepairDraft();
         }
         resolve();
+        if (nativeApp()) {
+          if (remove) window.PPFieldNative.deleteDraft(photo.client_id).catch(() => {});
+          else window.PPFieldNative.persistPhoto(photo).catch(() => {});
+        }
       };
       tx.onerror = () => reject(tx.error);
       tx.onabort = () => reject(tx.error || new Error('手机存储写入失败'));
@@ -1129,6 +1135,9 @@
     ['#profile/management', 'profileManagement'],
     ['#profile/hours', 'profileHours'],
     ['#profile/calendar', 'profileCalendar'],
+    ['#profile/expenses', 'profileExpenses'],
+    ['#profile/pay', 'profilePay'],
+    ['#profile/info', 'profileInfo'],
   ]);
 
   function updateProfileAddress(hash, push = false) {
@@ -1152,7 +1161,7 @@
   }
 
   function panel(name) {
-    const managementShortcut = ['profileHours', 'profileCalendar'].includes(name);
+    const managementShortcut = ['profileHours', 'profileCalendar', 'profileExpenses', 'profilePay', 'profileInfo'].includes(name);
     const shortcut = managementShortcut
       ? document.querySelector('[data-profile-page="' + name + '"][data-workspace-route]')
       : null;
@@ -1243,7 +1252,22 @@
     $('workspace').hidden = false;
     // 首屏补上 panel 状态：拍照页的扁平样式依赖 body[data-panel="camera"]。
     // 只在首次初始化时设置，避免回到前台/网络恢复时把用户从其它 tab 踢回拍照。
-    if (!document.body.dataset.panel) panel(profilePages.get(window.location.hash) || 'camera');
+    if (!document.body.dataset.panel) panel(profilePages.get(window.location.hash) || hashPanels.get(window.location.hash) || 'camera');
+    if (nativeApp()) {
+      try {
+        const existing = await queued();
+        if (!existing.length) {
+          const drafts = await window.PPFieldNative.restoreDrafts();
+          for (const row of drafts) {
+            const photo = {...row};
+            if (row.watermarked_base64) photo.blob = window.PPFieldNative.base64ToBlob(row.watermarked_base64);
+            if (row.original_base64) photo.original_blob = window.PPFieldNative.base64ToBlob(row.original_base64);
+            if (photo.client_id && photo.blob) await storePhoto(photo);
+          }
+          await renderQueue();
+        }
+      } catch (_) {}
+    }
     $('operatorName').textContent = profile.user.name;
     $('profileName').textContent = profile.user.name;
     $('headerVersion').textContent = profile.version ? 'V' + profile.version : '';
@@ -1387,8 +1411,15 @@
     }
   }
   async function locate() {
-    if (!navigator.geolocation) { notice('设备不支持定位。',true); throw new Error('定位不可用'); }
     setFieldText('locationStatus', '正在检查位置…');
+    if (nativeApp()) {
+      try {
+        const result = await window.PPFieldNative.locate();
+        updatePosition({coords: result, timestamp: result.timestamp || Date.now()});
+        return position;
+      } catch (_) {}
+    }
+    if (!navigator.geolocation) { notice('设备不支持定位。',true); throw new Error('定位不可用'); }
     return new Promise((resolve,reject) => navigator.geolocation.getCurrentPosition(result => {
       updatePosition(result); resolve(position);
     }, () => { position = null; setFieldText('locationStatus', '定位失败，请允许定位后重试'); reject(new Error('请允许定位，并重新检查位置。')); }, {enableHighAccuracy:true,timeout:15000,maximumAge:0}));
@@ -1489,6 +1520,10 @@
     $('cameraView').hidden = captureMode !== 'camera';
   }
   async function attachCamera(selection, facingMode) {
+    if (nativeApp()) {
+      stream = {getTracks: () => [], getVideoTracks: () => [{getSettings: () => ({facingMode: 'environment'})}]};
+      return cameraSelection === selection;
+    }
     const next = await navigator.mediaDevices.getUserMedia({
       video:{facingMode,width:{ideal:3840},height:{ideal:2160}},audio:false
     });
@@ -2238,8 +2273,16 @@
       data.append('photo', drawn.blob, 'photo.jpg');
       const mode = {container:'container', position:'position', controller:'controller_fault'}[photo.photo_role] || '';
       if (mode) data.append('mode', mode);
-      const response = await requestAPI('/api/field/recognize-equipment', {method:'POST', headers:{'X-Field-Token':profile.csrf}, body:data, signal:recognizeAbort.signal});
-      const result = await response.json().catch(() => ({}));
+      let result = {};
+      let response = {ok: false, status: 0};
+      if (nativeApp() && photo.photo_role !== 'controller') {
+        try { result = await window.PPFieldNative.recognize(drawn.blob, mode) || {}; response = {ok: Boolean(result.ok), status: result.ok ? 200 : 503}; }
+        catch (_) { result = {}; }
+      }
+      if (!response.ok) {
+        response = await requestAPI('/api/field/recognize-equipment', {method:'POST', headers:{'X-Field-Token':profile.csrf}, body:data, signal:recognizeAbort.signal});
+        result = await response.json().catch(() => ({}));
+      }
       if (recognizeCancelled) return;
       if (photo.photo_role === 'controller') showControllerVisionIssue(result);
       if (!response.ok) throw new Error(result.error || '识别失败');
@@ -2513,10 +2556,25 @@
       if (!document.body.classList.contains('controller-camera')) await recognizeDevice();
       return;
     }
-    if (taking || switchingCamera || !stream) return;
+    if (taking || switchingCamera || (!stream && !nativeApp())) return;
     if (!requireDeviceFields()) return;
     taking = true; $('takePhoto').disabled = true;
-    try { const context = await makeContext('camera'); if (context) await captureRawAndClassify($('viewfinder'), context.photo_type === 'equipment' && addingDevice() ? deviceInfoContext(context, 'device_info') : context); }
+    try {
+      const context = await makeContext('camera');
+      if (!context) return;
+      const classified = context.photo_type === 'equipment' && addingDevice() ? deviceInfoContext(context, 'device_info') : context;
+      if (nativeApp()) {
+        const shots = await window.PPFieldNative.capturePhoto({title: currentOrder ? (currentOrder.order_number + ' · ' + currentOrder.client_name) : '', tags: context.tags || []});
+        for (const shot of shots) {
+          const blob = window.PPFieldNative.base64ToBlob(shot.jpeg_base64);
+          const drawn = await uprightDrawable(blob);
+          try { await captureRawAndClassify(drawn.image, classified); }
+          finally { URL.revokeObjectURL(drawn.url); }
+        }
+      } else {
+        await captureRawAndClassify($('viewfinder'), classified);
+      }
+    }
     catch (error) { notice('照片未保存：'+error.message,true); }
     finally { taking = false; $('takePhoto').disabled = false; await renderQueue(); }
   });
@@ -4471,7 +4529,11 @@
       returnFromFieldManagement();
     }
   });
-  window.addEventListener('hashchange', showProfilePageFromAddress);
+  window.addEventListener('hashchange', () => {
+    const hashed = hashPanels.get(window.location.hash);
+    if (hashed && identityReady) panel(hashed);
+    else showProfilePageFromAddress();
+  });
   $('fieldLogout').addEventListener('click', () => { localStorage.removeItem(SESSION_KEY); identityReady = false; stopCamera(); });
   window.addEventListener('storage', event => { if (event.key === SESSION_KEY && event.newValue === null) lock('账号已退出，请重新登录。'); });
   // 页面重新可见或从缓存恢复时，缓存的 IDB 句柄可能已被系统关闭：只作废缓存，下次访问自动重连。

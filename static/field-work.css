@@ -977,7 +977,7 @@ body.field-pwa {
 .field-pwa .fw-header img {
   width: var(--ui-space-36);
   height: var(--ui-space-36);
-  border-radius: var(--ui-radius-card);
+  border-radius: 22%;
 }
 
 .field-pwa .bottom-tabs {

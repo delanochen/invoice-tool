@@ -1,0 +1,7 @@
+"NSCameraUsageDescription" = "用于拍摄现场工单照片、铭牌和设备信息。";
+"NSPhotoLibraryUsageDescription" = "用于选择现场照片并保存拍摄结果到相册。";
+"NSPhotoLibraryAddUsageDescription" = "用于把现场照片保存到系统相册。";
+"NSLocationWhenInUseUsageDescription" = "用于核对现场位置与工单站点距离，并写入照片水印。";
+"NSFaceIDUsageDescription" = "用于解锁已登录的 PP Field AI，避免他人直接进入现场账号。";
+"NSMicrophoneUsageDescription" = "现场拍照不录音。若系统相机流程请求麦克风，仅用于兼容拍摄会话。";
+"NSLocalNetworkUsageDescription" = "用于连接团队内部的现场工作服务器。";

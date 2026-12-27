@@ -1,0 +1,7 @@
+"NSCameraUsageDescription" = "Used to photograph work-order scenes, nameplates, and equipment details.";
+"NSPhotoLibraryUsageDescription" = "Used to choose field photos and save capture results to the photo library.";
+"NSPhotoLibraryAddUsageDescription" = "Used to save field photos to the system photo library.";
+"NSLocationWhenInUseUsageDescription" = "Used to check the distance between the field location and the job site, and to write that location into photo watermarks.";
+"NSFaceIDUsageDescription" = "Used to unlock a signed-in PP Field AI session so others cannot open the field account.";
+"NSMicrophoneUsageDescription" = "Field capture does not record audio. If the system camera flow requests the microphone, it is only used to keep the capture session compatible.";
+"NSLocalNetworkUsageDescription" = "Used to connect to the team's internal field-work server.";
