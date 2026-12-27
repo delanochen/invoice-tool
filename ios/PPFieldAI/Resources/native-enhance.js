@@ -68,10 +68,12 @@
       var uri = window.PPFieldLogoDataURI || '';
       var header = headerElement();
       if (!uri || !header) return;
-      var current = header.querySelector('img[data-pp-official-logo="1"]');
-      if (current && current.getAttribute('src') === uri) return;
-      var img = document.createElement('img');
-      img.src = uri;
+      var img = header.querySelector('img');
+      if (!img) {
+        img = document.createElement('img');
+        header.insertBefore(img, header.firstChild);
+      }
+      if (img.getAttribute('src') !== uri) img.src = uri;
       img.alt = '';
       img.width = 36;
       img.height = 36;
@@ -79,9 +81,9 @@
       img.style.height = '36px';
       img.style.borderRadius = '22%';
       img.setAttribute('data-pp-official-logo', '1');
-      var existing = header.querySelector('img, svg');
-      if (existing) existing.replaceWith(img);
-      else header.insertBefore(img, header.firstChild);
+      Array.prototype.slice.call(header.querySelectorAll('svg')).forEach(function (svg) {
+        if (svg && svg.parentNode) svg.parentNode.removeChild(svg);
+      });
     }
 
     function findMenu() {

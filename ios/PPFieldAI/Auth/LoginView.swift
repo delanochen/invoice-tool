@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 struct LoginView: View {
     @ObservedObject var model: AppModel
@@ -13,6 +14,14 @@ struct LoginView: View {
     var body: some View {
         NavigationStack {
             Form {
+                Section {
+                    HStack {
+                        Spacer()
+                        OfficialLogoView(size: 72)
+                        Spacer()
+                    }
+                    .listRowBackground(Color.clear)
+                }
                 Section(model.localized("login.server")) {
                     TextField(model.localized("login.server.placeholder"), text: $server)
                         .textInputAutocapitalization(.never)
@@ -55,11 +64,37 @@ struct LoginView: View {
     }
 }
 
+struct OfficialLogoView: View {
+    var size: CGFloat = 72
+
+    var body: some View {
+        Group {
+            if let image = OfficialLogo.image {
+                Image(uiImage: image)
+                    .resizable()
+                    .scaledToFit()
+            }
+        }
+        .frame(width: size, height: size)
+        .clipShape(RoundedRectangle(cornerRadius: size * 0.22, style: .continuous))
+        .accessibilityHidden(true)
+    }
+}
+
+enum OfficialLogo {
+    static var image: UIImage? {
+        guard let url = Bundle.main.url(forResource: "field-logo-128", withExtension: "png"),
+              let data = try? Data(contentsOf: url) else { return nil }
+        return UIImage(data: data)
+    }
+}
+
 struct UnlockView: View {
     @ObservedObject var model: AppModel
 
     var body: some View {
         VStack(spacing: 20) {
+            OfficialLogoView(size: 72)
             Text(model.localized("unlock.title"))
                 .font(.title2.weight(.semibold))
                 .foregroundStyle(PPTheme.ink)
