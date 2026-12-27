@@ -4,10 +4,10 @@
 
 ## 1. 账号与标识
 
-- Apple Developer Program 团队。
-- Bundle ID 建议：`com.prasinospower.fieldai`。
+- Apple Developer Program 团队：Individual，Team ID `GSG66467ML`。
+- Bundle ID：`com.prasinospower.fieldai`。
 - 显示名称：PP Field AI。
-- 版本号在 Xcode 的 `MARKETING_VERSION` / `CURRENT_PROJECT_VERSION` 中维护。
+- 版本号：`MARKETING_VERSION = 1.0`，`CURRENT_PROJECT_VERSION = 1`。
 
 复制 `ios/Config/Signing.xcconfig.example` 后在本机填写 Team，不要把证书、私钥或配置文件提交到仓库。
 
@@ -26,7 +26,7 @@
 
 后台上传使用 Background URLSession。`UIBackgroundModes` 含 `fetch` 与 `processing`，任务标识为 `com.prasinospower.fieldai.upload`。
 
-出口合规：App 只使用 HTTPS，按 Apple 问卷申报标准加密豁免或相应合规项。
+出口合规：`Info.plist` 设置 `ITSAppUsesNonExemptEncryption` 为 `false`。App 只使用 HTTPS，按 Apple 问卷申报标准加密豁免。
 
 ## 3. TestFlight 步骤
 

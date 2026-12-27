@@ -8,8 +8,10 @@ settings:
   base:
     SWIFT_VERSION: 5.9
     CURRENT_PROJECT_VERSION: 1
-    MARKETING_VERSION: 1.0.0
+    MARKETING_VERSION: 1.0
     IPHONEOS_DEPLOYMENT_TARGET: "16.0"
+    DEVELOPMENT_TEAM: GSG66467ML
+    CODE_SIGN_STYLE: Automatic
 targets:
   PPFieldAI:
     type: application
@@ -27,6 +29,9 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.prasinospower.fieldai
         PRODUCT_NAME: PP Field AI
         CODE_SIGN_STYLE: Automatic
+        DEVELOPMENT_TEAM: GSG66467ML
+        MARKETING_VERSION: 1.0
+        CURRENT_PROJECT_VERSION: 1
         TARGETED_DEVICE_FAMILY: "1,2"
         SUPPORTS_MACCATALYST: NO
         GENERATE_INFOPLIST_FILE: NO

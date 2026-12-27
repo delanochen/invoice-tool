@@ -1,4 +1,6 @@
-// Copy to Signing.xcconfig and fill in local values. Do not commit real team IDs if the repo is shared outside the company.
-DEVELOPMENT_TEAM =
+// Copy to Signing.xcconfig for local overrides. Do not commit certificates, profiles, or private keys.
+DEVELOPMENT_TEAM = GSG66467ML
 PRODUCT_BUNDLE_IDENTIFIER = com.prasinospower.fieldai
 CODE_SIGN_STYLE = Automatic
+MARKETING_VERSION = 1.0
+CURRENT_PROJECT_VERSION = 1

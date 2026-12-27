@@ -25,7 +25,7 @@ xcodegen generate
 python3 ios/scripts/generate_xcodeproj.py
 ```
 
-1. 复制 `Config/Signing.xcconfig.example` 为 `Config/Signing.xcconfig`，填入 Team。
+1. 工程已使用 Automatic signing，Team ID 为 `GSG66467ML`。如需本机覆盖，可复制 `Config/Signing.xcconfig.example` 为 `Config/Signing.xcconfig`。
 2. 在 Xcode 中选择 Signing & Capabilities，确认 Bundle ID `com.prasinospower.fieldai`。
 3. 用测试服务器地址登录，不要把生产密码写进工程。
 

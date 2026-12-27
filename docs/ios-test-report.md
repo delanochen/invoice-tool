@@ -3,9 +3,7 @@
 日期：2026-12-27  
 分支：`feature/ios-app`  
 基线：`main` @ `764f544`（v0.1.703）  
-环境：Linux 开发机。本地一次性 PostgreSQL 17，库名 `invoice_local`，主机 `127.0.0.1`。未连接 `invoice_production`，未连接 `192.168.7.202`。
-
-本环境不能运行 Xcode，也不能做 iPhone 真机验证。下列结果只覆盖静态契约、PWA 回归和文档检查。
+环境：先在 Linux 开发机完成静态契约与 PWA 回归；随后在 macOS + Xcode 27.2 上完成编译与模拟器启动。本地一次性 PostgreSQL 17，库名 `invoice_local`，主机 `127.0.0.1`。未连接 `invoice_production`，未连接 `192.168.7.202`。未上传 App Store Connect。
 
 ## 1. 已执行并通过
 
@@ -53,22 +51,31 @@ pytest test_field_work.py test_pwa_manifest.py tests/test_ios_app_contract.py te
 
 `tests/field_photo_kind_switch.test.cjs` 与 `tests/field_role_groups.test.cjs` 在 `main` 上已有失败，本次未改那些既有断言。
 
-## 3. 未在本环境执行
+## 3. macOS Xcode 编译与模拟器
 
-必须在 macOS + Xcode + iPhone 上完成：
+环境：Xcode 27.2，iOS Simulator `iPhone 27.2`。Scheme `PPFieldAI`，Bundle ID `com.prasinospower.fieldai`，Deployment Target 16.0。Team `GSG66467ML`，Automatic signing。`MARKETING_VERSION = 1.0`，`CURRENT_PROJECT_VERSION = 1`。`ITSAppUsesNonExemptEncryption = false`。
 
-1. `xcodebuild -scheme PPFieldAI -destination 'generic/platform=iOS Simulator' build`
-2. 真机安装、登录、Face ID、权限弹窗
-3. 原生相机连拍、前后摄、闪光灯、对焦、变焦、横竖屏
-4. 水印与 PWA 对照
-5. 飞行模式拍照、杀进程、恢复网络后的后台补传与防重
-6. Vision 识别铭牌号、集装箱号、位置号，以及后台 AI 兜底
-7. 工单、台账、工时、日历、系统管理均在 App 内打开
-8. TestFlight 安装
+| 检查 | 结果 |
+| --- | --- |
+| `xcodebuild -scheme PPFieldAI -configuration Release -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO clean build` | 通过 |
+| `xcodebuild -scheme PPFieldAI -configuration Debug -destination 'platform=iOS Simulator,name=iPhone 27.2' build` | 通过 |
+| 模拟器安装并启动 `com.prasinospower.fieldai` | 通过，进入登录页 |
+| `xcodebuild test` | 工程没有 XCTest target，scheme 未配置 Test action |
 
-## 4. 遗留问题
+## 4. 未在本环境执行
 
-- Linux 无法证明 Swift 一定能通过 Xcode 编译，需在 Mac 上首次打开工程并修编译问题。
+必须在 iPhone 真机上完成：
+
+1. 真机安装、登录、Face ID、权限弹窗
+2. 原生相机连拍、前后摄、闪光灯、对焦、变焦、横竖屏
+3. 水印与 PWA 对照
+4. 飞行模式拍照、杀进程、恢复网络后的后台补传与防重
+5. Vision 识别铭牌号、集装箱号、位置号，以及后台 AI 兜底
+6. 工单、台账、工时、日历、系统管理均在 App 内打开
+7. TestFlight 安装
+
+## 5. 遗留问题
+
 - 原生相机目前由 PWA 快门触发；独立原生取景层已实现，但仍需真机核对与网页流程的衔接。
 - Background URLSession 的进程恢复只能在真机验证。
 - 历史目录 `ios-app/` 仍保留，不作为当前发布工程。
