@@ -15,7 +15,7 @@
 "unlock.password" = "使用密码重新登录";
 "tab.camera" = "拍照";
 "tab.orders" = "工单";
-"tab.ledger" = "台账";
+"tab.ledger" = "日志";
 "tab.profile" = "我的";
 "camera.capture" = "拍照";
 "camera.close" = "关闭";

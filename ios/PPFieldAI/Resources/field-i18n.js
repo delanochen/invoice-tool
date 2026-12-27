@@ -1103,13 +1103,13 @@
 
 
   const termEn = {
-    "工单":"Jobs","台账":"Logs","进场":"Check-in","自检":"Self-Check","离场":"Check-out","设备":"Equipment","施工员":"Technician",
+    "工单":"Jobs","台账":"Logs","日志":"Logs","进场":"Check-in","自检":"Self-Check","离场":"Check-out","设备":"Equipment","施工员":"Technician",
     "当前工单":"Current job","请选择工单":"Select a job","我的工单":"My jobs","照片台账":"Photo logs","选择相册":"Choose photos",
     "调整时间":"Adjust time","维修中的设备":"Equipment under repair",
     "我的报销":"My Expenses","我的工资":"My Pay","我的信息":"My Profile"
   };
   const termEs = {
-    "工单":"Trabajos","台账":"Registros","进场":"Entrada","自检":"Autoinspección","离场":"Salida","设备":"Equipo","施工员":"Técnico",
+    "工单":"Trabajos","台账":"Registros","日志":"Registros","进场":"Entrada","自检":"Autoinspección","离场":"Salida","设备":"Equipo","施工员":"Técnico",
     "当前工单":"Trabajo actual","请选择工单":"Seleccione un trabajo","我的工单":"Mis trabajos","照片台账":"Registros de fotos","选择相册":"Elegir fotos",
     "调整时间":"Ajustar hora","维修中的设备":"Equipos en reparación",
     "我的报销":"Mis gastos","我的工资":"Mi nómina","我的信息":"Mi perfil"
@@ -1155,12 +1155,19 @@
     return reverseMap(en)[trimmed] || reverseMap(es)[trimmed] || "";
   }
 
+  function chineseLedgerLabel(source) {
+    const text = String(source || "");
+    if (text.trim() === "照片台账") return text.replace("照片台账", "日志");
+    if (text.includes("台账")) return text.split("台账").join("日志");
+    return text;
+  }
+
   function translateValue(value, lang) {
     const text = String(value ?? "");
     if (!text.trim()) return text;
     const source = sourceChinese(text);
     if (!source) {
-      if (lang === "zh-CN") return text;
+      if (lang === "zh-CN") return chineseLedgerLabel(text);
       const dictionary = dictionaryFor(lang);
       const trimmed = text.trim();
       if (dictionary[trimmed]) return text.replace(trimmed, dictionary[trimmed]);
@@ -1169,8 +1176,8 @@
       for (const [from, to] of entries) if (result.includes(from)) result = result.split(from).join(to);
       return result;
     }
-    if (lang === "zh-CN") return text.replace(text.trim(), source);
-    const translated = dictionaryFor(lang)[source];
+    if (lang === "zh-CN") return text.replace(text.trim(), chineseLedgerLabel(source));
+    const translated = dictionaryFor(lang)[source] || dictionaryFor(lang)[chineseLedgerLabel(source)];
     return translated ? text.replace(text.trim(), translated) : text;
   }
 
