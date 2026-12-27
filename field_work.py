@@ -2089,9 +2089,13 @@ def register_field_routes(app, api):
 
     def make_chiller_report(connection, order, repairs, *, requested=False, progress=None, translate_to_english=True):
         order_id = order['id']
-        template_path = Path(api['DATA_DIR']) / 'report-templates' / 'chiller_service_report.xlsx'
-        if not template_path.is_file() or not os.access(template_path, os.R_OK):
-            raise RuntimeError('维修报告模板尚未配置，请联系管理员。')
+        manufacturer = connection.execute(
+            """select m.name_en, m.name, m.warranty_info, m.report_template_content from service_orders s
+               left join manufacturers m on m.id = s.manufacturer_id where s.id = ?""", (order_id,),
+        ).fetchone()
+        if not manufacturer or not manufacturer['report_template_content']:
+            raise RuntimeError('请到配套厂家主数据维护工单报告模板。')
+        template_path = BytesIO(manufacturer['report_template_content'])
         if progress:
             progress(8)
         evidence_groups = []
@@ -2124,10 +2128,6 @@ def register_field_routes(app, api):
             ]
         if progress:
             progress(42)
-        manufacturer = connection.execute(
-            """select m.name_en, m.name, m.warranty_info from service_orders s
-               left join manufacturers m on m.id = s.manufacturer_id where s.id = ?""", (order_id,),
-        ).fetchone()
         manufacturer_name = ((manufacturer['name_en'] or '').strip() or (manufacturer['name'] or '').strip()) if manufacturer else ''
         manufacturer_warranty_info = (manufacturer['warranty_info'] or '').strip() if manufacturer else ''
         report_items = []
