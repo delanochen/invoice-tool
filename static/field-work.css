@@ -670,9 +670,32 @@ body[data-panel="ledger"] #ledgerList .photo-card{border:0;border-radius:0;backg
 .field-report-date { gap:var(--ui-space-6); font-variant-numeric:tabular-nums; }
 .field-report-date svg { width:17px; height:17px; flex:none; }
 .field-report-date:focus-within { outline:2px solid #11634d; outline-offset:2px; }
-.field-report-date-control .field-date-native { position:absolute; inline-size:1px; block-size:1px; min-inline-size:0; min-block-size:0; padding:0; border:0; margin:0; opacity:0; pointer-events:none; }
-.field-report-date-control.date-fallback .field-report-date { display:none; }
-.field-report-date-control.date-fallback .field-date-native { position:static; inline-size:100%; block-size:auto; padding:var(--ui-space-4); border:1px solid var(--line); opacity:1; pointer-events:auto; }
+.field-report-date-control .field-date-native {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.field-date-native::-webkit-calendar-picker-indicator {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  cursor: pointer;
+}
+.field-report-date-control:focus-within .field-report-date {
+  outline: 2px solid var(--field-shell-primary);
+  outline-offset: var(--ui-space-2);
+}
 #ledgerFilter .field-ledger-dates { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); grid-column:1/-1; gap:var(--ui-space-8); }
 .field-ledger-date { min-inline-size:0; }
 .field-ledger-dates { border-top:1px solid var(--line); padding-block-start:var(--ui-space-8); }
