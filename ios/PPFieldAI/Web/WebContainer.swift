@@ -65,8 +65,8 @@ private struct FieldWebView: UIViewRepresentable {
         webView.customUserAgent = "PPFieldAI-iOS/1.0"
         context.coordinator.webView = webView
         if model.selectedTab == tabIndex { model.webView = webView }
-        model.loadingTabs.insert(tabIndex)
-        Task { await model.load(path: path, in: webView) }
+        context.coordinator.beginLoading()
+        Task { await context.coordinator.loadField(path: path, in: webView) }
         context.coordinator.currentPath = path
         context.coordinator.languageRevision = model.languageRevision
         return webView
@@ -79,13 +79,14 @@ private struct FieldWebView: UIViewRepresentable {
         guard model.selectedTab == tabIndex else { return }
         model.webView = uiView
         let livePath = uiView.url?.path ?? ""
-        let leftField = !livePath.isEmpty && !livePath.hasPrefix("/field")
-        if context.coordinator.currentPath != path || leftField {
-            model.loadingTabs.insert(tabIndex)
-            Task { await model.load(path: path, in: uiView) }
+        let leftField = !livePath.isEmpty && !livePath.hasPrefix("/field") && livePath != "/login" && !livePath.hasPrefix("/login/")
+        if context.coordinator.currentPath != path || (leftField && !model.loadingTabs.contains(tabIndex)) {
+            context.coordinator.beginLoading()
+            Task { await context.coordinator.loadField(path: path, in: uiView) }
             context.coordinator.currentPath = path
         } else {
             context.coordinator.syncPanel(in: uiView)
+            context.coordinator.clearLoadingIfPageReady(in: uiView)
         }
     }
 }
@@ -171,6 +172,8 @@ extension WebContainer {
         weak var webView: WKWebView?
         var currentPath = ""
         var languageRevision = 0
+        var loadGeneration = 0
+        var replacementLoad = false
 
         init(model: AppModel, tabIndex: Int, path: String) {
             self.model = model
@@ -196,18 +199,85 @@ extension WebContainer {
             }
         }
 
-        func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
+        func beginLoading() {
+            loadGeneration += 1
+            let generation = loadGeneration
             Task { @MainActor in
-                model.loadingTabs.insert(tabIndex)
+                model.beginLoading(tabIndex: tabIndex)
             }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 8) { [weak self] in
+                guard let self, generation == self.loadGeneration else { return }
+                self.recoverStuckLoad()
+            }
+        }
+
+        func endLoading() {
+            loadGeneration += 1
+            replacementLoad = false
+            Task { @MainActor in
+                model.endLoading(tabIndex: tabIndex)
+            }
+        }
+
+        func loadField(path: String, in webView: WKWebView) async {
+            let started = await model.load(path: path, in: webView)
+            if !started {
+                await MainActor.run { self.endLoading() }
+            }
+        }
+
+        func recoverStuckLoad() {
+            guard let webView else {
+                endLoading()
+                return
+            }
+            let ready = webView.estimatedProgress >= 0.9
+            webView.evaluateJavaScript("document.readyState") { [weak self] result, _ in
+                guard let self else { return }
+                let state = result as? String ?? ""
+                if state == "complete" || ready {
+                    self.endLoading()
+                    self.syncPanel(in: webView)
+                    return
+                }
+                if !self.replacementLoad {
+                    self.replacementLoad = true
+                    self.beginLoading()
+                    Task { await self.loadField(path: self.model.tabPath(for: self.tabIndex), in: webView) }
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 8) { [weak self] in
+                        self?.endLoading()
+                    }
+                    return
+                }
+                self.endLoading()
+            }
+        }
+
+        func clearLoadingIfPageReady(in webView: WKWebView) {
+            guard model.loadingTabs.contains(tabIndex) else { return }
+            if webView.estimatedProgress >= 0.9, let url = webView.url, NavigationPolicy.staysInFieldApp(url) || NavigationPolicy.isBlank(url) {
+                webView.evaluateJavaScript("document.readyState") { [weak self] result, _ in
+                    if (result as? String) == "complete" {
+                        self?.endLoading()
+                    }
+                }
+            }
+        }
+
+        func reloadField(in webView: WKWebView) {
+            replacementLoad = true
+            beginLoading()
+            Task { await loadField(path: model.tabPath(for: tabIndex), in: webView) }
+        }
+
+        func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
+            beginLoading()
         }
 
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
             if let url = webView.url, let scheme = url.scheme?.lowercased(), ["http", "https"].contains(scheme),
                NavigationPolicy.isCompanyOverview(url) || !NavigationPolicy.staysInFieldApp(url) {
-                Task { @MainActor in
-                    await model.load(path: model.tabPath(for: tabIndex), in: webView)
-                }
+                reloadField(in: webView)
                 return
             }
             webView.evaluateJavaScript(WebContainer.guarded(WebContainer.nativeShellScript), completionHandler: nil)
@@ -238,21 +308,27 @@ extension WebContainer {
             let currentPath = webView.url?.path ?? ""
             Task { @MainActor in
                 model.webDetailOpen = tabIndex == 3 && !currentPath.hasPrefix("/field")
-                model.loadingTabs.remove(tabIndex)
             }
+            endLoading()
             syncPanel(in: webView)
         }
 
         func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
-            Task { @MainActor in
-                model.loadingTabs.remove(tabIndex)
-            }
+            let cancelled = (error as NSError).code == NSURLErrorCancelled
+            if cancelled && replacementLoad { return }
+            replacementLoad = false
+            endLoading()
         }
 
         func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
-            Task { @MainActor in
-                model.loadingTabs.remove(tabIndex)
-            }
+            let cancelled = (error as NSError).code == NSURLErrorCancelled
+            if cancelled && replacementLoad { return }
+            replacementLoad = false
+            endLoading()
+        }
+
+        func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+            reloadField(in: webView)
         }
 
         func syncPanel(in webView: WKWebView) {
@@ -278,36 +354,62 @@ extension WebContainer {
         }
 
         func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
-            guard let url = navigationAction.request.url else { decisionHandler(.cancel); return }
+            guard let url = navigationAction.request.url else {
+                decisionHandler(.cancel)
+                endLoading()
+                return
+            }
+            if NavigationPolicy.isBlank(url) {
+                decisionHandler(.allow)
+                return
+            }
             if NavigationPolicy.shouldOpenExternally(url) {
                 UIApplication.shared.open(url)
                 decisionHandler(.cancel)
+                endLoading()
+                return
+            }
+            if let upgraded = NavigationPolicy.httpsUpgrade(url, baseURL: SessionClient.shared.baseURL) {
+                decisionHandler(.cancel)
+                replacementLoad = true
+                beginLoading()
+                webView.load(URLRequest(url: upgraded))
                 return
             }
             if let scheme = url.scheme?.lowercased(), ["http", "https"].contains(scheme),
                !NavigationPolicy.isInternal(url, baseURL: SessionClient.shared.baseURL) {
                 decisionHandler(.cancel)
+                endLoading()
                 return
             }
-            let isMainFrame = navigationAction.targetFrame?.isMainFrame ?? (navigationAction.targetFrame != nil)
+            let isMainFrame = navigationAction.targetFrame?.isMainFrame ?? false
             if isMainFrame, let scheme = url.scheme?.lowercased(), ["http", "https"].contains(scheme),
                !NavigationPolicy.staysInFieldApp(url) {
                 decisionHandler(.cancel)
-                Task { @MainActor in
-                    await model.load(path: model.tabPath(for: tabIndex), in: webView)
-                }
+                reloadField(in: webView)
                 return
             }
             if navigationAction.targetFrame == nil {
-                webView.load(navigationAction.request)
                 decisionHandler(.cancel)
+                if NavigationPolicy.staysInFieldApp(url) || NavigationPolicy.isInternal(url, baseURL: SessionClient.shared.baseURL) && NavigationPolicy.staysInFieldApp(url) {
+                    webView.load(navigationAction.request)
+                } else if NavigationPolicy.isCompanyOverview(url) || !NavigationPolicy.staysInFieldApp(url) {
+                    reloadField(in: webView)
+                } else {
+                    endLoading()
+                }
                 return
             }
             decisionHandler(.allow)
         }
 
         func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
-            if let url = navigationAction.request.url { webView.load(URLRequest(url: url)) }
+            guard let url = navigationAction.request.url else { return nil }
+            if NavigationPolicy.staysInFieldApp(url) {
+                webView.load(URLRequest(url: url))
+            } else {
+                reloadField(in: webView)
+            }
             return nil
         }
     }

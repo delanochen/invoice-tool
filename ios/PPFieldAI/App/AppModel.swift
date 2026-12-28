@@ -86,13 +86,15 @@ final class AppModel: ObservableObject {
         phase = .login
     }
 
-    func load(path: String, in webView: WKWebView) async {
-        guard let base = SessionClient.shared.baseURL else { return }
+    @discardableResult
+    func load(path: String, in webView: WKWebView) async -> Bool {
+        guard let base = SessionClient.shared.baseURL else { return false }
         await SessionClient.shared.syncCookiesToWebView(webView.configuration.websiteDataStore.httpCookieStore)
-        let url = URL(string: path, relativeTo: base) ?? base.appendingPathComponent("field/")
+        let url = NavigationPolicy.fieldURL(path: path, baseURL: base)
         var request = URLRequest(url: url)
         request.setValue(L10n.acceptLanguage, forHTTPHeaderField: "Accept-Language")
         webView.load(request)
+        return true
     }
 
     func returnToProfile() {
@@ -114,6 +116,14 @@ final class AppModel: ObservableObject {
         case 3: return "/field/#profile"
         default: return "/field/#camera"
         }
+    }
+
+    func beginLoading(tabIndex: Int) {
+        loadingTabs.insert(tabIndex)
+    }
+
+    func endLoading(tabIndex: Int) {
+        loadingTabs.remove(tabIndex)
     }
 
     func presentCamera(title: String, tags: [CameraTag]) async -> [CameraCaptureResult] {
