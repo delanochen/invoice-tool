@@ -1470,3 +1470,50 @@ body.field-pwa[data-panel="camera"]:not(.camera-active) .card .field-touch-selec
 .field-pwa:not(.camera-active):not(.device-entry-open):not([data-panel="profileManagement"]) .fw-header {
   position:sticky;top:0;z-index:10;background:var(--field-shell-surface);
 }
+.field-self-card {
+  display:block;
+  background:#fff;
+  border:1px solid var(--line);
+  border-radius:var(--ui-radius-card);
+  padding:var(--ui-space-12);
+  margin-block:var(--ui-space-8);
+}
+.field-self-card h2 {
+  font-size:var(--ui-text-section);
+  line-height:var(--ui-leading-body);
+  margin:0 0 var(--ui-space-8);
+}
+.field-self-form { display:grid; gap:var(--ui-space-12); }
+.field-self-form label, .field-self-card label { display:block; }
+.field-self-form :is(input, select, textarea),
+.field-self-card :is(input, select, textarea) {
+  display:block;
+  width:100%;
+  min-height:var(--ui-target-touch);
+  margin-block-start:var(--ui-space-6);
+  padding:var(--ui-space-8) var(--ui-space-10);
+  border:1px solid var(--line);
+  border-radius:var(--ui-radius-card);
+  background:#fff;
+  box-sizing:border-box;
+}
+.field-self-line { margin-block-start:var(--ui-space-8); }
+.field-self-cert {
+  display:flex;
+  gap:var(--ui-space-8);
+  align-items:center;
+  margin-block:var(--ui-space-8);
+  flex-wrap:wrap;
+}
+.field-self-cert span { flex:1; }
+.field-self-code { font-size:var(--ui-text-subtitle); font-weight:700; }
+.field-self-preview {
+  width:100%;
+  min-height:var(--ui-size-login-panel);
+  border:1px solid var(--line);
+  border-radius:var(--ui-radius-card);
+  background:#fff;
+  margin-block-start:var(--ui-space-8);
+  overflow:auto;
+}
+.field-self-preview img, .field-self-preview embed { width:100%; min-height:var(--ui-size-login-panel); }

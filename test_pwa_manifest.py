@@ -167,7 +167,7 @@ class TestIosPwaEntryPages(unittest.TestCase):
 
     def test_field_service_worker_skips_mutating_requests(self):
         sw = (PROJECT_ROOT / "static" / "field-sw.js").read_text(encoding="utf-8")
-        self.assertIn("prasinos-field-142", sw)
+        self.assertIn("prasinos-field-189", sw)
         self.assertIn("event.request.method !== 'GET'", sw)
         self.assertIn("/api/", sw)
 
