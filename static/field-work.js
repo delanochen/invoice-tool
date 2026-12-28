@@ -1129,6 +1129,10 @@
     ['#profile/management', 'profileManagement'],
     ['#profile/hours', 'profileHours'],
     ['#profile/calendar', 'profileCalendar'],
+    ['#profile/expenses', 'profileSelfService'],
+    ['#profile/pay', 'profileSelfService'],
+    ['#profile/info', 'profileSelfService'],
+    ['#ledger/repairs', 'ledgerRepairs'],
   ]);
 
   function updateProfileAddress(hash, push = false) {
@@ -1159,10 +1163,10 @@
     if (managementShortcut && !shortcut) name = 'profile';
     const activePanel = shortcut ? 'profileManagement' : name;
     if (name === 'profile') updateProfileAddress('#profile');
-    else if (!name.startsWith('profile') && profilePages.has(window.location.hash)) updateProfileAddress('');
+    else if (!name.startsWith('profile') && name !== 'ledgerRepairs' && profilePages.has(window.location.hash)) updateProfileAddress('');
     document.body.dataset.panel = activePanel;
     document.querySelectorAll('[data-panel]').forEach(el => { el.hidden = el.dataset.panel !== activePanel; });
-    document.querySelectorAll('[data-tab]').forEach(el => el.setAttribute('aria-current', el.dataset.tab === (name.startsWith('profile') ? 'profile' : name) ? 'page':'false'));
+    document.querySelectorAll('[data-tab]').forEach(el => el.setAttribute('aria-current', el.dataset.tab === (name.startsWith('profile') ? 'profile' : name === 'ledgerRepairs' ? 'ledger' : name) ? 'page':'false'));
     if (activePanel === 'profileManagement') {
       const frame = $('fieldManagementFrame');
       const url = new URL(frame.dataset.src, window.location.origin);
@@ -1174,6 +1178,11 @@
     if (name === 'ledger') { seedLedgerDateDefaults(); loadLedger(); }
     if (name === 'profile') renderManageTags();
     if (name === 'camera') autoRefreshPendingRepairs();
+    if (name === 'profileSelfService') {
+      const kind = window.location.hash === '#profile/pay' ? 'pay' : window.location.hash === '#profile/expenses' ? 'expenses' : 'info';
+      window.fieldOpenSelfService?.(kind);
+    }
+    if (name === 'ledgerRepairs') window.fieldOpenRepairList?.();
   }
   // 台账不筛选直接查询会返回全部照片（图片多，手机端很卡）。
   // 进入台账时给日期填上「仅今天」的默认范围，只拉当天照片。
@@ -4526,9 +4535,36 @@
     $('ledgerGallery').scrollIntoView({block:'start'});
   });
   document.querySelectorAll('[data-tab]').forEach(button => button.addEventListener('click', () => panel(button.dataset.tab)));
+  document.addEventListener('click', event => {
+    const link = event.target.closest('a[href]');
+    if (!link) return;
+    const href = link.getAttribute('href') || '';
+    if (href.startsWith('/reports/field-repairs')) {
+      event.preventDefault();
+      updateProfileAddress('#ledger/repairs', true);
+      showProfilePageFromAddress();
+    }
+  });
   $('profileOrders').addEventListener('click', () => {
     panel('orders');
     $('orderSearch').focus();
+  });
+  document.querySelectorAll('[data-self-service]').forEach(button => {
+    button.addEventListener('click', () => {
+      const kind = button.dataset.selfService;
+      const hash = kind === 'pay' ? '#profile/pay' : kind === 'expenses' ? '#profile/expenses' : '#profile/info';
+      updateProfileAddress(hash, true);
+      showProfilePageFromAddress();
+    });
+  });
+  $('repairReport')?.addEventListener('click', event => {
+    event.preventDefault();
+    updateProfileAddress('#ledger/repairs', true);
+    showProfilePageFromAddress();
+  });
+  $('returnFromLedgerRepairs')?.addEventListener('click', () => {
+    if (history.state?.fieldProfileChild) history.back();
+    else { updateProfileAddress(''); panel('ledger'); }
   });
   document.querySelectorAll('[data-profile-page]').forEach(button => {
     button.addEventListener('click', () => {
