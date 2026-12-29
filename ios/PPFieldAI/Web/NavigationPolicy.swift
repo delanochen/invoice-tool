@@ -24,6 +24,7 @@ enum NavigationPolicy {
         let path = url.path
         if path == "/login" || path.hasPrefix("/login/") { return true }
         if path == "/logout" || path.hasPrefix("/logout") { return true }
+        if path == "/language" || path.hasPrefix("/language/") { return true }
         if path == "/field" || path.hasPrefix("/field/") { return true }
         if path.hasPrefix("/static/") { return true }
         if path.hasPrefix("/api/field/") { return true }
