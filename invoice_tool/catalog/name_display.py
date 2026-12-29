@@ -20,6 +20,8 @@ def master_name_value(name, name_en="", language="zh-CN"):
 def _pick(row, key, default=""):
     if isinstance(row, Mapping):
         value = row.get(key, default)
+    elif hasattr(row, "keys"):
+        value = row[key] if key in row.keys() else default
     else:
         value = getattr(row, key, default)
     return default if value is None else value

@@ -5,6 +5,7 @@ from pathlib import Path
 
 from flask import Flask
 
+from database import Row
 from invoice_tool.catalog.name_display import (
     build_master_name,
     master_name_value,
@@ -36,6 +37,18 @@ def test_master_name_supports_both_english_field_names():
         # 本页名称被登记，供前端跳过翻译。
         assert "宁德时代" in page_master_data_names()
         assert "CATL" in page_master_data_names()
+
+
+def test_master_name_reads_database_rows_and_missing_english_columns():
+    app = Flask(__name__)
+    with app.app_context():
+        row = Row(["name", "name_en"], ["示例客户", "Example Customer"])
+        legacy_row = Row(["name"], ["示例业主"])
+        en_name = build_master_name(lambda: "en")
+        zh_name = build_master_name(lambda: "zh-CN")
+        assert zh_name(row) == "示例客户"
+        assert en_name(row) == "Example Customer"
+        assert en_name(legacy_row) == "示例业主"
 
 
 def test_five_master_data_tables_have_english_column_in_migration():

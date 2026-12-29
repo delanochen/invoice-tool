@@ -585,7 +585,7 @@ def register_customer_routes(
             """,
             [current_language(), *params],
         ).fetchall()
-        clients_rows = db().execute("select id, client_number, name from clients order by client_number").fetchall()
+        clients_rows = db().execute("select id, client_number, name, name_en from clients order by client_number").fetchall()
         return render_template(
             "buyers.html",
             buyers=rows,
@@ -768,7 +768,7 @@ def register_customer_routes(
             except IntegrityError:
                 db().rollback()
                 flash("站点编号重复，请换一个编号。", "error")
-        clients_rows = db().execute("select id, client_number, name from clients order by client_number").fetchall()
+        clients_rows = db().execute("select id, client_number, name, name_en from clients order by client_number").fetchall()
         owners_rows = owner_options()
         return render_template(
             "buyer_form.html",

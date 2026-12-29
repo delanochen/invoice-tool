@@ -201,7 +201,7 @@ def build_customer_services(
     def owner_options():
         return db().execute(
             """
-            select id, owner_number, name from owners
+            select id, owner_number, name, name_en from owners
             order by case when name = '未知' then 0 else 1 end, owner_number
             """
         ).fetchall()
@@ -209,7 +209,7 @@ def build_customer_services(
     def manufacturer_options():
         return db().execute(
             """
-            select id, manufacturer_number, name from manufacturers
+            select id, manufacturer_number, name, name_en from manufacturers
             order by manufacturer_number
             """
         ).fetchall()
