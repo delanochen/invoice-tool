@@ -79,7 +79,7 @@ private struct FieldWebView: UIViewRepresentable {
         guard model.selectedTab == tabIndex else { return }
         model.webView = uiView
         let livePath = uiView.url?.path ?? ""
-        let leftField = !livePath.isEmpty && !livePath.hasPrefix("/field") && livePath != "/login" && !livePath.hasPrefix("/login/")
+        let leftField = !livePath.isEmpty && !livePath.hasPrefix("/field") && livePath != "/login" && !livePath.hasPrefix("/login/") && livePath != "/language" && !livePath.hasPrefix("/language/")
         if context.coordinator.currentPath != path || (leftField && !model.loadingTabs.contains(tabIndex)) {
             context.coordinator.beginLoading()
             Task { await context.coordinator.loadField(path: path, in: uiView) }
@@ -202,9 +202,7 @@ extension WebContainer {
         func beginLoading() {
             loadGeneration += 1
             let generation = loadGeneration
-            Task { @MainActor in
-                model.beginLoading(tabIndex: tabIndex)
-            }
+            setLoading(true)
             DispatchQueue.main.asyncAfter(deadline: .now() + 8) { [weak self] in
                 guard let self, generation == self.loadGeneration else { return }
                 self.recoverStuckLoad()
@@ -214,8 +212,21 @@ extension WebContainer {
         func endLoading() {
             loadGeneration += 1
             replacementLoad = false
-            Task { @MainActor in
-                model.endLoading(tabIndex: tabIndex)
+            setLoading(false)
+        }
+
+        func setLoading(_ loading: Bool) {
+            let apply = {
+                if loading {
+                    self.model.beginLoading(tabIndex: self.tabIndex)
+                } else {
+                    self.model.endLoading(tabIndex: self.tabIndex)
+                }
+            }
+            if Thread.isMainThread {
+                MainActor.assumeIsolated(apply)
+            } else {
+                DispatchQueue.main.async(execute: apply)
             }
         }
 
@@ -344,8 +355,11 @@ extension WebContainer {
             let script = WebContainer.guarded("""
             (function () {
               var target = '\(hash)';
-              if (location.hash !== target) { location.hash = target; }
-              var tab = document.querySelector('.bottom-tabs [data-tab="' + target.slice(1) + '"]');
+              var current = location.hash || '';
+              var keepProfilePage = target === '#profile' && current.indexOf('#profile/') === 0;
+              if (!keepProfilePage && current !== target) { location.hash = target; }
+              var tabName = target.slice(1);
+              var tab = document.querySelector('.bottom-tabs [data-tab="' + tabName + '"]');
               if (tab) tab.click();
               if (window.__ppApplyNativeEnhancements) window.__ppApplyNativeEnhancements();
             })();

@@ -19,16 +19,13 @@ struct MainTabView: View {
                 .tag(3)
         }
         .tint(PPTheme.brand)
-        .id(model.languageRevision)
         .fullScreenCover(isPresented: $model.cameraPresented) {
             CameraView(title: model.cameraTitle, tags: model.cameraTags) { results in
                 model.finishCamera(results)
             }
-            .id(model.languageRevision)
         }
         .sheet(isPresented: $model.albumPresented) {
             AlbumView()
-                .id(model.languageRevision)
         }
     }
 
