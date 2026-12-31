@@ -240,7 +240,7 @@ def register_service_order_routes(app, *,
               on country_zh.country_code = buyers.country_code and country_zh.language_code = 'zh-CN'
             left join country_translations country_en
               on country_en.country_code = buyers.country_code and country_en.language_code = 'en'
-            order by owner_name, buyers.name, buyers.buyer_number
+            order by buyers.buyer_number, buyers.name, buyers.id
             """,
             (current_language(),),
         ).fetchall()
@@ -438,7 +438,7 @@ def register_service_order_routes(app, *,
               on country_zh.country_code = buyers.country_code and country_zh.language_code = 'zh-CN'
             left join country_translations country_en
               on country_en.country_code = buyers.country_code and country_en.language_code = 'en'
-            order by owner_name, buyers.name, buyers.buyer_number
+            order by buyers.buyer_number, buyers.name, buyers.id
             """,
             (current_language(),),
         ).fetchall()

@@ -454,9 +454,6 @@ def register_customer_routes(
                 if not owner:
                     flash("请选择有效的业主。", "error")
                     return redirect(url_for("buyers"))
-            else:
-                owner = unknown_owner()
-                owner_id = owner["id"]
             manufacturer = manufacturer_from_form()
             if request.form.get("manufacturer_id") and not manufacturer:
                 flash("请选择有效的厂家。", "error")
@@ -473,20 +470,32 @@ def register_customer_routes(
             client_id = g.user["client_id"] if is_external_manager() else (
                 int(request.form["client_id"]) if request.form.get("client_id", "").isdigit() else None
             )
-            existing_site = db().execute(
-                """
-                select buyer_number from buyers
-                where coalesce(client_id, 0) = coalesce(?, 0)
-                  and lower(trim(name)) = lower(trim(?))
-                  and lower(trim(detailed_address)) = lower(trim(?))
-                """,
-                (client_id, name, detailed_address),
-            ).fetchone()
-            if existing_site:
-                flash(f"站点已存在，编号：{existing_site['buyer_number']}。", "error")
-                return redirect(url_for("buyers"))
+            connection = db()
+            scope = "and client_id = ?" if is_external_manager() else ""
+            params = [detailed_address, name]
+            if scope:
+                params.append(client_id)
             try:
-                db().execute(
+                connection.begin_write()
+                existing_site = connection.execute(
+                    f"""
+                    select buyer_number,
+                           lower(trim(detailed_address)) = lower(trim(?)) as same_address
+                    from buyers
+                    where lower(trim(name)) = lower(trim(?)) {scope}
+                    order by same_address desc nulls last, buyer_number
+                    limit 1
+                    """,
+                    params,
+                ).fetchone()
+                if existing_site and existing_site["same_address"]:
+                    connection.rollback()
+                    flash(f"已有同名且同地址的站点，编号：{existing_site['buyer_number']}。", "error")
+                    return redirect(url_for("buyers"))
+                if owner is None:
+                    owner = unknown_owner()
+                    owner_id = owner["id"]
+                connection.execute(
                     """
                     insert into buyers (
                         buyer_number, client_id, country, country_code, name, name_en, owner_id, owner, manufacturer_id, contact_name, contact_details,
@@ -522,10 +531,12 @@ def register_customer_routes(
                         now(),
                     ),
                 )
-                db().commit()
+                connection.commit()
                 flash("站点已创建。", "success")
+                if existing_site:
+                    flash(f"已有同名站点（编号：{existing_site['buyer_number']}），请核对地址。", "warning")
             except IntegrityError:
-                db().rollback()
+                connection.rollback()
                 flash("站点编号重复，请重试。", "error")
             return redirect(url_for("buyers"))
         q = request.args.get("q", "").strip()
@@ -535,7 +546,6 @@ def register_customer_routes(
             "buyer_number": "buyers.buyer_number",
             "country_name": "coalesce(country_local.name, country_zh.name, country_en.name, buyers.country, buyers.country_code)",
             "name": "buyers.name",
-            "name_en": "buyers.name_en",
             "owner_name": "coalesce(owners.name, buyers.owner)",
             "contact_name": "buyers.contact_name",
             "contact_details": "buyers.contact_details",

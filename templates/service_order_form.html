@@ -88,12 +88,27 @@
           <div class="flash warning">{{ settlement_basis_warning }}</div>
         {% endif %}
         {% endif %}
+        <div id="buyerFilters" hidden>
+          <div class="form-grid">
+            <label>筛选站点
+              <input type="search" id="buyerSearch" placeholder="编号、名称、业主或地址" aria-controls="buyerSelect">
+            </label>
+            <label>站点排序
+              <select id="buyerSort" aria-controls="buyerSelect">
+                <option value="number">按编号</option>
+                <option value="name">按名称</option>
+              </select>
+            </label>
+          </div>
+        </div>
         <label>站点名称
           <select name="buyer_id" id="buyerSelect" required>
-            <option value="">请选择站点</option>
+            <option value="" data-empty="没有匹配的站点">请选择站点</option>
             {% for buyer in buyers %}
               <option
                 value="{{ buyer.id }}"
+                data-number="{{ buyer.buyer_number }}"
+                data-name="{{ buyer.name }}"
                 data-contact="{{ buyer.contact_name or '' }}"
                 data-contact-details="{{ buyer.contact_details or '' }}"
                 data-email="{{ buyer.email or '' }}"
@@ -185,6 +200,8 @@
 </div>
 {% endblock %}
 {% block scripts %}
-  <script src="{{ url_for('static', filename='service-order-form.js', v='20260811-manufacturer-select-v1') }}"></script>
+  {% if not start_date_only %}
+  <script src="{{ url_for('static', filename='service-order-form.js', v=app_version) }}"></script>
+  {% endif %}
   <script src="{{ url_for('static', filename='erp-report.js', v=app_version) }}"></script>
 {% endblock %}

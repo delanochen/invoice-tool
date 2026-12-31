@@ -28,3 +28,32 @@ function fillBuyerDetails(replaceAddress = false) {
 
 buyerSelect.addEventListener("change", () => fillBuyerDetails(true));
 fillBuyerDetails(false);
+
+const buyerFilters = document.querySelector("#buyerFilters");
+const buyerSearch = document.querySelector("#buyerSearch");
+const buyerSort = document.querySelector("#buyerSort");
+const [buyerPlaceholder, ...buyerOptions] = buyerSelect.options;
+const buyerCollator = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
+
+function updateBuyerOptions() {
+  const selectedValue = buyerSelect.value;
+  const query = buyerSearch.value.trim().toLocaleLowerCase();
+  const terms = query ? query.split(/\s+/) : [];
+  const matching = buyerOptions.filter(option => {
+    const searchText = `${option.textContent} ${option.dataset.address}`.toLocaleLowerCase();
+    return option.value === selectedValue || terms.every(term => searchText.includes(term));
+  });
+  matching.sort((left, right) =>
+    buyerCollator.compare(left.dataset[buyerSort.value], right.dataset[buyerSort.value]) ||
+    buyerCollator.compare(left.dataset.number, right.dataset.number)
+  );
+  buyerPlaceholder.textContent = matching.length ? buyerPlaceholder.dataset.label : buyerPlaceholder.dataset.empty;
+  buyerSelect.replaceChildren(buyerPlaceholder, ...matching);
+  buyerSelect.value = selectedValue;
+}
+
+buyerSearch.addEventListener("input", updateBuyerOptions);
+buyerSort.addEventListener("change", updateBuyerOptions);
+buyerPlaceholder.dataset.label = buyerPlaceholder.textContent;
+buyerFilters.hidden = false;
+updateBuyerOptions();

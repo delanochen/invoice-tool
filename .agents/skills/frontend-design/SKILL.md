@@ -16,3 +16,4 @@ description: Apply invoice-tool design tokens and verify rendered screenshots wh
 
 8. 现场 PWA 不引入 ERP 紧凑按钮 CSS；普通弹窗和动态操作使用现场触控按钮。管理标签使用 48×48 触控区和 24px 图标；相机标签层与视频重叠，面板透明、标签半透明。
 9. 验收覆盖各主面板、子页、弹窗及运行时文案的中英文；用精确翻译键和本地化函数，主数据及用户原文不得被自动替换。
+10. 手机端 PWA 导航必须遵循 DESIGN.md 的全系统统一契约，覆盖现场工作及管理端。检查 canonical manifest、安装 scope、两个 Worker 的作用域、旧缓存迁移、iframe 导航、登录重定向和新窗口链接及表单；运行 PWA 导航和 manifest 回归测试，并区分模拟 standalone 与真实 iPhone 安装态。保留桌面 ERP 布局、离线草稿；仅要求本地检查时禁止部署。

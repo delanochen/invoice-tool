@@ -144,7 +144,7 @@ function openNasPhotoPreview(image) {
     window.openAttachmentImagePreview(src, image.name || reportText("照片预览"));
     return;
   }
-  window.open(src, "_blank");
+  if (!window.PrasinosIosPwa?.openInternalPreview(src)) window.open(src, "_blank");
 }
 
 function renderNasProcessingStatus(status = {}) {

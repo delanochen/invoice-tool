@@ -47,6 +47,7 @@ ${read('static/erp-buttons.css')}
   <div id="workspacePages"></div>
 </section>
 </main>
+<script src="/static/ios-pwa.js"></script>
 <script src="/static/erp-topnav.js"></script>
 <script src="/static/workspace.js"></script>
 </body></html>`;
@@ -54,7 +55,7 @@ ${read('static/erp-buttons.css')}
 
 function startServer() {
   const server = http.createServer((req, res) => {
-    if (req.url === '/workspace' || req.url.startsWith('/workspace#')) {
+    if (req.url.split('?')[0] === '/workspace' || req.url.startsWith('/workspace#')) {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
       res.end(fixture());
       return;
@@ -67,6 +68,11 @@ function startServer() {
         return;
       }
     }
+    if (req.url === '/field/') {
+      res.writeHead(200, {'Content-Type':'text/html; charset=utf-8'});
+      res.end('<html><body><a data-pwa-top-navigation href="/workspace?source=field#%2Fservice-orders">Management</a><script src="/static/ios-pwa.js"></script></body></html>');
+      return;
+    }
     if (req.url === '/reports') {
       res.writeHead(302, { Location: '/reports/service-orders' });
       res.end();
@@ -75,7 +81,7 @@ function startServer() {
     const pages = {
       '/': { title: '首页', body: '<a href="/service-orders">工单</a><a href="/expenses">报销单</a><a href="/reports">报表</a>' },
       '/expenses': { title: '报销单', body: '<a href="/">首页</a>' },
-      '/service-orders': { title: '工单', body: '<a href="/service-orders/1">SO-TEST1</a>' },
+      '/service-orders': { title: '工单', body: '<a href="/service-orders/1">SO-TEST1</a><a id="internalBlank" href="/expenses" target="_blank">Expense</a><a id="externalBlank" href="https://example.invalid/" target="_blank">External</a><form action="/expenses" target="_blank"><button id="submitBlank">Submit</button></form>' },
       '/service-orders/1': { title: 'SO-TEST1', body: '<button type="button" onclick="location.href=\'/service-orders/1/edit\'">编辑工单</button>' },
       '/service-orders/1/edit': { title: '编辑工单', body: '<p>编辑工单</p>' },
       '/reports/service-orders': { title: '工单查询', body: '<p>工单查询</p>' },
@@ -83,7 +89,7 @@ function startServer() {
     const page = pages[req.url.split('?')[0]] || { title: '首页', body: '' };
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
     res.end(`<!doctype html><html><head><title>${page.title} - 发票工具</title></head>
-<body><main class="main"><h1>${page.title}</h1>
+<body><script src="/static/ios-pwa.js"></script><main class="main"><h1>${page.title}</h1>
 ${page.body}
 <script>
   document.documentElement.dataset.workspaceReady = '1';
@@ -192,6 +198,53 @@ test('mobile Back from a redirected report returns home without reopening it', {
     await page.locator('#workspaceMobileBack').click();
     await page.waitForFunction(() => document.getElementById('workspaceMobileTitle').textContent.includes('首页'));
     assert.equal(await page.locator('#workspaceMobileBack').isDisabled(), true);
+  } finally {
+    await browser.close();
+    server.close();
+  }
+});
+
+test('standalone field to management, internal blank link/form and return stay in one window', { timeout: 60000 }, async () => {
+  const { chromium } = require('playwright');
+  const server = await startServer();
+  const browser = await chromium.launch({ headless: true, ...(process.env.ERP_BUTTON_BROWSER ? { channel: process.env.ERP_BUTTON_BROWSER } : {}) });
+  try {
+    const { port } = server.address();
+    const base = `http://127.0.0.1:${port}`;
+    for (const [width,height] of [[390,844],[844,390],[1440,900]]) {
+      const context = await browser.newContext({viewport:{width,height},hasTouch:width<1000,isMobile:width<1000});
+      await context.addInitScript(() => Object.defineProperty(navigator,'standalone',{value:true}));
+      const page = await context.newPage();
+      await page.goto(base+'/field/');
+      await page.locator('[data-pwa-top-navigation]').click();
+      await page.waitForFunction(() => location.pathname === '/workspace' && document.querySelector('.workspace-tab [role=tab]')?.textContent.includes('工单'));
+      assert.equal(await page.evaluate(() => document.documentElement.classList.contains('ios-standalone')),true);
+      assert.equal(await page.locator('#workspaceMobileNav').isVisible(),width<1000);
+      if (width<1000) {
+        await page.locator('#workspaceMobileBack').click();
+        await page.waitForURL(base+'/field/');
+        await page.locator('[data-pwa-top-navigation]').click();
+        await page.waitForFunction(() => document.querySelector('.workspace-tab [role=tab]')?.textContent.includes('工单'));
+      }
+      const orders = page.frames().find(f => f.url().endsWith('/service-orders'));
+      assert.ok(orders);
+      assert.equal(await orders.locator('#externalBlank').getAttribute('target'),'_blank');
+      await orders.locator('#internalBlank').click();
+      await page.waitForFunction(() => location.hash.includes('expenses'));
+      assert.equal(context.pages().length,1);
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+      if (width===390) {
+        await page.locator('#workspaceMobileBack').click();
+        await page.waitForFunction(() => location.hash.includes('service-orders'));
+        await orders.locator('#submitBlank').click();
+        await page.waitForFunction(() => location.hash.includes('expenses'));
+        assert.equal(context.pages().length,1);
+      }
+      const dir=path.join(root,'.visual-check','pwa-navigation');
+      fs.mkdirSync(dir,{recursive:true});
+      await page.screenshot({path:path.join(dir,`${width}x${height}.png`)});
+      await context.close();
+    }
   } finally {
     await browser.close();
     server.close();

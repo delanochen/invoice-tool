@@ -21,6 +21,7 @@ from PIL import Image, ImageEnhance, ImageFilter, ImageOps
 from werkzeug.exceptions import NotFound
 from werkzeug.utils import secure_filename
 from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
+from invoice_tool.mobile_distribution.pwa_routes import build_pwa_manifest
 from image_processing import compress_image, create_thumbnail
 from photo_capture_date import resolve_capture_date
 from invoice_tool.service_reports.chiller_workbook import (
@@ -1275,23 +1276,12 @@ def register_field_routes(app, api):
 
     @app.get('/field/manifest.webmanifest')
     def field_manifest():
-        # scope=/ keeps login, language, logout and management pages inside the
-        # installed field PWA. A /field/ scope kicked iOS standalone users out
-        # to Safari as soon as they tapped 登录系统.
-        response = jsonify(name='Prasinos Power 现场工作', short_name='现场工作', id='/field/',
-                       start_url='/field/', scope='/', display='standalone',
-                       background_color='#f3f7f6', theme_color='#0f766e',
-                       icons=[
-                           dict(src='/static/field-icon-192.png', sizes='192x192', type='image/png', purpose='any'),
-                           dict(src='/static/field-icon-512.png', sizes='512x512', type='image/png', purpose='any'),
-                           dict(src='/static/field-icon-512-maskable.png', sizes='512x512', type='image/png', purpose='maskable'),
-                       ])
-        response.headers['Cache-Control'] = 'no-cache'
-        return response
+        return build_pwa_manifest(jsonify)
 
     @app.get('/field/sw.js')
     def field_service_worker():
         response = app.send_static_file('field-sw.js')
+        response.headers['Service-Worker-Allowed'] = '/field/'
         response.headers['Cache-Control'] = 'no-cache'
         return response
 

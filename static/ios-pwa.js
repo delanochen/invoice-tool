@@ -109,17 +109,43 @@
     if (!link || link.hasAttribute('download')) return;
     const url = sameOriginUrl(link.href);
     if (!url) return;
+    if (link.hasAttribute('data-pwa-top-navigation')) {
+      event.preventDefault();
+      event.stopPropagation();
+      window.top.location.assign(url.href);
+      return;
+    }
     const blank = (link.getAttribute('target') || '').toLowerCase() === '_blank';
-    if (!blank && !looksLikePreview(url)) return;
-    if (looksLikePreview(url) && openStandalonePreview(link, url)) {
+    if (!blank) return;
+    // Existing shared preview handlers take precedence; do not hijack exports.
+    if (!link.hasAttribute('data-image-preview') && !link.hasAttribute('data-document-preview')
+        && looksLikePreview(url) && openStandalonePreview(link, url)) {
       event.preventDefault();
       event.stopPropagation();
       return;
     }
-    if (blank) {
-      event.preventDefault();
-      location.assign(url.href);
-    }
+    // Let the normal workspace click handler create/reuse an internal tab.
+    // For documents without a workspace, native same-window navigation is used.
+    link.removeAttribute('target');
+  }
+
+  function onStandaloneFormSubmit(event) {
+    if (!isStandaloneDisplay()) return;
+    const form = event.target;
+    const submitter = event.submitter;
+    const override = submitter?.getAttribute('formtarget');
+    const target = override ?? form.getAttribute('target');
+    const action = submitter?.getAttribute('formaction') || form.action;
+    if (target?.toLowerCase() !== '_blank' || !sameOriginUrl(action)) return;
+    if (override !== null && override !== undefined) submitter.setAttribute('formtarget', '_self');
+    else form.setAttribute('target', '_self');
+  }
+
+  function openInternalPreview(src) {
+    const url = sameOriginUrl(src);
+    if (!isStandaloneDisplay() || !url) return false;
+    window.top.location.assign(url.href);
+    return true;
   }
 
   function registerWorker(scriptUrl, scope) {
@@ -135,12 +161,12 @@
     markStandalone();
     showInstallTip();
     document.addEventListener('click', onStandaloneLinkClick, true);
+    document.addEventListener('submit', onStandaloneFormSubmit, true);
     const mainWorker = document.documentElement.dataset.appServiceWorker;
-    if (mainWorker) registerWorker(mainWorker, '/');
-    if (document.body?.classList.contains('field-pwa')) registerWorker('/field/sw.js');
+    if (window.top === window && mainWorker) registerWorker(mainWorker, '/');
   }
 
-  window.PrasinosIosPwa = { isIosSafari, isStandaloneDisplay, showInstallTip };
+  window.PrasinosIosPwa = { isIosSafari, isStandaloneDisplay, showInstallTip, openInternalPreview };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot, { once: true });
   else boot();
 })();

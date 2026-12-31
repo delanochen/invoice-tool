@@ -38,11 +38,6 @@ function applyImageAttachmentPreviewZoom() {
   imageAttachmentPreviewImage.classList.toggle("is-fit", imageAttachmentPreviewMode === "fit");
   imageAttachmentPreviewImage.classList.toggle("is-original", imageAttachmentPreviewMode === "original");
   imageAttachmentPreviewImage.classList.toggle("is-zoomed", imageAttachmentPreviewMode === "zoom");
-  if (imageAttachmentZoomLevel) {
-    imageAttachmentZoomLevel.textContent = imageAttachmentPreviewMode === "fit"
-      ? "自适应"
-      : imageAttachmentPreviewMode === "original" ? "原图" : `${Math.round(imageAttachmentPreviewZoom * 100)}%`;
-  }
   // Real dimensions participate in scrolling; transforms can put pixels outside the reachable area.
   const image = imageAttachmentPreviewImage;
   const fitScale = imageAttachmentFitScale();
@@ -50,6 +45,7 @@ function applyImageAttachmentPreviewZoom() {
     const factor = imageAttachmentPreviewMode === "fit"
       ? fitScale
       : imageAttachmentPreviewMode === "original" ? 1 : imageAttachmentPreviewZoom;
+    if (imageAttachmentZoomLevel) imageAttachmentZoomLevel.textContent = `${Math.round(factor * 100)}%`;
     image.style.width=`${image.naturalWidth*factor}px`;
     image.style.height=`${image.naturalHeight*factor}px`;
     image.style.transform='none';
@@ -118,6 +114,9 @@ function openImageAttachmentPreview(link, event, position) {
   imageAttachmentPreviewDialog.style.display = "";
   setImageAttachmentPreviewFit();
   if (!imageAttachmentPreviewDialog.open) imageAttachmentPreviewDialog.showModal();
+  imageAttachmentPreviewDialog.dispatchEvent(new CustomEvent("image-preview:opened", {
+    detail: { trigger: position?.link || (link instanceof Element ? link : null) },
+  }));
   applyImageAttachmentPreviewZoom();
 }
 

@@ -34,7 +34,7 @@
         {% macro sortable_th(key, label) -%}
           {% set next_direction = 'desc' if sort == key and direction == 'asc' else 'asc' %}
           <th>
-            <a class="sortable-heading {{ 'active' if sort == key else '' }}" href="{{ url_for('buyers', sort=key, direction=next_direction) }}">
+            <a class="sortable-heading {{ 'active' if sort == key else '' }}" href="{{ url_for('buyers', sort=key, direction=next_direction, q=q or none) }}">
               {{ label }}{% if sort == key %}<span>{{ '↑' if direction == 'asc' else '↓' }}</span>{% endif %}
             </a>
           </th>
@@ -46,7 +46,6 @@
                 {{ sortable_th("buyer_number", "编号") }}
                 {{ sortable_th("country_name", "国家") }}
                 {{ sortable_th("name", "站点名称") }}
-                {{ sortable_th("name_en", "英文名称") }}
                 {{ sortable_th("state_code", "州") }}
                 {{ sortable_th("owner_name", "业主") }}
                 {{ sortable_th("contact_name", "联系人") }}
@@ -71,7 +70,6 @@
                   <td>{{ buyer.buyer_number }}</td>
                   <td>{{ buyer.country_name or buyer.country_code or buyer.country or "-" }}</td>
                   <td data-i18n-skip translate="no">{{ buyer.name }}</td>
-                  <td data-i18n-skip translate="no">{{ buyer.name_en or "-" }}</td>
                   <td>{{ state_label(buyer.state_code) or "-" }}</td>
                   <td>{{ buyer.owner_name or "-" }}</td>
                   <td>{{ buyer.contact_name or "-" }}</td>
@@ -82,7 +80,7 @@
                   <td>{{ buyer.detailed_address or "-" }}</td>
                 </tr>
               {% else %}
-                <tr><td colspan="12" class="empty">还没有站点资料。</td></tr>
+                <tr><td colspan="11" class="empty">还没有站点资料。</td></tr>
               {% endfor %}
             </tbody>
           </table>

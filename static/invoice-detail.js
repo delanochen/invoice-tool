@@ -142,6 +142,7 @@ document.querySelectorAll(".attachment-preview-link:not([data-image-preview])").
     event.preventDefault();
     attachmentPreviewTitle.textContent = link.dataset.previewName || "附件预览";
     if ((link.dataset.contentType || "").startsWith("image/")) {
+      if (window.openAttachmentImagePreview?.(link.href, attachmentPreviewTitle.textContent)) return;
       showImagePreview(link.href);
     } else {
       showDocumentPreview(link.href);

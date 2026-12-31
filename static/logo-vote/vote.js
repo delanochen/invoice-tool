@@ -39,7 +39,7 @@ function render(){
  $('savedState').textContent=changed?t('unsaved'):data.chosen.length?t('saved')+' '+data.chosen.length:t('none');
  $('save').disabled=r.state!=='open'||!selected.size;$('withdraw').disabled=r.state!=='open'||!data.chosen.length;$('clear').disabled=r.state!=='open'||!selected.size;
 }
-function preview(src){$('fullImage').src=src;$('preview').showModal();}
+function preview(src){window.openAttachmentImagePreview(src, 'Logo');}
 function openComment(d){commentId=d.id;$('commentTitle').textContent=name(d);$('commentName').value=$('name').value;let list=data.comments.filter(c=>c.design_id===d.id);$('designComments').replaceChildren(...(list.length?list.map(commentEntry):[node('p',t('noComments'),'empty')]));$('commentBody').value='';$('commentDialog').showModal();}
 async function post(path,body){return api(path,{method:'POST',headers:{'Content-Type':'application/json','X-Logo-CSRF':meta},body:JSON.stringify(body)});}
 async function save(choices){if(!data||data.round.state!=='open')return;if(choices.length&&!$('name').value.trim()){notice(t('nameRequired'),true);$('name').focus();return;}if(choices.length&&!$('email').checkValidity()){$('email').reportValidity();return;}const rid=data.round.id;try{$('save').disabled=true;$('withdraw').disabled=true;await post('/api/vote',{round_id:rid,choices,name:$('name').value,email:$('email').value});await load(rid);notice(choices.length?t('success'):t('withdrawn'))}catch(e){notice(e.message,true);render();}}

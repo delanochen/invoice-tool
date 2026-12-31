@@ -143,7 +143,12 @@
     try { win = tab.frame.contentWindow; doc = win.document; } catch { pageLoadFailed(tab); return; }
     if (!doc || win.location.href === 'about:blank') return;
     if (tab.attachedDocument === doc) return;
-    if (win.location.pathname === '/login') { location.href = '/login'; return; }
+    if (win.location.pathname === '/login') {
+      // Preserve the requested internal module through session expiry.
+      const next = location.pathname + location.search + location.hash;
+      location.assign('/login?next=' + encodeURIComponent(next));
+      return;
+    }
     // Workspace URLs are application documents and must contain .main. Browser/network
     // error documents and proxy error pages do not, so replace them with our retry UI.
     if (!doc.querySelector('.main')) { pageLoadFailed(tab); return; }

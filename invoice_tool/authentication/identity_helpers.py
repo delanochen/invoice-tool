@@ -23,7 +23,7 @@ def login_required(view, *, g, redirect, request, url_for, wraps):
     @wraps(view)
     def wrapped(*args, **kwargs):
         if not g.user:
-            return redirect(url_for("login", next=request.path))
+            return redirect(url_for("login", next=request.full_path if request.query_string else request.path))
         return view(*args, **kwargs)
 
     return wrapped
@@ -56,7 +56,7 @@ def admin_required(view, *, abort, g, redirect, request, url_for, wraps):
     @wraps(view)
     def wrapped(*args, **kwargs):
         if not g.user:
-            return redirect(url_for("login", next=request.path))
+            return redirect(url_for("login", next=request.full_path if request.query_string else request.path))
         if g.user["role"] != "admin":
             abort(403)
         return view(*args, **kwargs)

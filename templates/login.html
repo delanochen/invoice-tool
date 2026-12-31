@@ -5,7 +5,7 @@
     <img class="login-logo" src="{{ url_for('static', filename='logo.svg') }}" alt="Prasinos Power LLC logo">
     <h1>登录</h1>
     <label>语言
-      <select name="language" onchange="window.location.href='{{ url_for('login') }}?lang=' + encodeURIComponent(this.value)">
+      <select name="language" onchange="const url = new URL(location.href); url.searchParams.set('lang', this.value); location.assign(url.href)">
         {% for code, language in supported_languages.items() %}
           <option value="{{ code }}" {% if current_language == code %}selected{% endif %}>{{ language.flag }} {{ language.label }}</option>
         {% endfor %}
@@ -16,4 +16,16 @@
     <button class="primary" type="submit">登录</button>
     <p class="muted-line">还没有账号？<a href="{{ url_for('register') }}">注册员工账号</a></p>
   </form>
+  <script>
+    // The server cannot see the workspace hash. Preserve it across a login redirect.
+    (() => {
+      const url = new URL(location.href);
+      const next = url.searchParams.get('next');
+      if (location.hash && next && /^\/workspace(?:[?#]|$)/.test(next) && !next.includes('#')) {
+        url.searchParams.set('next', next + location.hash);
+        url.hash = '';
+        history.replaceState(null, '', url.href);
+      }
+    })();
+  </script>
 {% endblock %}

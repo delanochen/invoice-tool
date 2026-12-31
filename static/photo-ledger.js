@@ -134,22 +134,13 @@
     });
   }
 
-  // 预览弹窗删除：监听照片链接点击，保存删除 token
-  document.addEventListener('pointerup', event => {
-    const link = event.target.closest?.('[data-image-preview]');
-    if (!link) return;
-    currentPreviewToken = link.dataset.previewDeleteToken || null;
-    currentPreviewRow = link.closest('tr.photo-deletable') || null;
-  }, true);
-
-  // 弹窗打开时控制删除按钮显示
   if (previewDialog && previewDeleteButton) {
-    const observer = new MutationObserver(() => {
-      if (previewDialog.open) {
-        previewDeleteButton.style.display = currentPreviewToken ? '' : 'none';
-      }
+    previewDialog.addEventListener('image-preview:opened', event => {
+      const link = event.detail.trigger;
+      currentPreviewToken = link?.dataset.previewDeleteToken || null;
+      currentPreviewRow = link?.closest('tr.photo-deletable') || null;
+      previewDeleteButton.style.display = currentPreviewToken ? '' : 'none';
     });
-    observer.observe(previewDialog, { attributes: true, attributeFilter: ['open'] });
 
     previewDeleteButton.addEventListener('click', async () => {
       if (!currentPreviewToken) return;
@@ -163,12 +154,11 @@
         await deletePhoto(currentPreviewToken, photoId);
         previewDialog.close();
         if (currentPreviewRow) currentPreviewRow.remove();
-        alert('照片已删除。');
         location.reload();
       } catch (error) {
         alert(`删除失败：${error.message}`);
         previewDeleteButton.disabled = false;
-        previewDeleteButton.textContent = '删除照片';
+        previewDeleteButton.textContent = '删除';
       }
     });
   }

@@ -63,6 +63,7 @@ class SharedPreviewDialogContract(unittest.TestCase):
         cls.js = read("static", "attachment-preview.js")
         cls.css = read("static", "attachment-preview.css")
         cls.base = read("templates", "base.html")
+        cls.dialog = read("templates", "image_attachment_preview.html")
 
     def test_01_public_entry_point_exists(self):
         self.assertIn("window.openAttachmentImagePreview = function (src, name)", self.js)
@@ -80,13 +81,14 @@ class SharedPreviewDialogContract(unittest.TestCase):
 
     def test_04_zoom_level_label_maintained(self):
         self.assertIn('document.getElementById("imageAttachmentPreviewZoomLevel")', self.js)
-        self.assertIn('imageAttachmentZoomLevel.textContent = imageAttachmentPreviewMode === "fit"', self.js)
+        self.assertIn('imageAttachmentZoomLevel.textContent = `${Math.round(factor * 100)}%`', self.js)
 
     def test_05_backdrop_click_closes(self):
         self.assertIn("if (event.target === imageAttachmentPreviewDialog) closeImageAttachmentPreview();", self.js)
 
     def test_06_base_dialog_toolbar_unified(self):
-        head = self.base.split('id="imageAttachmentPreviewDialog"')[1].split("</dialog>")[0]
+        self.assertIn('include "image_attachment_preview.html"', self.base)
+        head = self.dialog.split('id="imageAttachmentPreviewDialog"')[1].split("</dialog>")[0]
         # Unified button order: 缩小 放大 自适应 原图 [zoom%] 关闭 (matches the
         # former NAS preview toolbar).
         self.assertLess(head.index("data-image-preview-out"), head.index("data-image-preview-in"))
@@ -102,9 +104,9 @@ class SharedPreviewDialogContract(unittest.TestCase):
 
     def test_08_css_keeps_unified_appearance(self):
         # Wide modal + dark stage, matching the former NAS preview dialog.
-        self.assertIn(".modal.image-attachment-preview-modal{width:min(1180px,calc(100% - 20px))", self.css)
-        self.assertIn("background:#0f172a", self.css)
-        self.assertIn("height:min(78vh,760px)", self.css)
+        self.assertIn("width:min(var(--ui-photo-viewer-max-width)", self.css)
+        self.assertIn("background:#141516", self.css)
+        self.assertIn("height:calc(100dvh", self.css)
         self.assertIn("attachment-image-viewport", self.css)
 
     def test_09_document_preview_keeps_pwa_navigation_available(self):

@@ -1,14 +1,14 @@
 <!doctype html>
-<html lang="{{ current_language }}">
+<html lang="{{ current_language }}" data-app-service-worker="{{ url_for('app_service_worker') }}">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
   <meta name="theme-color" content="#0f766e">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="现场工作">
+  <meta name="apple-mobile-web-app-title" content="Prasinos Power">
   <title>现场工作 · Prasinos Power</title>
-  <link rel="manifest" href="/field/manifest.webmanifest">
+  <link rel="manifest" href="{{ url_for('app_manifest') }}">
   <link rel="icon" href="/static/field-icon-192.png">
   <link rel="apple-touch-icon" sizes="180x180" href="/static/field-icon-180.png">
   <link rel="stylesheet" href="/static/ios-pwa.css?v={{ app_version }}">
@@ -188,7 +188,7 @@
       <div id="draftCard" class="card" hidden><div class="section-heading"><h2>待上传照片 <span id="queueCount">0</span></h2><div class="draft-actions"><button id="retryUpload" class="primary" type="button">上传照片</button><button id="deleteAllDrafts" type="button" class="danger">全部删除</button><button id="reconcileDrafts" type="button" hidden>归并旧草稿</button></div></div><p id="fieldUploadGuide" class="field-action-guide" role="status" hidden></p><div id="queueList"></div></div>
       <div id="deviceNoteSlot" hidden><label id="captureNote"><textarea id="photoNote" aria-label="备注" rows="4" maxlength="1000" placeholder="例如：设备铭牌、参数界面、更换部件"></textarea></label></div>
     </section>
-    <section data-panel="orders" hidden><div class="section-heading"><h1>我的工单</h1><button id="reloadOrders" class="field-touch-action" type="button">刷新</button></div><p class="muted">按距当前位置的远近排列。同一站点可有多个工单，请确认编号。</p><input id="orderSearch" type="search" placeholder="搜索工单、站点或客户" aria-label="搜索工单"><div id="orderList"></div><div class="card"><h2>没有对应工单？</h2><a id="createOrder" class="primary field-touch-action" href="/service-orders/new" hidden>新建工单</a><button id="requestOrder" class="field-touch-action" type="button">申请新建工单</button><p class="muted">联网后新建或申请；确认工单后再拍照归档。</p></div></section>
+    <section data-panel="orders" hidden><div class="section-heading"><h1>我的工单</h1><button id="reloadOrders" class="field-touch-action" type="button">刷新</button></div><p class="muted">按距当前位置的远近排列。同一站点可有多个工单，请确认编号。</p><input id="orderSearch" type="search" placeholder="搜索工单、站点或客户" aria-label="搜索工单"><div id="orderList"></div><div class="card"><h2>没有对应工单？</h2><a id="createOrder" class="primary field-touch-action" href="/workspace?source=field#%2Fservice-orders%2Fnew" data-pwa-top-navigation hidden>新建工单</a><button id="requestOrder" class="field-touch-action" type="button">申请新建工单</button><p class="muted">联网后新建或申请；确认工单后再拍照归档。</p></div></section>
     <section data-panel="ledger" hidden><div class="section-heading"><h1>日志</h1></div>
       <form id="ledgerFilter" class="card">
         <input name="position_exact" type="hidden">
