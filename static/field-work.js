@@ -213,6 +213,7 @@
     $('equipmentNumber').disabled = false;
     $('equipmentNumber').required = true;
     setFieldText('deviceStatus', '新设备：请扫描或输入编号，然后点击“打开相机”。');
+    refreshCaptureAvailability();
   }
   function confirmDevice() {
     if (activeRepair && activeRepair.order_id === chosenOrder()?.id) {
@@ -551,6 +552,7 @@
     if (!captureLockSnapshot) return;
     for (const [id, was] of captureLockSnapshot) { const el = $(id); if (el) el.disabled = was; }
     captureLockSnapshot = null;
+    refreshCaptureAvailability();
   }
   function openDialogHost() {
     const dialogs = Array.from(document.querySelectorAll('dialog[open]'));
@@ -972,6 +974,7 @@
   }
   async function saveAlbumLikeCamera(files, addWatermark = true, deviceInfo = false) {
     if (!files.length || taking) return;
+    if (!deviceInfo && !addingDevice() && !equipmentCaptureReady()) { refreshCaptureAvailability(); return; }
     ensureSession();
     if (!UPLOAD_TYPES.includes(batch?.type)) { notice('请先选择照片类型：进场、离场、自检或设备。', true); return; }
     taking = true;
@@ -1291,8 +1294,7 @@
     if (!$('timezoneName').value) $('timezoneName').value = localStorage.getItem('field-timezone-' + profile.user.id) || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
     $('createOrder').hidden = !profile.create_order_url;
     if (profile.create_order_url) $('createOrder').href = '/workspace?source=field#'+encodeURIComponent(profile.create_order_url);
-    $('openCamera').disabled = !profile.can_capture;
-    $('shutterButton').disabled = !profile.can_capture;
+    refreshCaptureAvailability();
     $('fileCapture').classList.toggle('disabled', !profile.can_capture);
     $('fileCapture').setAttribute('aria-disabled', profile.can_capture ? 'false' : 'true');
     renderSelect();
@@ -1599,6 +1601,17 @@
       button.disabled = shutter.disabled = false;
     }
   }
+  function equipmentCaptureReady(photoType = batch?.type || 'equipment') {
+    if (photoType !== 'equipment') return true;
+    return Boolean((activeRepair && activeRepair.order_id === chosenOrder()?.id) || deviceSession);
+  }
+  function refreshCaptureAvailability() {
+    if (captureLockSnapshot) return;
+    const disabled = !profile?.can_capture || !equipmentCaptureReady();
+    for (const id of ['openCamera', 'shutterButton', 'cameraAlbumButton']) {
+      $(id).disabled = disabled;
+    }
+  }
   async function openCamera(recognitionOnly = false, faultMode = false) {
     if (!identityReady || !profile?.can_capture || taking || ocrBusy || syncing || switchingCamera) return;
     if (!recognitionOnly && captureMode !== 'camera') return;
@@ -1611,13 +1624,10 @@
     const selectedOrder = chosenOrder();
     const lockedDevice = activeRepair && activeRepair.order_id === selectedOrder?.id ? activeRepair : deviceSession;
     const groupPending = batch?.pending || {};
-    const groupDeviceEntered = ['equipment_number','equipment_model','position_number','container_number']
-      .some(k => String(groupPending[k] || '').trim());
-    const formDeviceEntered = ['equipmentNumber','equipmentModel','positionNumber','containerNumber']
-      .some(id => ($(id)?.value || '').trim());
-    const devicePresent = Boolean(lockedDevice) || groupDeviceEntered || formDeviceEntered;
-    const wantsEquipment = batch.type === 'equipment';
-    if (wantsEquipment && !devicePresent && !addingDevice()) { notice('请先选择或添加设备。', true); return; }
+    if (!recognitionOnly && !equipmentCaptureReady() && !addingDevice()) {
+      refreshCaptureAvailability();
+      return;
+    }
     if (!useSystemTime && !timeAuthorized) { notice('请先验证水印时间调整密码。',true); return; }
     const selected = selectedOrder;
     if (!selected) { notice('请先在上方选择工单。',true); $('orderSelect').focus(); return; }
@@ -1680,6 +1690,7 @@
   const localText = d => `${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
   const shortText = d => `${pad2(d.getMonth()+1)}-${pad2(d.getDate())} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
   function refreshUploadControls() {
+    refreshCaptureAvailability();
     const photoType = inferredPhotoType();
     const typed = UPLOAD_TYPES.includes(photoType);
     $('fileCapture').classList.toggle('disabled', !typed || wmBusy);
@@ -3754,6 +3765,7 @@
     }
     updateWarrantySelection(activeRepair);
     renderCameraDeviceInfo();
+    refreshCaptureAvailability();
   }
   function clearFaultPhotos() {
     for (const photo of faultPhotos) URL.revokeObjectURL(photo.preview);
@@ -4148,6 +4160,7 @@
   let albumDestination = '';
   function chooseAlbumWatermark(destination) {
     if (taking || ocrBusy || syncing || !identityReady || !profile?.can_capture) return;
+    if (destination === 'general' && !equipmentCaptureReady()) { refreshCaptureAvailability(); return; }
     albumDestination = destination;
     for (const id of ['albumFileWithWatermark','albumFileWithoutWatermark']) {
       $(id).multiple = destination === 'general' || destination === 'repair' || destination === 'device-info';

@@ -1109,6 +1109,16 @@ body.field-pwa[data-panel="camera"]:not(.camera-active) #shutterButton {
   font-weight: 700;
 }
 
+body.field-pwa[data-panel="camera"]:not(.camera-active) .capture-actions :is(#shutterButton, #cameraAlbumButton):disabled {
+  background: var(--line);
+  border-color: var(--line);
+  color: var(--muted);
+  opacity: 1;
+  cursor: not-allowed;
+}
+
+.field-pwa #notice:empty { display: none; }
+
 .field-pwa .field-profile-menu {
   list-style: none;
   padding: var(--ui-space-4) var(--ui-space-12);
