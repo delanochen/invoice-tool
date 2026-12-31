@@ -1179,6 +1179,9 @@ def register_field_routes(app, api):
         return api['db']().execute('''
             select service_orders.id, service_orders.order_number, service_orders.client_name,
                    service_orders.site_address, buyers.latitude, buyers.longitude, buyers.site_size,
+                   coalesce(nullif(trim(service_orders.buyer_contact_name), ''), buyers.contact_name) as contact_name,
+                   coalesce(nullif(trim(service_orders.buyer_contact_details), ''), buyers.contact_details) as contact_details,
+                   buyers.email as contact_email,
                    clients.name as customer_name, manufacturers.warranty_years as manufacturer_warranty_years,
                    manufacturers.warranty_info as manufacturer_warranty_info,
                    work_order_types.code as order_type_code, work_order_types.name as order_type_name,

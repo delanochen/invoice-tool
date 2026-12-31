@@ -1374,6 +1374,33 @@
     return row;
   }
 
+  function renderOrderContact(order) {
+    const contact = textNode('div', '', 'field-order-contact');
+    const name = String(order.contact_name || '').trim();
+    const details = String(order.contact_details || '').trim();
+    const email = String(order.contact_email || '').trim();
+    if (name) contact.append(rawNode('div', fieldText('联系人：') + name));
+    if (details) {
+      const row = rawNode('div', fieldText('联系方式：'));
+      details.split(/([,，;；/|\n]+)/).forEach(part => {
+        const phone = part.trim().match(/^(?:tel\s*:\s*)?(\+?[\d(). -]+)(?:\s*(?:ext\.?|x|转)\s*(\d+))?$/i);
+        const digits = phone?.[1].replace(/\D/g, '') || '';
+        if (digits.length < 7 || digits.length > 15) {
+          row.append(part);
+          return;
+        }
+        const link = rawNode('a', part.trim());
+        const prefix = phone[1].startsWith('+') ? '+' : '';
+        const extension = phone[2] ? ';ext=' + phone[2] : '';
+        link.href = 'tel:' + prefix + digits + extension;
+        row.append(link);
+      });
+      contact.append(row);
+    }
+    if (email) contact.append(rawNode('div', fieldText('邮箱：') + email));
+    return contact.childElementCount ? contact : null;
+  }
+
   function renderOrders() {
     const search = $('orderSearch').value.trim().toLowerCase();
     $('orderList').replaceChildren();
@@ -1383,6 +1410,8 @@
       card.append(orderButton(order, item => { chooseOrder(item.id); panel('camera'); }, false));
       const address = String(order.site_address || '').trim();
       if (address) card.append(orderAddressActions(address));
+      const contact = renderOrderContact(order);
+      if (contact) card.append(contact);
       $('orderList').append(card);
     });
     if (!$('orderList').children.length) $('orderList').append(textNode('p','没有符合条件的工单，请新建或申请。','muted'));

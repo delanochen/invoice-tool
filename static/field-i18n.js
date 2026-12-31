@@ -1,6 +1,7 @@
 (() => {
   'use strict';
   const en = {
+    '联系人：':'Contact: ', '联系方式：':'Contact details: ', '邮箱：':'Email: ',
     "全部删除":"Delete all",
     "归并旧草稿":"Reconcile old drafts",
     "请先选择工单。":"Select a work order first.",
@@ -70,6 +71,7 @@
     "识别结果较长，已保留前 4000 字，请核对。":"The reading is long; the first 4000 characters were kept. Please check them."
   };
   const es = {
+    '联系人：':'Contacto: ', '联系方式：':'Datos de contacto: ', '邮箱：':'Correo electrónico: ',
     '第一步：请先验证水印时间调整密码，验证通过后进入时间设定。':'Paso 1: verifique la contraseña de ajuste de hora; después podrá fijar la hora.',
     '第二步：设置后本组照片的水印将使用您设置的时间（精确到分钟，系统会自动附加随机的秒数；上传完成后恢复系统时间）。':'Paso 2: las fotos de este lote usarán la hora indicada (precisión de minutos; se añaden segundos aleatorios automáticamente; la hora del sistema se restaura tras subir).',
     '验证并继续':'Verificar y continuar',

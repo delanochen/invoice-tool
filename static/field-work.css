@@ -1423,6 +1423,19 @@ body.field-pwa[data-panel="camera"]:not(.camera-active) .card .field-touch-selec
   overflow-wrap: anywhere;
 }
 
+.field-order-contact {
+  display: grid;
+  gap: var(--ui-space-4);
+  margin-block-start: var(--ui-space-8);
+  color: var(--muted);
+  font-size: var(--ui-text-body);
+  overflow-wrap: anywhere;
+}
+
+.field-order-contact a {
+  color: var(--field-shell-primary);
+}
+
 .field-pwa .field-address-copy {
   flex: none;
   inline-size: var(--ui-target-touch);
