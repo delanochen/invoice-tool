@@ -877,41 +877,64 @@
   $('controllerVisionIssue').addEventListener('close', () => {
     if (!$('controllerVisionIssue').open) clearTimeout(visionIssueTimer);
   });
-  async function recognizeFaultFile(file, addWatermark = true) {
+  async function recognizeFaultFile(file, addWatermark = true, capturedAt = null) {
     if (ocrBusy) { showFaultAlbumStatus('正在识别另一张照片，请稍候。'); return; }
 
-    if (!readyForController()) return;
-    showFaultAlbumStatus('已选照片，正在识别手操器屏幕…');
+    const existing = faultPhotos.find(photo => photo.file === file);
+    if (!capturedAt && !existing && !readyForController()) return;
+    showFaultAlbumStatus('正在保存故障照片…');
     ocrBusy = true;
     faultBlob = file;
-    const preview = URL.createObjectURL(file);
-    showRecognizeProgress('fault', preview);
-    stopCamera();
-    ocrBusy = true;
-    recognizeAbort = new AbortController();
+    let photo = existing;
+    let drawableUrl = '';
     try {
-      const exif = await readPhotoExifDate(file);
-      const existing = faultPhotos.find(photo => photo.file === file);
-      const drawn = existing ? {blob:existing.blob, image:existing.canvas, url:existing.preview} : await uprightDrawable(file);
-      $('recognizeOverlayThumb').src = drawn.url;
-      const context = existing?.context || await makeContext('file', {order:{...chosenOrder()}, userId:profile.user.id, watermarkSource:'system'});
-      if (!context) throw new Error('照片还不能入队，请先选择工单和施工员。');
-      if (exif) {
-        context.captured_at = exif.toISOString();
-        context.filename_time = photoFilenameTime(exif);
-        if (useSystemTime) context.watermark_at = context.captured_at;
+      if (!photo) {
+        const context = capturedAt
+          ? await makeContext('camera', null, capturedAt)
+          : await makeContext('file', {order:{...chosenOrder()}, userId:profile.user.id, watermarkSource:'system'});
+        if (!context) throw new Error('请先选择工单和施工员。');
+        if (!capturedAt) {
+          const exif = await readPhotoExifDate(file);
+          if (exif) {
+            context.captured_at = exif.toISOString();
+            context.filename_time = photoFilenameTime(exif);
+            if (useSystemTime) context.watermark_at = context.captured_at;
+          }
+        }
+        Object.assign(fileUploadContext(context, file), {
+          photo_type:'equipment', photo_role:'controller',
+          pending_device:!activeRepair, repair_phase:activeRepair ? 'before' : '',
+          ...(addWatermark ? {watermark_source:'system'} : originalAlbumContext())
+        });
+        const drawn = await uprightDrawable(file);
+        drawableUrl = drawn.url;
+        if (context.watermark_opt_out) await keepOriginalFile(file, context);
+        else await keepCapture(drawn.image, context);
+        photo = addFaultPhoto(drawn, context, file);
+        drawableUrl = '';
       }
-      if (!existing) Object.assign(context, addWatermark ? {watermark_source:'system'} : originalAlbumContext());
-      const photo = existing || addFaultPhoto(drawn, context, file);
-      const data = new FormData(); data.append('photo', drawn.blob, 'fault.jpg'); data.append('mode', 'controller_fault');
-      const response = await requestAPI('/api/field/recognize-equipment', {method:'POST', headers:{'X-Field-Token':profile.csrf}, body:data, signal:recognizeAbort.signal});
+      stopCamera();
+      ocrBusy = true;
+      showRecognizeProgress('fault', photo.preview);
+      recognizeAbort = new AbortController();
+      showFaultAlbumStatus('故障照片已保存到本机，正在识别手操器屏幕…');
+      if (!navigator.onLine) throw new Error('当前离线，可联网后重试或手工填写故障信息。');
+      const data = new FormData(); data.append('photo', photo.blob, 'fault.jpg'); data.append('mode', 'controller_fault');
+      let response;
+      try {
+        // Allow time for vision and both server-side OCR passes.
+        response = await requestAPI('/api/field/recognize-equipment', {method:'POST', headers:{'X-Field-Token':profile.csrf}, body:data, signal:recognizeAbort.signal, timeoutMs:80000});
+      } catch (error) {
+        if (error.name === 'AbortError') throw error;
+        throw new Error('无法连接识别服务，请检查网络后重试。');
+      }
       const result = await response.json().catch(()=>({}));
       if (recognizeCancelled) {
         showFaultAlbumStatus('已取消识别，照片已保留，可手工填写故障信息。');
         return;
       }
       showControllerVisionIssue(result);
-      if (!response.ok) throw new Error(result.error || '故障识别失败');
+      if (!response.ok) throw new Error(result.error || ('识别服务返回错误（HTTP ' + response.status + '），请稍后重试。'));
       if (!result.fault_text) throw new Error('没有读到屏幕文字，请换一张更清晰的照片，或手工输入。');
       const field = $('repairFault');
       const truncated = field.value.length + result.fault_text.length + 2 > FAULT_TEXT_LIMIT;
@@ -921,10 +944,22 @@
       showFaultAlbumStatus('已识别，请对照缩略图核对故障代码和告警内容。');
       notice(truncated ? '识别结果较长，已保留前 4000 字，请核对。' : '识别结果已填入，请核对报码和提示文字。');
     } catch (error) {
-      showFaultAlbumStatus(error.message || '无法识别照片，请重选或手工填写。');
-      recognitionFailure(error);
+      if (!photo) {
+        const message = '故障照片未保存：' + error.message;
+        showFaultAlbumStatus(message);
+        notice(message, true);
+      } else if (recognizeCancelled) {
+        showFaultAlbumStatus('已取消识别，照片已保存到本机，可手工填写故障信息。');
+      } else {
+        const detail = error.name === 'AbortError' ? '识别请求超时，请重试或手工填写。' : error.message;
+        const message = '故障照片已保存到本机。' + detail;
+        showFaultAlbumStatus(message);
+        showRecognizeFailure(message);
+      }
+    } finally {
+      if (drawableUrl) URL.revokeObjectURL(drawableUrl);
+      ocrBusy = false;
     }
-    finally { URL.revokeObjectURL(preview); ocrBusy = false; }
   }
   function originalAlbumContext() {
     return {watermark_source:'original', watermark_opt_out:true};
@@ -983,8 +1018,12 @@
       const video = $('viewfinder');
       const takenAt = new Date();
       const blob = faultMode ? await canvasStill(video, 16 / 9) : await captureStill(video);
-      if (faultMode) faultBlob = blob;
-      else if (!automatic) showPendingNameplate(blob);
+      if (faultMode) {
+        ocrBusy = false;
+        await recognizeFaultFile(blob, true, takenAt);
+        return;
+      }
+      if (!automatic) showPendingNameplate(blob);
       preview = URL.createObjectURL(blob);
       if (!automatic) showRecognizeProgress(faultMode ? 'fault' : 'nameplate', preview);
       if (!faultMode && !automatic) {
@@ -996,31 +1035,10 @@
       }
       recognizeAbort = new AbortController();
       const data = new FormData(); data.append('photo',blob,'nameplate.jpg');
-      if (faultMode) data.append('mode', 'controller_fault');
       const response = await requestAPI('/api/field/recognize-equipment',{method:'POST',headers:{'X-Field-Token':profile.csrf},body:data,signal:recognizeAbort.signal});
       const result = await response.json().catch(()=>({}));
       if (recognizeCancelled || stream !== captureStream) { hideRecognizeProgress(); return; }
-      if (!response.ok && !faultMode) throw new Error(result.error || '铭牌识别失败');
-      if (faultMode) {
-        if (!readyForController()) { hideRecognizeProgress(); return; }
-        const context = await makeContext('camera', null, takenAt);
-        if (!context || stream !== captureStream) { hideRecognizeProgress(); return; }
-        const drawn = await uprightDrawable(blob);
-        if (stream !== captureStream) { URL.revokeObjectURL(drawn.url); hideRecognizeProgress(); return; }
-        const photo = addFaultPhoto(drawn, context, blob);
-        showFaultAlbumStatus('');
-        showControllerVisionIssue(result);
-        if (!response.ok) throw new Error(result.error || '故障识别失败，请核对照片并手工填写。');
-        if (!result.fault_text) throw new Error('没有读到屏幕文字，请换一张更清晰的照片，或手工输入。');
-        const field = $('repairFault');
-        const truncated = field.value.length + result.fault_text.length + 2 > FAULT_TEXT_LIMIT;
-        appendFaultRecognition(photo, result.fault_text);
-        hideRecognizeProgress();
-        stopCamera();
-        field.focus();
-        notice(truncated ? '识别结果较长，已保留前 4000 字，请核对。' : '识别结果已填入，请核对报码和提示文字。');
-        return;
-      }
+      if (!response.ok) throw new Error(result.error || '铭牌识别失败');
       if (!result.candidates?.length && !result.equipment_model) {
         if (automatic) { hideRecognizeProgress(); notice('自动识别中，请保持整张铭牌清晰。'); return; }
         throw new Error('未识别到设备编号或型号，请重试或手工输入。');
@@ -1182,7 +1200,13 @@
       const kind = window.location.hash === '#profile/pay' ? 'pay' : window.location.hash === '#profile/expenses' ? 'expenses' : 'info';
       window.fieldOpenSelfService?.(kind);
     }
-    if (name === 'ledgerRepairs') window.fieldOpenRepairList?.();
+    const repairFrame = $('ledgerRepairFrame');
+    if (name === 'ledgerRepairs') {
+      const target = history.state?.fieldRepairUrl || $('repairReport').getAttribute('href');
+      if (repairFrame.getAttribute('src') !== target) repairFrame.setAttribute('src', target);
+    } else {
+      repairFrame.removeAttribute('src');
+    }
   }
   // 台账不筛选直接查询会返回全部照片（图片多，手机端很卡）。
   // 进入台账时给日期填上「仅今天」的默认范围，只拉当天照片。
@@ -1202,6 +1226,7 @@
   }
   function lock(message) {
     $('fieldManagementFrame').removeAttribute('src');
+    $('ledgerRepairFrame').removeAttribute('src');
     bootstrapGeneration++;
     ledgerRequestNumber++;
     ledgerLoading = false;
@@ -1236,7 +1261,7 @@
       if (!response.ok) throw new Error('服务器暂时不可用');
       const next = await response.json();
       if (generation !== bootstrapGeneration) return;
-      if (profile && profile.user.id !== next.user.id) { $('fieldManagementFrame').removeAttribute('src'); showRepair(null); resetDevice(); batch = null; clearFaultPhotos(); stopCamera(); clearPreview(); clearRecentCaptures(); currentOrder = null; captureContext = null; $('timezoneName').value = ''; $('ledgerList').replaceChildren(); }
+      if (profile && profile.user.id !== next.user.id) { $('fieldManagementFrame').removeAttribute('src'); $('ledgerRepairFrame').removeAttribute('src'); showRepair(null); resetDevice(); batch = null; clearFaultPhotos(); stopCamera(); clearPreview(); clearRecentCaptures(); currentOrder = null; captureContext = null; $('timezoneName').value = ''; $('ledgerList').replaceChildren(); }
       profile = next;
       try { localStorage.setItem(SESSION_KEY, JSON.stringify(profile)); }
       catch (_) { notice('无法保存离线登录资料，请检查手机存储空间。',true); }
@@ -3897,13 +3922,6 @@
           equipment_number:repair.equipment_number, equipment_model:repair.equipment_model,
           position_number:repair.position_number, container_number:repair.container_number, no_equipment_number:repair.no_equipment_number});
       }
-      for (const photo of faultPhotos) {
-        const context = {...photo.context, equipment_session:repair.id,
-          equipment_number:repair.equipment_number, equipment_model:repair.equipment_model, photo_role:'controller',
-          position_number:repair.position_number, container_number:repair.container_number, repair_phase:'before'};
-        if (context.watermark_opt_out) await keepOriginalFile(photo.file, context);
-        else await keepCapture(photo.canvas, {...context, watermark_source:'system'});
-      }
       clearFaultPhotos();
       showRepair({...activeRepair, ...repair}, activeRepair?.repair_phase || 'before');
       if (initialSetup) {
@@ -3985,7 +4003,7 @@
       notice('请先保存或处理当前设备的草稿照片。', true);
       return false;
     }
-    if (faultPhotos.length) { notice('请先保存初始状态照片。', true); return; }
+    clearFaultPhotos();
     saveRepairDraft();
     stopCamera();
     clearRecentCaptures();
@@ -4571,6 +4589,7 @@
     if (href.startsWith('/reports/field-repairs')) {
       event.preventDefault();
       updateProfileAddress('#ledger/repairs', true);
+      history.replaceState({...history.state, fieldRepairUrl:href}, '');
       showProfilePageFromAddress();
     }
   });
@@ -4586,14 +4605,9 @@
       showProfilePageFromAddress();
     });
   });
-  $('repairReport')?.addEventListener('click', event => {
-    event.preventDefault();
-    updateProfileAddress('#ledger/repairs', true);
-    showProfilePageFromAddress();
-  });
   $('returnFromLedgerRepairs')?.addEventListener('click', () => {
-    if (history.state?.fieldProfileChild) history.back();
-    else { updateProfileAddress(''); panel('ledger'); }
+    updateProfileAddress('');
+    panel('ledger');
   });
   document.querySelectorAll('[data-profile-page]').forEach(button => {
     button.addEventListener('click', () => {

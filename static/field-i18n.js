@@ -692,6 +692,32 @@
     "无法打开本人页面":"No se pudo abrir su página","重试":"Reintentar",
     "工单":"Trabajos","我的":"Perfil"
   });
+  Object.assign(en, {
+  "正在保存故障照片…": "Saving fault photo…",
+  "故障照片已保存到本机，正在识别手操器屏幕…": "Fault photo saved locally. Reading controller screen…",
+  "当前离线，可联网后重试或手工填写故障信息。": "Offline. Retry when connected or enter fault details manually.",
+  "无法连接识别服务，请检查网络后重试。": "Cannot connect to recognition service. Check your network and retry.",
+  "故障照片未保存：": "Fault photo not saved: ",
+  "已取消识别，照片已保存到本机，可手工填写故障信息。": "Recognition cancelled; photo saved locally. Enter fault details manually.",
+  "识别请求超时，请重试或手工填写。": "Recognition request timed out. Retry or enter details manually.",
+  "故障照片已保存到本机。": "Fault photo saved locally. ",
+  "未能可靠识别故障码和故障说明，请换个角度重拍或手工填写。": "Could not reliably identify the fault. Retake from another angle or enter details manually.",
+  "识别服务返回错误（HTTP ": "Recognition service returned an error (HTTP ",
+  "），请稍后重试。": "). Try again later."
+});
+  Object.assign(es, {
+  "正在保存故障照片…": "Guardando foto de avería…",
+  "故障照片已保存到本机，正在识别手操器屏幕…": "Foto guardada en el dispositivo. Leyendo la pantalla del controlador…",
+  "当前离线，可联网后重试或手工填写故障信息。": "Sin conexión. Reintente al conectarse o introduzca los datos manualmente.",
+  "无法连接识别服务，请检查网络后重试。": "No se pudo conectar al servicio de reconocimiento. Compruebe la red y reintente.",
+  "故障照片未保存：": "Foto de avería no guardada: ",
+  "已取消识别，照片已保存到本机，可手工填写故障信息。": "Reconocimiento cancelado; foto guardada. Introduzca los datos manualmente.",
+  "识别请求超时，请重试或手工填写。": "Tiempo de espera agotado. Reintente o introduzca los datos manualmente.",
+  "故障照片已保存到本机。": "Foto de avería guardada en el dispositivo. ",
+  "未能可靠识别故障码和故障说明，请换个角度重拍或手工填写。": "No se pudo identificar la avería con fiabilidad. Tome otra foto o introduzca los datos manualmente.",
+  "识别服务返回错误（HTTP ": "El servicio de reconocimiento devolvió un error (HTTP ",
+  "），请稍后重试。": "). Reintente más tarde."
+});
   const language = document.documentElement.lang;
   const supplement = globalThis.uiI18nSupplement || {};
   const fieldOverrides = {

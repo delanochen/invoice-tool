@@ -591,44 +591,6 @@
     }
   }
 
-  function renderRepairRows(doc) {
-    const words = copy();
-    const cards = [];
-    tableRows(doc).forEach(row => {
-      if (row.querySelector('[colspan]')) return;
-      const cells = cellTexts(row);
-      if (cells.length < 6) return;
-      cards.push(card(cells.filter(Boolean)));
-    });
-    if (!cards.length) {
-      [...doc.querySelectorAll('.erp-cards .erp-card, .repair-ledger-card')].forEach(article => {
-        const text = textOf(article);
-        if (!text || text.includes('没有符合条件')) return;
-        cards.push(card([text]));
-      });
-    }
-    return cards.length ? cards.join('') : '<p>' + escapeHtml(words.emptyRepairs) + '</p>';
-  }
-
-  async function openRepairList() {
-    const words = copy();
-    const body = $('ledgerRepairBody');
-    const note = $('ledgerRepairNote');
-    if (note) note.textContent = words.loading;
-    if (body) body.innerHTML = '';
-    try {
-      const page = await fetchPage('/reports/field-repairs');
-      if (!page.response.ok || overviewPage(page.doc, page.response.url) || responsePath(page.response.url) === '/workspace') {
-        throw new Error(words.failed);
-      }
-      if (note) note.textContent = '';
-      if (body) body.innerHTML = renderRepairRows(page.doc);
-    } catch (error) {
-      if (note) note.textContent = (error && error.message) || words.failed;
-    }
-  }
-
   window.fieldOpenSelfService = openSelfService;
-  window.fieldOpenRepairList = openRepairList;
   window.fieldSelfServiceCopy = copy;
 })();

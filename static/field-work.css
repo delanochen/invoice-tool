@@ -1308,11 +1308,11 @@ body.field-pwa {
   overflow-wrap: anywhere;
 }
 
-body.field-pwa[data-panel="profileManagement"] {
+body.field-pwa:is([data-panel="profileManagement"], [data-panel="ledgerRepairs"]) {
   overflow: hidden;
 }
 
-body.field-pwa[data-panel="profileManagement"] > :is(.fw-header, .bottom-tabs) {
+body.field-pwa:is([data-panel="profileManagement"], [data-panel="ledgerRepairs"]) > :is(.fw-header, .bottom-tabs) {
   visibility: hidden;
 }
 
@@ -1342,7 +1342,8 @@ body.field-pwa[data-panel="profileManagement"] > :is(.fw-header, .bottom-tabs) {
   border-radius: var(--ui-radius-pill);
 }
 
-#fieldManagementFrame {
+#fieldManagementFrame,
+#ledgerRepairFrame {
   flex: 1;
   min-block-size: 0;
   min-inline-size: 0;

@@ -1790,7 +1790,18 @@ def register_field_routes(app, api):
                     plain = BytesIO()
                     ImageOps.grayscale(image).save(plain, format='PNG')
                     passes = (('6', plain.getvalue()), ('4', processed.getvalue()))
-            results = [_run_tesseract(payload, psm, 'chi_sim+eng', chinese=True) for psm, payload in passes]
+            results = []
+            ocr_timeout = None
+            for psm, payload in passes:
+                try:
+                    results.append(_run_tesseract(payload, psm, 'chi_sim+eng', chinese=True))
+                except subprocess.TimeoutExpired as error:
+                    if not fault_mode:
+                        raise
+                    ocr_timeout = error
+                    logger.info('controller fault OCR pass timed out: psm=%s', psm)
+            if ocr_timeout and not any(result.returncode == 0 for result in results):
+                raise ocr_timeout
         except (OSError, ValueError, Image.DecompressionBombError):
             return jsonify(error=f'无法读取{subject}照片。', **({'reason': reason} if reason else {})), 422
         except subprocess.TimeoutExpired:
@@ -1806,7 +1817,7 @@ def register_field_routes(app, api):
             logger.info('controller fault recognize source=ocr reason=%s usable=%s bytes=%s',
                         reason, bool(text), len(content))
             if not text:
-                return jsonify(error='未能可靠识别故障码和故障说明。照片已保留，请换个角度重拍或手工填写。', **({'reason': reason} if reason else {})), 422
+                return jsonify(error='未能可靠识别故障码和故障说明，请换个角度重拍或手工填写。', **({'reason': reason} if reason else {})), 422
             return json_utf8({'ok': True, 'fault_text': text, 'source': 'ocr', 'reason': reason})
         text = '\n'.join(decode_ocr_output(result.stdout) for result in results if result.returncode == 0)
         return json_utf8({'ok': True, 'fault_text': controller_fault_text(text)})

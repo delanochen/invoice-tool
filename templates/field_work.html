@@ -206,7 +206,7 @@
           </div></div>
         </div>
         <div class="ledger-filter-actions">
-          <button class="field-touch-action primary" type="submit">查询</button><a id="exportLedger" class="field-touch-action" href="/api/field/photos.xlsx">导出日志</a><button id="repairReport" class="field-touch-action" type="button">维修清单</button>
+          <button class="field-touch-action primary" type="submit">查询</button><a id="exportLedger" class="field-touch-action" href="/api/field/photos.xlsx">导出日志</a><a id="repairReport" class="field-touch-action" href="/reports/field-repairs">维修清单</a>
           <button class="field-touch-action" type="button" id="ledgerGalleryToggle" aria-pressed="false">相册模式</button>
         </div>
       </form>
@@ -309,13 +309,12 @@
       <p id="selfServiceNote" class="muted"></p>
       <div id="selfServiceBody"></div>
     </section>
-    <section data-panel="ledgerRepairs" class="field-profile-page" aria-labelledby="ledgerRepairTitle" hidden>
-      <header class="field-page-heading">
+    <section data-panel="ledgerRepairs" class="field-management-page" aria-labelledby="ledgerRepairTitle" hidden>
+      <header class="field-page-heading field-management-heading">
         <h2 id="ledgerRepairTitle">维修清单</h2>
         <button class="field-page-back" id="returnFromLedgerRepairs" type="button">返回</button>
       </header>
-      <p id="ledgerRepairNote" class="muted"></p>
-      <div id="ledgerRepairBody"></div>
+      <iframe id="ledgerRepairFrame" title="维修清单"></iframe>
     </section>
     <section data-panel="profileManagement" class="field-management-page" aria-labelledby="fieldManagementTitle" hidden>
       <header class="field-page-heading field-management-heading">

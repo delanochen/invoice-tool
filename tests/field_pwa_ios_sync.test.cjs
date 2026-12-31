@@ -31,8 +31,13 @@ test('field PWA uses the official four-leaf PNG logo and keeps Logs inside /fiel
   assert.match(html, /apple-touch-icon[^>]+field-icon-180\.png/);
   assert.match(html, /<span>日志<\/span>/);
   assert.doesNotMatch(html, /bottom-tabs[\s\S]*<span>台账<\/span>/);
-  assert.match(html, /id="repairReport"[^>]*type="button"/);
-  assert.doesNotMatch(html, /id="repairReport"[^>]*href="\/reports\/field-repairs"/);
+  assert.match(html, /id="repairReport"[^>]*href="\/reports\/field-repairs"/);
+  assert.match(html, /<iframe id="ledgerRepairFrame"/);
+  assert.match(js, /event\.preventDefault\(\);\s*updateProfileAddress\('#ledger\/repairs', true\)/);
+  assert.match(js, /repairFrame\.setAttribute\('src', target\)/);
+  assert.match(js, /repairFrame\.removeAttribute\('src'\)/);
+  assert.match(read('templates/field_repair_report.html'), /data-erp-filter/);
+  assert.doesNotMatch(selfService, /function renderRepairRows/);
   assert.match(html, /data-panel="ledgerRepairs"/);
   assert.match(js, /#ledger\/repairs/);
   assert.match(js, /href\.startsWith\('\/reports\/field-repairs'\)/);

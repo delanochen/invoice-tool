@@ -757,6 +757,19 @@
 .erp-empty { padding: 20px; text-align: center; color: var(--erp-muted); }
 
 /* 设备维修清单（手机卡片）：一行信息量少、行高被压扁，这里单独放大字号与间距 */
+/* Keep all repair-report actions visible in the embedded phone view. */
+@media screen and (max-width: 639px) {
+  .repair-ledger .erp-toolbar-title {
+    flex-wrap: wrap;
+    min-inline-size: 0;
+    white-space: normal;
+  }
+  .repair-ledger .erp-toolbar-group {
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+    min-inline-size: 0;
+  }
+}
 .repair-ledger-card { padding: 12px 14px; }
 .repair-ledger-card .erp-card-head { gap: 10px; padding-bottom: 8px; border-bottom: 1px solid var(--erp-line-soft); }
 .repair-ledger-card .erp-card-code { font-size: 15px; }
