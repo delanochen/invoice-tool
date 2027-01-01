@@ -12,7 +12,37 @@ enum NavigationPolicy {
     }
 
     static func shouldOpenExternally(_ url: URL) -> Bool {
-        ["tel", "mailto", "maps", "sms"].contains(url.scheme?.lowercased() ?? "")
+        ["tel", "mailto", "maps", "sms", "facetime", "facetime-audio"].contains(url.scheme?.lowercased() ?? "")
+    }
+
+    static func isMapLink(_ url: URL) -> Bool {
+        let scheme = url.scheme?.lowercased() ?? ""
+        if scheme == "maps" || scheme == "comgooglemaps" || scheme == "waze" { return true }
+        guard scheme == "http" || scheme == "https" else { return false }
+        let host = url.host?.lowercased() ?? ""
+        let path = url.path.lowercased()
+        if host == "maps.apple.com" || host.hasSuffix(".maps.apple.com") { return true }
+        if host == "maps.google.com" || host.hasSuffix(".maps.google.com") { return true }
+        if host == "google.com" || host == "www.google.com" || host.hasSuffix(".google.com") {
+            return path == "/maps" || path.hasPrefix("/maps/")
+        }
+        return false
+    }
+
+    static func externalOpenURL(_ url: URL) -> URL? {
+        if shouldOpenExternally(url) { return url }
+        guard isMapLink(url) else { return nil }
+        let scheme = url.scheme?.lowercased() ?? ""
+        let host = url.host?.lowercased() ?? ""
+        if scheme == "maps" || host == "maps.apple.com" || host.hasSuffix(".maps.apple.com") {
+            return url
+        }
+        let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        let query = items.first(where: { $0.name == "query" || $0.name == "q" })?.value?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        guard !query.isEmpty else { return url }
+        var apple = URLComponents(string: "https://maps.apple.com/")
+        apple?.queryItems = [URLQueryItem(name: "q", value: query)]
+        return apple?.url ?? url
     }
 
     static func isCompanyOverview(_ url: URL) -> Bool {

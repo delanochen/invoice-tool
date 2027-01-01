@@ -377,8 +377,8 @@ extension WebContainer {
                 decisionHandler(.allow)
                 return
             }
-            if NavigationPolicy.shouldOpenExternally(url) {
-                UIApplication.shared.open(url)
+            if let external = NavigationPolicy.externalOpenURL(url) {
+                UIApplication.shared.open(external)
                 decisionHandler(.cancel)
                 endLoading()
                 return
@@ -405,7 +405,10 @@ extension WebContainer {
             }
             if navigationAction.targetFrame == nil {
                 decisionHandler(.cancel)
-                if NavigationPolicy.staysInFieldApp(url) || NavigationPolicy.isInternal(url, baseURL: SessionClient.shared.baseURL) && NavigationPolicy.staysInFieldApp(url) {
+                if let external = NavigationPolicy.externalOpenURL(url) {
+                    UIApplication.shared.open(external)
+                    endLoading()
+                } else if NavigationPolicy.staysInFieldApp(url) || NavigationPolicy.isInternal(url, baseURL: SessionClient.shared.baseURL) && NavigationPolicy.staysInFieldApp(url) {
                     webView.load(navigationAction.request)
                 } else if NavigationPolicy.isCompanyOverview(url) || !NavigationPolicy.staysInFieldApp(url) {
                     reloadField(in: webView)
@@ -419,7 +422,9 @@ extension WebContainer {
 
         func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
             guard let url = navigationAction.request.url else { return nil }
-            if NavigationPolicy.staysInFieldApp(url) {
+            if let external = NavigationPolicy.externalOpenURL(url) {
+                UIApplication.shared.open(external)
+            } else if NavigationPolicy.staysInFieldApp(url) {
                 webView.load(URLRequest(url: url))
             } else {
                 reloadField(in: webView)
