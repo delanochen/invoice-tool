@@ -87,7 +87,7 @@ class IOSAppContractTests(unittest.TestCase):
         plist = (IOS / "PPFieldAI" / "Info.plist").read_text(encoding="utf-8")
         self.assertIn("<string>es</string>", plist)
         project = (IOS / "project.yml").read_text(encoding="utf-8")
-        self.assertIn("CURRENT_PROJECT_VERSION: 16", project)
+        self.assertIn("CURRENT_PROJECT_VERSION: 17", project)
         html = (ROOT / "templates" / "field_work.html").read_text(encoding="utf-8")
         self.assertIn("我的报销", html)
         self.assertIn("我的工资", html)
@@ -111,6 +111,9 @@ class IOSAppContractTests(unittest.TestCase):
         policy = (IOS / "PPFieldAI" / "Web" / "NavigationPolicy.swift").read_text(encoding="utf-8")
         self.assertIn("httpsUpgrade", policy)
         self.assertIn('path == "/language"', policy)
+        self.assertIn("externalOpenURL", policy)
+        self.assertIn("maps.apple.com", policy)
+        self.assertIn("google.com", policy)
         self.assertIn("ppLanguage", container)
         self.assertIn("field-logo-128", container)
         self.assertIn("data-pp-official-logo", container)
@@ -165,6 +168,8 @@ class IOSAppContractTests(unittest.TestCase):
         self.assertIn("isCompanyOverview", container)
         self.assertIn("/field/#ledger", (IOS / "PPFieldAI" / "App" / "AppModel.swift").read_text(encoding="utf-8"))
         self.assertIn("targetFrame == nil", container)
+        self.assertIn("externalOpenURL", container)
+        self.assertIn("createWebViewWith", container)
 
 
 if __name__ == "__main__":
