@@ -3470,14 +3470,20 @@
       item.className = 'field-report-row';
       const label = document.createElement('span');
       label.className = 'field-report-row-name';
-      label.textContent = row.label;
+      // 同一台设备当天多次结案时只占一行，记录条数写在设备名后面。
+      label.textContent = row.count > 1 ? row.label + ' · ' + row.count + ' 条记录' : row.label;
       item.append(label);
-      if (row.delete_token) {
+      // 合并后仍逐条保留删除入口，用拍摄时间区分是哪一次出的报告。
+      const records = Array.isArray(row.records) && row.records.length ? row.records : [row];
+      for (const record of records) {
+        if (!record.delete_token) continue;
         const del = document.createElement('button');
         del.type = 'button';
         del.className = 'field-touch-action danger field-report-delete';
-        del.textContent = fieldText('删除');
-        del.addEventListener('click', () => confirmDeleteRepairRecord(row.delete_token, row.label, date));
+        del.textContent = fieldText(records.length > 1 && record.time ? record.time + ' 删除' : '删除');
+        del.setAttribute('aria-label', fieldText('删除') + ' ' + (record.label || row.label) +
+          (records.length > 1 && record.time ? ' ' + record.time : ''));
+        del.addEventListener('click', () => confirmDeleteRepairRecord(record.delete_token, record.label || row.label, date));
         item.append(del);
       }
       list.append(item);
@@ -3497,7 +3503,7 @@
       const button = document.createElement('button');
       button.type = 'button';
       button.className = 'field-touch-action field-report-export';
-      button.textContent = fieldText('生成并下载合并维修日报 Excel') + ' · ' + data.rows.length;
+      button.textContent = fieldText('生成并下载合并维修日报 Excel') + ' · ' + (data.record_count ?? data.rows.length);
       button.addEventListener('click', async () => {
         if (button.disabled) return;
         button.disabled = true;
@@ -3543,7 +3549,7 @@
         } catch (error) {
           button.disabled = false;
           language.disabled = false;
-          button.textContent = fieldText('生成并下载合并维修日报 Excel') + ' · ' + data.rows.length;
+          button.textContent = fieldText('生成并下载合并维修日报 Excel') + ' · ' + (data.record_count ?? data.rows.length);
           window.alert(fieldText(error.message || '维修日报生成失败，请稍后重试。'));
         }
       });

@@ -410,3 +410,49 @@ def build_field_repair_workbook(connection, order):
     output = BytesIO()
     sheet_book.save(output)
     return output.getvalue()
+
+def device_report_groups(records):
+    """Group same-day repair records by the physical device they belong to.
+
+    A technician often finishes one device, keeps shooting, and closes a second
+    record for the same machine, so the report list used to show the same device
+    two or three times. Records are grouped by equipment number when the number
+    is known, and by position + container + model for records without a nameplate
+    number, which is the same identity rule used when reusing open records.
+    """
+    groups, index = [], {}
+    for row in records:
+        number = (row["equipment_number"] or "").strip().upper()
+        if number:
+            key = ("number", number)
+        else:
+            key = ("position", (row["position_number"] or "").strip().upper(),
+                   (row["container_number"] or "").strip().upper(),
+                   (row["equipment_model"] or "").strip().upper())
+        group = index.get(key)
+        if group is None:
+            group = index[key] = {"key": key, "records": []}
+            groups.append(group)
+        group["records"].append(row)
+    return groups
+
+
+def device_report_label(records):
+    """Single readable label for a device group: unique positions, then numbers."""
+    positions = list(dict.fromkeys(
+        (row["position_number"] or "").strip() for row in records if (row["position_number"] or "").strip()
+    ))
+    numbers = list(dict.fromkeys(
+        (row["equipment_number"] or "").strip() for row in records if (row["equipment_number"] or "").strip()
+    ))
+    if positions:
+        return " / ".join(positions)
+    if numbers:
+        return " / ".join(numbers)
+    return "位置号未填写 · " + str(records[0]["id"])[:8]
+
+
+def report_record_time(created_at):
+    """HH:MM of a repair record, so merged records stay distinguishable."""
+    text = str(created_at or "").strip().replace("T", " ")
+    return text[11:16] if len(text) >= 16 else ""

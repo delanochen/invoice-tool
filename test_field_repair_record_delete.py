@@ -15,7 +15,9 @@ class RepairRecordDeleteTest(unittest.TestCase):
         self.http = self.f.http
         self.module = self.f.module
         self.f.fixture.login('Manager')
-        self.day = self.module.now()[:10]
+        # app.now() 走公司时区设置，需要应用上下文；抽离 timezone 模块后这里必须显式进入。
+        with self.module.app.app_context():
+            self.day = self.module.now()[:10]
         self.repair_ids = [uuid.uuid4().hex, uuid.uuid4().hex]
         for repair_id, number in zip(self.repair_ids, ('111', '222')):
             created = self.http.post(
@@ -81,6 +83,37 @@ class RepairRecordDeleteTest(unittest.TestCase):
         self.assertIsNone(self.reports().json['rows'][0]['delete_token'])
         self.assertEqual(self.delete(token).status_code, 403)
         self.assertEqual(self.modes(), ['repair', 'repair'])
+
+    def test_second_report_on_same_device_merges_into_one_row(self):
+        """同一台设备当天多次结案只占一行，记录明细挂在 records 下。"""
+        repeat = uuid.uuid4().hex
+        for action, payload in (
+            ('open', {'id': repeat, 'equipment_number': '111', 'equipment_model': 'LCI-400CR',
+                      'job_mode': 'repair', 'no_equipment_number': False}),
+            ('complete', {'id': repeat, 'action': 'complete', 'work_content': '再次处理',
+                          'result': '已完成', 'service_report': {
+                              'mode': 'repair', 'analysis': '复测分析', 'steps': '复测步骤',
+                              'warranty': '质保内',
+                          }}),
+        ):
+            response = self.http.post(
+                f'/api/field/orders/{self.f.fixture.order}/repair-records',
+                json=payload, headers={'X-Field-Token': self.f.csrf},
+            )
+            self.assertEqual(response.status_code, 200, response.text)
+        listed = self.reports().json
+        self.assertEqual([row['label'] for row in listed['rows']], ['111', '222'])
+        self.assertEqual([row['count'] for row in listed['rows']], [2, 1])
+        self.assertEqual(len(listed['rows'][0]['records']), 2)
+        self.assertEqual(listed['record_count'], 3)
+        # 合并后的每一行都能单独删除其中一条记录。
+        self.assertIsNone(listed['rows'][0]['delete_token'])
+        self.assertTrue(all(record['delete_token'] for record in listed['rows'][0]['records']))
+        deleted = self.delete(listed['rows'][0]['records'][0]['delete_token'])
+        self.assertEqual(deleted.status_code, 200, deleted.text)
+        after = self.reports().json
+        self.assertEqual([row['count'] for row in after['rows']], [1, 1])
+        self.assertTrue(after['rows'][0]['delete_token'])
 
     def test_unfinished_record_cannot_be_deleted(self):
         pending = uuid.uuid4().hex

@@ -35,8 +35,9 @@ from invoice_tool.service_reports.field_capture import (
     should_server_watermark, stamp_group_watermark, validate_container_llm, validate_position_llm,
 )
 from invoice_tool.service_reports.field_repairs import (
-    FAULT_TEXT_LIMIT, controller_fault_text, decode_ocr_output, machine_number_token,
-    nameplate_model, nameplate_number_groups, nameplate_numbers,
+    FAULT_TEXT_LIMIT, controller_fault_text, decode_ocr_output, device_report_groups,
+    device_report_label, machine_number_token, nameplate_model, nameplate_number_groups,
+    nameplate_numbers, report_record_time,
 )
 
 logger = logging.getLogger("invoice.field_work")
@@ -2075,11 +2076,23 @@ def register_field_routes(app, api):
         if not requested and not combined:
             can_delete = api['has_action_permission']('service_reports', 'delete')
             signer = URLSafeTimedSerializer(app.secret_key, salt='delete-field-repair-record')
-            return jsonify(report_date=day, batch_count=count, rows=[
-                {'id': row['id'], 'label': row['position_number'] or ('位置号未填写 · ' + row['id'][:8]),
-                 'delete_token': signer.dumps({'user': g.user['id'], 'repair': row['id']}) if can_delete else None}
-                for row, _ in repairs
-            ])
+            def record_row(repair):
+                return {
+                    'id': repair['id'],
+                    'time': report_record_time(repair['created_at']),
+                    'label': repair['position_number'] or ('位置号未填写 · ' + repair['id'][:8]),
+                    'delete_token': signer.dumps({'user': g.user['id'], 'repair': repair['id']}) if can_delete else None,
+                }
+            # 同一天同一台设备的多条维修记录合并成一行：列表按设备展示，记录明细挂在 records 下。
+            groups = device_report_groups([row for row, _ in repairs])
+            return jsonify(report_date=day, batch_count=count, record_count=len(repairs), rows=[{
+                'id': group['records'][0]['id'],
+                'label': device_report_label(group['records']),
+                'count': len(group['records']),
+                'records': [record_row(repair) for repair in group['records']],
+                'delete_token': (record_row(group['records'][0])['delete_token']
+                                 if len(group['records']) == 1 else None),
+            } for group in groups])
         if requested:
             repairs = [(row, details) for row, details in repairs if row['id'] == requested]
         if not repairs:
