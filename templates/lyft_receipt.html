@@ -1,0 +1,157 @@
+{% extends "base.html" %}
+{% block title %}Lyft 收据图片生成 - 发票工具{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='erp-ui.css', v=app_version) }}">
+<style>
+  .lr-wrap {
+    width: 100%;
+    max-width: var(--ui-photo-viewer-max-width);
+    margin: var(--ui-space-16) auto;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--ui-space-16);
+    align-items: flex-start;
+  }
+  .lr-panel {
+    flex: 1 1 30%;
+    min-width: 0;
+    background: #fff;
+    border: 1px solid #d0d5dd;
+    border-radius: var(--ui-radius-medium);
+    padding: var(--ui-space-16) var(--ui-space-20);
+  }
+  .lr-form-panel { flex: 1 1 45%; }
+  .lr-preview-panel { flex: 1 1 32%; text-align: center; }
+  .lr-panel h2 {
+    margin: var(--ui-space-0) var(--ui-space-0) var(--ui-space-12);
+    font-size: var(--ui-text-section);
+    color: #0f766e;
+  }
+  .lr-field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--ui-space-4);
+    margin-bottom: var(--ui-space-12);
+    font-size: var(--ui-text-compact);
+    color: #344054;
+    font-weight: 600;
+  }
+  .lr-field input {
+    padding: var(--ui-space-8) var(--ui-space-10);
+    border: 1px solid #98a2b3;
+    border-radius: var(--ui-radius-small);
+    font-size: var(--ui-text-body);
+    color: #101828;
+    font-weight: 400;
+    width: 100%;
+    box-sizing: border-box;
+  }
+  .lr-row { display: flex; flex-wrap: wrap; gap: var(--ui-space-12); }
+  .lr-row > * { flex: 1 1 45%; min-width: 0; }
+  .lr-hint {
+    color: #8a4b00;
+    background: #fff4e5;
+    border: 1px solid #f0c48a;
+    border-radius: var(--ui-radius-small);
+    padding: var(--ui-space-8) var(--ui-space-10);
+    font-size: var(--ui-text-caption);
+    margin-bottom: var(--ui-space-12);
+    text-align: left;
+  }
+  .lr-actions { display: flex; flex-wrap: wrap; gap: var(--ui-space-8); margin-top: var(--ui-space-16); }
+  .lr-preview {
+    display: block;
+    width: 100%;
+    max-width: calc(var(--ui-photo-viewer-max-width) * 0.3);
+    height: auto;
+    margin: var(--ui-space-0) auto var(--ui-space-12);
+    border: 1px solid #d0d5dd;
+    border-radius: var(--ui-radius-medium);
+  }
+  .lr-status { color: #667085; font-size: var(--ui-text-caption); margin-top: var(--ui-space-8); }
+</style>
+{% endblock %}
+{% block content %}
+<div class="lr-wrap">
+  <div class="lr-panel lr-form-panel">
+    <h2>Lyft 收据图片参数</h2>
+    <div class="lr-hint">电池电量、等待时间（3-7 分钟 + 随机秒数）、Promo、Lyft Cash、Visa 尾号和司机头像均随机生成。标准车费按里程与时长估算（26.6 英里 / 48 分钟约 40 美元），并随等待时长微调。</div>
+    <form id="lrForm" method="POST" action="/lyft-receipt/generate">
+      <div class="lr-row">
+        <label class="lr-field">状态栏时间
+          <input type="text" name="status_time" id="lr_status_time" value="9:32" required>
+        </label>
+        <label class="lr-field">乘车日期
+          <input type="date" name="ride_date" id="lr_ride_date" required>
+        </label>
+      </div>
+      <div class="lr-row">
+        <label class="lr-field">乘车时间
+          <input type="text" name="ride_time" id="lr_ride_time" value="7:53 PM" placeholder="7:53 PM 或 19:53" required>
+        </label>
+        <label class="lr-field">距离（英里）
+          <input type="number" name="miles" id="lr_miles" value="26.6" step="0.1" min="0.1" max="500" required>
+        </label>
+      </div>
+      <label class="lr-field">行程时长（分钟）
+        <input type="number" name="minutes" id="lr_minutes" value="48" step="1" min="1" max="1440" required>
+      </label>
+      <div class="lr-actions">
+        <button type="submit" class="erp-btn primary" id="lr_generate">生成图片</button>
+        <button type="button" class="erp-btn" id="lr_reroll">重新随机</button>
+        <a class="erp-btn" id="lr_download" href="#" download="Lyft_Receipt.png" aria-disabled="true">下载 PNG</a>
+      </div>
+    </form>
+  </div>
+
+  <div class="lr-panel lr-preview-panel">
+    <h2>图片预览</h2>
+    <img id="lrPreview" class="lr-preview" alt="Lyft receipt preview">
+    <div class="lr-status" id="lrStatus"></div>
+  </div>
+</div>
+
+<script>
+(function () {
+  const form = document.getElementById('lrForm');
+  const preview = document.getElementById('lrPreview');
+  const status = document.getElementById('lrStatus');
+  const download = document.getElementById('lr_download');
+  const dateInput = document.getElementById('lr_ride_date');
+  let currentUrl = null;
+
+  if (!dateInput.value) {
+    const today = new Date();
+    dateInput.value = [
+      today.getFullYear(),
+      String(today.getMonth() + 1).padStart(2, '0'),
+      String(today.getDate()).padStart(2, '0')
+    ].join('-');
+  }
+
+  async function generate() {
+    status.textContent = '';
+    download.setAttribute('aria-disabled', 'true');
+    try {
+      const resp = await fetch(form.action, { method: 'POST', body: new FormData(form) });
+      if (!resp.ok) throw new Error('HTTP ' + resp.status);
+      const blob = await resp.blob();
+      if (currentUrl) URL.revokeObjectURL(currentUrl);
+      currentUrl = URL.createObjectURL(blob);
+      preview.src = currentUrl;
+      download.href = currentUrl;
+      download.removeAttribute('aria-disabled');
+    } catch (err) {
+      status.textContent = 'Generation failed: ' + err.message;
+    }
+  }
+
+  form.addEventListener('submit', function (event) {
+    event.preventDefault();
+    generate();
+  });
+  document.getElementById('lr_reroll').addEventListener('click', generate);
+  generate();
+})();
+</script>
+{% endblock %}

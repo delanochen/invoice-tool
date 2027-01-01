@@ -2931,7 +2931,8 @@
     "对应附件":"Bijlagen",
     "是":"Ja",
     "否":"Nee",
-    "新":"Nieuw"
+    "新":"Nieuw",
+    "Lyft 收据图片": "Lyft-bonnetafbeelding", "Lyft 收据图片生成 - 发票工具": "Lyft-bonnetafbeelding generator - Factuurtool", "Lyft 收据图片参数": "Lyft-bonnetparameters", "电池电量、等待时间（3-7 分钟 + 随机秒数）、Promo、Lyft Cash、Visa 尾号和司机头像均随机生成。标准车费按里程与时长估算（26.6 英里 / 48 分钟约 40 美元），并随等待时长微调。": "Batterijniveau, wachttijd (3-7 min + willekeurige seconden), promotie, Lyft Cash, laatste 4 Visa-cijfers en chauffeursfoto worden willekeurig gegenereerd. De standaardritprijs wordt geschat op basis van afstand en duur (26,6 mijl / 48 min ongeveer USD ), licht aangepast voor wachttijd.", "状态栏时间": "Statusbalktijd", "乘车日期": "Ritdatum", "乘车时间": "Rittijd", "7:53 PM 或 19:53": "7:53 PM of 19:53", "距离（英里）": "Afstand (mijl)", "行程时长（分钟）": "Ritduur (min)", "生成图片": "Afbeelding genereren", "重新随机": "Opnieuw willekeurig", "下载 PNG": "PNG downloaden", "图片预览": "Voorbeeld",
   });
   Object.assign(de, {
     "手机号": "Telefonnummer", "首选交流语言": "Bevorzugte Kommunikationssprache", "其他可交流语言": "Weitere Kommunikationssprachen", "交流语言": "Kommunikationssprachen", "中文": "Chinesisch", "全部工单": "Alle Arbeitsaufträge", "待审核报销": "Kosten in Prüfung", "未付工资金额": "Unbezahlte Löhne",
@@ -2983,7 +2984,8 @@
     "对应附件":"Anhänge",
     "是":"Ja",
     "否":"Nein",
-    "新":"Neu"
+    "新":"Neu",
+    "Lyft 收据图片": "Lyft-Belegbild", "Lyft 收据图片生成 - 发票工具": "Lyft-BelegbildGenerator - Rechnungstool", "Lyft 收据图片参数": "Lyft-Belegparameter", "电池电量、等待时间（3-7 分钟 + 随机秒数）、Promo、Lyft Cash、Visa 尾号和司机头像均随机生成。标准车费按里程与时长估算（26.6 英里 / 48 分钟约 40 美元），并随等待时长微调。": "Akkustand, Wartezeit (3-7 Min. + zufällige Sekunden), Rabatt, Lyft Cash, letzte 4 Visa-Ziffern und Fahrerfoto werden zufällig erzeugt. Der Standardpreis wird aus Strecke und Dauer geschätzt (26,6 Meilen / 48 Min. etwa USD ) und leicht an die Wartezeit angepasst.", "状态栏时间": "Statusleistenzeit", "乘车日期": "Fahrtdatum", "乘车时间": "Fahrtzeit", "7:53 PM 或 19:53": "7:53 PM oder 19:53", "距离（英里）": "Strecke (Meilen)", "行程时长（分钟）": "Fahrtdauer (Min.)", "生成图片": "Bild erzeugen", "重新随机": "Neu zufällig", "下载 PNG": "PNG herunterladen", "图片预览": "Bildvorschau",
   });
   Object.assign(es, {
     "手机号": "Número de teléfono", "首选交流语言": "Idioma de comunicación preferido", "其他可交流语言": "Otros idiomas de comunicación", "交流语言": "Idiomas de comunicación", "中文": "Chino", "全部工单": "Todas las órdenes", "待审核报销": "Gastos pendientes de revisión", "未付工资金额": "Nómina pendiente",
@@ -3035,7 +3037,8 @@
     "对应附件":"Adjuntos",
     "是":"Sí",
     "否":"No",
-    "新":"Nuevo"
+    "新":"Nuevo",
+    "Lyft 收据图片": "Imagen de recibo de Lyft", "Lyft 收据图片生成 - 发票工具": "Generador de imagen de recibo Lyft - Herramienta de facturas", "Lyft 收据图片参数": "Parámetros del recibo Lyft", "电池电量、等待时间（3-7 分钟 + 随机秒数）、Promo、Lyft Cash、Visa 尾号和司机头像均随机生成。标准车费按里程与时长估算（26.6 英里 / 48 分钟约 40 美元），并随等待时长微调。": "El nivel de batería, el tiempo de espera (3-7 min + segundos aleatorios), el promocódigo, Lyft Cash, los últimos 4 dígitos de Visa y el avatar del conductor se generan al azar. La tarifa estándar se estima por distancia y duración (26,6 millas / 48 min unos USD ), con un leve ajuste por tiempo de espera.", "状态栏时间": "Hora de la barra de estado", "乘车日期": "Fecha del viaje", "乘车时间": "Hora del viaje", "7:53 PM 或 19:53": "7:53 PM o 19:53", "距离（英里）": "Distancia (millas)", "行程时长（分钟）": "Duración (min)", "生成图片": "Generar imagen", "重新随机": "Volver a generar", "下载 PNG": "Descargar PNG", "图片预览": "Vista previa",
   });
 
   const registrationTranslations = {
@@ -4860,6 +4863,7 @@
     "其他页面可能已更新数据。建议取消并刷新核对；仍要提交当前内容吗？": "Other pages may have updated the data. Cancel and refresh to verify. Still submit the current content?",
     "其他标签中有未保存内容，确认全部放弃并关闭？": "Other tabs have unsaved content. Discard all and close?",
     "同一员工的「已批准 / 待付款」付款单才能合并；一张支票只有一名收款人，跨员工请分批开。发放后状态变为「已付款」，报销来源同步置为已发放，对账时按批次整批核销。": "Only approved/pending payment orders of the same employee can be merged; one check has one payee; split across employees. After issuance the status becomes Paid and reimbursement sources are marked issued; reconciliation writes off by batch.",
+    "Lyft 收据图片": "Lyft receipt image", "Lyft 收据图片生成 - 发票工具": "Lyft receipt image generator - Invoice Tool", "Lyft 收据图片参数": "Lyft receipt parameters", "电池电量、等待时间（3-7 分钟 + 随机秒数）、Promo、Lyft Cash、Visa 尾号和司机头像均随机生成。标准车费按里程与时长估算（26.6 英里 / 48 分钟约 40 美元），并随等待时长微调。": "Battery level, wait time (3-7 min plus random seconds), promo, Lyft Cash, Visa last 4 digits and driver avatar are generated randomly. The standard fare is estimated from distance and duration (26.6 mi / 48 min is about USD ) with a slight wait-time adjustment.", "状态栏时间": "Status bar time", "乘车日期": "Ride date", "乘车时间": "Ride time", "7:53 PM 或 19:53": "7:53 PM or 19:53", "距离（英里）": "Distance (mi)", "行程时长（分钟）": "Trip duration (min)", "生成图片": "Generate image", "重新随机": "Reroll", "下载 PNG": "Download PNG", "图片预览": "Image preview",
   });
   const language = typeof document === "undefined" ? "en" : document.documentElement.lang;
   const dictionaries = { en, nl, de, es };

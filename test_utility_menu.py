@@ -91,6 +91,7 @@ class UtilityMenuTest(unittest.TestCase):
                 "database_console",
                 "order_data_transfer",
                 "airbnb_receipt",
+                "lyft_receipt",
             ],
         )
 

@@ -351,6 +351,7 @@ from ai_daily_report import (
 )
 from ai_daily_report.schemas import WorkerTravel
 from airbnb_receipt_tool import register_airbnb_receipt_routes
+from lyft_receipt_tool import register_lyft_receipt_routes
 from travel_tools import register_travel_tools_routes
 from ai_daily_report.attachment_manifest import (
     AttachmentManifestService,
@@ -4684,6 +4685,7 @@ register_profitability_routes(app, globals())
 register_order_data_transfer_routes(app, globals())
 register_travel_tools_routes(app, globals())
 register_airbnb_receipt_routes(app, globals())
+register_lyft_receipt_routes(app, globals())
 
 # ---------------------------------------------------------------------------
 # Payroll / 工时：计算与服务实现放在 invoice_tool/payroll/ 下，这里只做组装。
